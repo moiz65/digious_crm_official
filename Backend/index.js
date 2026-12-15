@@ -38,8 +38,8 @@ const io = socketIO(server, {
       "http://169.254.83.107:3000",
       "http://localhost:5000",
       "https://digious-crm-old-official.vercel.app",
-      "https://digious-crm.vercel.app"
-
+      "https://digious-crm.vercel.app",
+      "https://digious-crm-6967.vercel.app"
     ],
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
