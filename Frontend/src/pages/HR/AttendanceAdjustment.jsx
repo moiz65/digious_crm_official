@@ -785,6 +785,9 @@ const LeavesTab = ({ data, employeeId, showToast, onRefresh }) => {
         casual_leaves_used:  data.casual_leaves_used ?? 0,
         sick_leaves_used:    data.sick_leaves_used ?? 0,
         annual_leaves_used:  data.annual_leaves_used ?? 0,
+        casual_leaves_total: data.casual_leaves_total ?? 0,
+        sick_leaves_total:   data.sick_leaves_total ?? 0,
+        annual_leaves_total: data.annual_leaves_total ?? 0,
         remarks: data.remarks || ''
       });
     }
@@ -819,11 +822,11 @@ const LeavesTab = ({ data, employeeId, showToast, onRefresh }) => {
 
   const leaveTypes = [
     { key: 'casual', label: 'Casual Leaves', bgColor: 'bg-blue-50', borderColor: 'border-blue-200', titleColor: 'text-blue-800', barColor: 'bg-blue-500',
-      usedKey: 'casual_leaves_used', totalKey: null, remainingKey: null, totalVal: data.casual_leaves_total ?? 0, remainingVal: data.casual_leaves_remaining ?? 0 },
+      usedKey: 'casual_leaves_used', totalKey: 'casual_leaves_total', remainingKey: null, totalVal: data.casual_leaves_total ?? 0, remainingVal: data.casual_leaves_remaining ?? 0 },
     { key: 'sick',   label: 'Sick Leaves',  bgColor: 'bg-orange-50', borderColor: 'border-orange-200', titleColor: 'text-orange-800', barColor: 'bg-orange-500',
-      usedKey: 'sick_leaves_used', totalKey: null, remainingKey: null, totalVal: data.sick_leaves_total ?? 0, remainingVal: data.sick_leaves_remaining ?? 0 },
+      usedKey: 'sick_leaves_used', totalKey: 'sick_leaves_total', remainingKey: null, totalVal: data.sick_leaves_total ?? 0, remainingVal: data.sick_leaves_remaining ?? 0 },
     { key: 'annual', label: 'Annual Leaves', bgColor: 'bg-purple-50', borderColor: 'border-purple-200', titleColor: 'text-purple-800', barColor: 'bg-purple-500',
-      usedKey: 'annual_leaves_used', totalKey: null, remainingKey: null, totalVal: data.annual_leaves_total ?? 0, remainingVal: data.annual_leaves_remaining ?? 0 },
+      usedKey: 'annual_leaves_used', totalKey: 'annual_leaves_total', remainingKey: null, totalVal: data.annual_leaves_total ?? 0, remainingVal: data.annual_leaves_remaining ?? 0 },
   ];
 
   return (

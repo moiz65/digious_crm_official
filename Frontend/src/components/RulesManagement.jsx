@@ -223,7 +223,7 @@ export function RulesManagement() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-8">
-      <div className="max-w-7xl mx-auto">
+      <div className="w-full ">
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">

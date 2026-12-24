@@ -6,10 +6,9 @@ import {
   Users, Key, Lock, Unlock, Loader2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-
-const API_BASE = process.env.REACT_APP_API_URL
-  ? `${process.env.REACT_APP_API_URL}/api/${process.env.REACT_APP_API_VERSION || "v1"}`
-  : "http://http://localhost:5000/api/v1";
+import { endpoints } from '../../config/api';
+import SettingsLayout from '../../components/SettingsLayout';
+import UserRoleAssignmentPanel from '../../components/UserRoleAssignmentPanel';
 
 const RolesManagement = () => {
   const [roles, setRoles] = useState([]);
@@ -20,19 +19,18 @@ const RolesManagement = () => {
   const [formData, setFormData] = useState({ name: '', description: '', permissions: [] });
   const [expandedGroups, setExpandedGroups] = useState({});
   const [fetchingPermissions, setFetchingPermissions] = useState(false);
+  const [activePane, setActivePane] = useState('roles'); // roles | assign
 
   // Get token
-  const getToken = () => localStorage.getItem('token') || '';
+  const getToken = () => localStorage.getItem('token') || localStorage.getItem('authToken') || '';
 
   // Fetch roles
   const fetchRoles = async () => {
     try {
-      console.log('📡 Fetching roles...');
-      const res = await fetch(`${API_BASE}/roles`, {
+      const res = await fetch(endpoints.roles.base, {
         headers: { Authorization: `Bearer ${getToken()}` }
       });
       const data = await res.json();
-      console.log('📡 Roles response:', data);
       
       if (data.success) {
         setRoles(data.data);
@@ -45,18 +43,14 @@ const RolesManagement = () => {
     }
   };
 
-  // ✅ FIX: Fetch permissions - Correct endpoint
   const fetchPermissions = async () => {
     try {
-      console.log('📡 Fetching permissions from:', `${API_BASE}/roles/permissions`);
-      const res = await fetch(`${API_BASE}/roles/permissions`, {
+      const res = await fetch(endpoints.roles.permissions, {
         headers: { Authorization: `Bearer ${getToken()}` }
       });
       const data = await res.json();
-      console.log('📡 Permissions response:', data);
       
       if (data.success) {
-        // Group permissions by module
         const grouped = data.data.reduce((acc, p) => {
           const moduleName = p.module || p.group_name || 'General';
           if (!acc[moduleName]) acc[moduleName] = [];
@@ -64,9 +58,7 @@ const RolesManagement = () => {
           return acc;
         }, {});
         setPermissions(grouped);
-        console.log('✅ Grouped permissions:', grouped);
       } else {
-        console.error('❌ Failed to fetch permissions:', data.message);
         toast.error('Failed to load permissions');
       }
     } catch (err) {
@@ -93,13 +85,11 @@ const RolesManagement = () => {
     }
 
     try {
-      const url = editingRole 
-        ? `${API_BASE}/roles/${editingRole.id}`
-        : `${API_BASE}/roles`;
+      const url = editingRole
+        ? endpoints.roles.byId(editingRole.id)
+        : endpoints.roles.base;
       
       const method = editingRole ? 'PUT' : 'POST';
-      
-      console.log('📤 Submitting role:', { url, method, data: formData });
       
       const res = await fetch(url, {
         method,
@@ -115,7 +105,6 @@ const RolesManagement = () => {
       });
 
       const data = await res.json();
-      console.log('📡 Submit response:', data);
       
       if (data.success) {
         toast.success(editingRole ? 'Role updated!' : 'Role created!');
@@ -152,7 +141,7 @@ const RolesManagement = () => {
     if (!window.confirm(`Delete role "${role.name}"? This cannot be undone.`)) return;
     
     try {
-      const res = await fetch(`${API_BASE}/roles/${role.id}`, {
+      const res = await fetch(endpoints.roles.byId(role.id), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${getToken()}` }
       });
@@ -181,11 +170,10 @@ const RolesManagement = () => {
     
     try {
       setFetchingPermissions(true);
-      const res = await fetch(`${API_BASE}/roles/${role.id}/permissions`, {
+      const res = await fetch(endpoints.roles.rolePermissions(role.id), {
         headers: { Authorization: `Bearer ${getToken()}` }
       });
       const data = await res.json();
-      console.log('📡 Role permissions:', data);
       
       if (data.success) {
         const assigned = data.data.filter(p => p.is_assigned).map(p => p.id);
@@ -202,38 +190,55 @@ const RolesManagement = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-12 w-12 text-blue-600 animate-spin" />
-        <span className="ml-3 text-slate-500">Loading roles & permissions...</span>
-      </div>
+      <SettingsLayout activeTab="user-roles">
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Loader2 className="h-12 w-12 text-blue-600 animate-spin" />
+          <span className="ml-3 text-slate-500">Loading roles & permissions...</span>
+        </div>
+      </SettingsLayout>
     );
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <SettingsLayout activeTab="user-roles">
+    <div className="w-full">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-800 flex items-center gap-3">
-            <Shield className="h-8 w-8 text-blue-600" />
-            Roles & Permissions
-          </h1>
-          <p className="text-slate-500 mt-1">
-            Manage roles and assign permissions to control access
-          </p>
+      <div className="ui-card !p-3 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setActivePane('roles')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${activePane === 'roles' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            Roles
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePane('assign')}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${activePane === 'assign' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            Assign users
+          </button>
         </div>
-        <button
-          onClick={() => {
-            setEditingRole(null);
-            setFormData({ name: '', description: '', permissions: [] });
-            setShowModal(true);
-          }}
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Create Role
-        </button>
+          {activePane === 'roles' && (
+            <button
+              onClick={() => {
+                setEditingRole(null);
+                setFormData({ name: '', description: '', permissions: [] });
+                setShowModal(true);
+              }}
+              className="ui-btn-primary"
+            >
+              <Plus className="h-4 w-4" />
+              Create Role
+            </button>
+          )}
       </div>
+
+      {activePane === 'assign' ? (
+        <UserRoleAssignmentPanel roles={roles} />
+      ) : (
+      <>
 
       {/* Roles Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -245,7 +250,7 @@ const RolesManagement = () => {
           </div>
         ) : (
           roles.map(role => (
-            <div key={role.id} className="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5">
+            <div key={role.id} className="relative overflow-hidden bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition p-5 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-[#349dff] before:to-[#1e87e6]">
               <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center gap-3">
                   <div className={`p-2 rounded-lg ${role.name === 'Super Admin' ? 'bg-purple-100' : 'bg-blue-100'}`}>
@@ -401,7 +406,10 @@ const RolesManagement = () => {
           </div>
         </div>
       )}
+      </>
+      )}
     </div>
+    </SettingsLayout>
   );
 };
 

@@ -1,6 +1,10 @@
 const pool = require("../../config/database");
 const bcrypt = require("bcryptjs");
 const cloudinary = require("../../config/cloudinary");
+const {
+  getCompanySettings,
+  isAllowedCompanyEmail,
+} = require("../../utils/companySettings");
 
 const isGeneratedEmployeeCodeAccountNumber = (accountNumber, employeeId) => {
   const account = String(accountNumber ?? "").trim();
@@ -78,6 +82,7 @@ exports.createEmployee = async (req, res) => {
       dynamic_resources,
       resourcesNote,
       resources_note,
+      device_user_id,
     } = req.body;
 
     // Normalize field names
@@ -120,13 +125,17 @@ exports.createEmployee = async (req, res) => {
       monitorSerial: monitor_serial || monitorSerial,
       dynamicResources: dynamic_resources || dynamicResources,
       resourcesNote: resources_note || resourcesNote,
+      deviceUserId: device_user_id
+        ? String(device_user_id).trim().slice(0, 50) || null
+        : null,
     };
 
     // Validation
-    if (!normalizedData.email?.endsWith("@digioussolutions.com")) {
+    if (!(await isAllowedCompanyEmail(normalizedData.email))) {
+      const company = await getCompanySettings();
       return res.status(400).json({
         success: false,
-        message: "Email must be @digioussolutions.com domain",
+        message: `Email must use an allowed company domain (${company.allowed_email_domains})`,
       });
     }
 
@@ -202,8 +211,8 @@ exports.createEmployee = async (req, res) => {
       // ============================================================
       const [employeeResult] = await connection.query(
         `INSERT INTO employee_onboarding 
-        (employee_id, name, email, password_temp, phone, cnic, department, sub_department, join_date, confirmation_date, address, emergency_contact, request_password_change, account_title_name, bank_name, bank_account, tax_id, designation, employment_status, cnic_issue_date, cnic_expiry_date, dob, profile_photo, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (employee_id, name, email, password_temp, phone, cnic, department, sub_department, join_date, confirmation_date, address, emergency_contact, request_password_change, account_title_name, bank_name, bank_account, tax_id, designation, employment_status, cnic_issue_date, cnic_expiry_date, dob, profile_photo, status, device_user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           normalizedData.employeeId,
           normalizedData.name,
@@ -229,6 +238,7 @@ exports.createEmployee = async (req, res) => {
           normalizedData.dob || null,
           profilePhotoUrl,
           "Active",
+          normalizedData.deviceUserId,
         ],
       );
 
@@ -833,6 +843,7 @@ exports.updateEmployee = async (req, res) => {
       "cnic_expiry_date",
       "dob",
       "profile_photo",  // actual DB column name
+      "device_user_id",
     ];
 
     const updateFields = [];
@@ -864,6 +875,9 @@ exports.updateEmployee = async (req, res) => {
         // Normalize date-like fields to YYYY-MM-DD for MySQL DATE columns
         if (key.includes('date') || key === 'dob' || key === 'join_date' || key === 'confirmation_date') {
           value = normalizeToDate(value);
+        }
+        if (key === 'device_user_id') {
+          value = value == null ? null : String(value).trim().slice(0, 50) || null;
         }
         updateValues.push(value);
       }

@@ -11,10 +11,13 @@
  * - employee_absent (absent records)
  * - payroll_records (stores generated payroll)
  *
- * Payroll Logic:
- * - Daily rate = base_salary / 30 (always divide by 30, even for 31-day months)
- * - Late deduction: every 3 lates = 1 day salary deducted
+ * Payroll Logic (from payroll_settings, defaults in parentheses):
+ * - Daily rate = base_salary / salary_days_divisor (30)
+ * - Late deduction: every lates_per_deduction_day lates = 1 day (3)
+ * - Half days: every half_days_per_absent half days = 1 absent day (2)
  * - Absent deduction: absent_days * daily_rate
+ * - Issue date: issue_day_of_month of the next month (5)
+ * - FX fallback: default_fx_rate (280)
  * - Status: pending | processing | success | failed
  */
 
@@ -24,6 +27,7 @@ const {
   getCompanyCalendarEntries,
   isWeekendDate,
 } = require("../../utils/companyCalendar");
+const { getPayrollSettings } = require("../../utils/payrollSettings");
 
 // ──────────────────────────────────────────────
 // HELPER: Ensure payroll_records table exists
@@ -112,20 +116,20 @@ const getEmployeeWorkingDays = (year, month, lastDay, joinDate) => {
 
 // Helper: Calculate pay period and expected issue date
 // Pay period = 1st to last day of the salary month
-// Issue date = 5th of the NEXT month (salary issued 4th-6th of next month)
-const getPayPeriod = (year, month) => {
+// Issue date = issue_day_of_month of the NEXT month (default 5)
+const getPayPeriod = (year, month, issueDayOfMonth = 5) => {
   const dim = getDaysInMonth(year, month);
   const start = `${year}-${String(month).padStart(2, "0")}-01`;
   const end = `${year}-${String(month).padStart(2, "0")}-${String(dim).padStart(2, "0")}`;
 
-  // Issue date = 5th of next month
   let issueYear = year;
   let issueMonth = month + 1;
   if (issueMonth > 12) {
     issueMonth = 1;
     issueYear = year + 1;
   }
-  const issueDate = `${issueYear}-${String(issueMonth).padStart(2, "0")}-05`;
+  const issueDay = Math.min(28, Math.max(1, parseInt(issueDayOfMonth, 10) || 5));
+  const issueDate = `${issueYear}-${String(issueMonth).padStart(2, "0")}-${String(issueDay).padStart(2, "0")}`;
 
   return { start, end, daysInMonth: dim, issueDate };
 };
@@ -265,6 +269,10 @@ const generatePayroll = async (req, res) => {
 
     const monthNum = parseInt(month);
     const yearNum = parseInt(year);
+    const payrollSettings = await getPayrollSettings();
+    const salaryDays = payrollSettings.salary_days_divisor;
+    const latesPerDeduction = payrollSettings.lates_per_deduction_day;
+    const halfDaysPerAbsent = payrollSettings.half_days_per_absent;
 
     // Check if this is current month
     const now = new Date();
@@ -288,13 +296,13 @@ const generatePayroll = async (req, res) => {
       }
       const totalDaysInMonth = new Date(yearNum, monthNum, 0).getDate();
       totalDaysConsidered = cutoffDate;
-      proRateFactor = cutoffDate / 30;
+      proRateFactor = cutoffDate / salaryDays;
       console.log(
         `📅 Current month detected: Generating payroll for ${monthNum}/${yearNum}`,
       );
       console.log(`   - Today's date: ${todayDate}`);
       console.log(`   - Cutoff date (yesterday): ${cutoffDate}`);
-      console.log(`   - Pro-rate factor: ${proRateFactor} (${cutoffDate}/30)`);
+      console.log(`   - Pro-rate factor: ${proRateFactor} (${cutoffDate}/${salaryDays})`);
     }
 
     await ensurePayrollTable();
@@ -687,7 +695,11 @@ const generatePayroll = async (req, res) => {
     }
 
     // 4. Calculate pay period
-    const payPeriod = getPayPeriod(yearNum, monthNum);
+    const payPeriod = getPayPeriod(
+      yearNum,
+      monthNum,
+      payrollSettings.issue_day_of_month,
+    );
     const daysInMonth = payPeriod.daysInMonth;
 
     // 5. Generate payroll for each employee
@@ -702,11 +714,11 @@ const generatePayroll = async (req, res) => {
         // Pro-rate for partial month
         let baseSalary = fullBaseSalary;
         let totalAllowances = fullTotalAllowances;
-        let dailyRate = fullBaseSalary / 30;
+        let dailyRate = fullBaseSalary / salaryDays;
 
-        if (isCurrentMonth && cutoffDate && cutoffDate < 30) {
-          baseSalary = fullBaseSalary * (cutoffDate / 30);
-          totalAllowances = fullTotalAllowances * (cutoffDate / 30);
+        if (isCurrentMonth && cutoffDate && cutoffDate < salaryDays) {
+          baseSalary = fullBaseSalary * (cutoffDate / salaryDays);
+          totalAllowances = fullTotalAllowances * (cutoffDate / salaryDays);
         }
 
         const attendance = attendanceMap[emp.id] || {};
@@ -731,11 +743,9 @@ const generatePayroll = async (req, res) => {
         const paidLeaveDaysFromAttendance =
           parseInt(detailed.paid_leave_days) || 0;
 
-        // ============================================================
-        // HALF DAY DEDUCTION LOGIC: 2 half days = 1 absent day
-        // ============================================================
-        const halfDaysToAbsent = Math.floor(halfDays / 2);
-        const remainingHalfDays = halfDays % 2;
+        // half_days_per_absent half days = 1 absent day
+        const halfDaysToAbsent = Math.floor(halfDays / halfDaysPerAbsent);
+        const remainingHalfDays = halfDays % halfDaysPerAbsent;
 
         // Total absent days = raw absent days + half days converted to absent
         const totalAbsentDays = rawAbsentDays + halfDaysToAbsent;
@@ -766,8 +776,7 @@ const generatePayroll = async (req, res) => {
         const sickLeaveDays = sickFromAbsent;
         const annualLeaveDays = annualFromAbsent;
 
-        // Late deduction: every 3 lates = 1 day deduction
-        const lateDeductionDays = Math.floor(lateDays / 3);
+        const lateDeductionDays = Math.floor(lateDays / latesPerDeduction);
 
         // Calculate deductions
         const absentDeduction = (unpaidAbsentDays + halfDaysToAbsent) * dailyRate;
@@ -788,7 +797,7 @@ const generatePayroll = async (req, res) => {
         let noteParts = [];
         if (isCurrentMonth) {
           noteParts.push(
-            `⚠️ PARTIAL MONTH: Data until ${cutoffDate}/${monthNum}/${yearNum} (${Math.round((cutoffDate / 30) * 100)}% of salary)`,
+            `⚠️ PARTIAL MONTH: Data until ${cutoffDate}/${monthNum}/${yearNum} (${Math.round((cutoffDate / salaryDays) * 100)}% of salary)`,
           );
         }
         if (halfDaysToAbsent > 0) {
@@ -1026,7 +1035,7 @@ const generatePayroll = async (req, res) => {
         year: yearNum,
         is_partial: isCurrentMonth,
         cutoff_day: cutoffDate,
-        pro_rate_factor: isCurrentMonth ? cutoffDate / 30 : 1,
+        pro_rate_factor: isCurrentMonth ? cutoffDate / salaryDays : 1,
       },
     });
   } catch (error) {
@@ -1435,7 +1444,9 @@ const editPayrollRecord = async (req, res) => {
     const commissionPercentVal = parseFloat(commission_percentage) || 0;
     const commissionUSDVal = parseFloat(commission_amount_usd) || 0;
     const commissionPKRVal = parseFloat(commission_amount_pkr) || 0;
-    const dollarRateVal = parseFloat(dollar_conversion_rate) || 280;
+    const payrollSettings = await getPayrollSettings();
+    const dollarRateVal =
+      parseFloat(dollar_conversion_rate) || payrollSettings.default_fx_rate;
 
     // Calculate net salary: gross + bonus + adjustment + commission - deductions - advance
     const newNetSalary =

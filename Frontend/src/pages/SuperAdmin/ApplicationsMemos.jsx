@@ -7,6 +7,7 @@ import {
   AlertCircle, CheckCircle, XCircle, Edit, Trash2, Users
 } from 'lucide-react';
 import { getPakistanDateString } from '../../utils/timezone';
+import { useOrgNames } from '../../hooks/useOrgNames';
 
 const AdminApplicationsMemos = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -199,7 +200,7 @@ const AdminApplicationsMemos = () => {
   const memoTypes = ['Policy Update', 'Announcement', 'Warning', 'General'];
   const statuses = ['All', 'Pending', 'Approved', 'Rejected'];
   const priorities = ['Low', 'Medium', 'High'];
-  const departments = ['All', 'Sales', 'Marketing', 'Production', 'HR', 'Operations'];
+  const departments = ['All', ...useOrgNames('departments', ['Sales', 'Marketing', 'Production', 'HR', 'Operations'])];
 
   const filteredApplications = applications.filter(app => {
     const term = searchTerm.toLowerCase();

@@ -66,3 +66,14 @@ code {
     background: #94a3b8;
 }
 
+
+/* Shared card, field and button styles (Settings and Announcements) */
+@layer components {
+  .ui-card { @apply bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm; }
+  .ui-card-header { @apply -mx-6 -mt-6 mb-6 flex flex-wrap items-center justify-between gap-3 px-6 py-4 rounded-t-2xl border-b border-blue-100 bg-gradient-to-r from-blue-50 to-white; }
+  .ui-card-footer { @apply -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-3 px-6 py-4 rounded-b-2xl border-t border-slate-100 bg-slate-50; }
+  .ui-input { @apply mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-normal text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20; }
+  .ui-btn { @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition disabled:opacity-60; }
+  .ui-btn-primary { @apply ui-btn bg-gradient-to-r from-[#349dff] to-[#1e87e6] text-white shadow-md shadow-blue-500/25 hover:shadow-lg hover:shadow-blue-500/30; }
+  .ui-btn-secondary { @apply ui-btn border border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50; }
+}

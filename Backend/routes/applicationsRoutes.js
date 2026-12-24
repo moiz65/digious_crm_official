@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const applicationsController = require('./controllers/applicationsController');
 const auth = require('../middleware/auth');
+const { requirePermission } = require('../middleware/permissions');
 
 // =====================================================
 // APPLICATIONS ROUTES
@@ -26,7 +27,7 @@ router.get('/all', auth, applicationsController.getAllApplications);
 // Single application CRUD
 router.get('/:id', auth, applicationsController.getApplicationById);
 router.post('/', auth, applicationsController.createApplication);
-router.put('/:id/status', auth, applicationsController.updateApplicationStatus);
+router.put('/:id/status', auth, requirePermission('manage_hr'), applicationsController.updateApplicationStatus);
 router.put('/:id', auth, applicationsController.updateApplication);
 router.delete('/:id', auth, applicationsController.deleteApplication);
 

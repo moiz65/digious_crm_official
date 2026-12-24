@@ -1,3 +1,4 @@
+import BirthdayCard from "../../components/BirthdayCard";
 import React, { useState, useEffect, useCallback } from "react";
 import HrSidebar from "../../components/HrSidebar";
 import { config, endpoints } from "../../config/api";
@@ -536,6 +537,8 @@ const HRDashboard = () => {
         <div className="flex-1 overflow-y-auto px-4 md:px-8 py-10">
           <PagePreloader loading={loading} message="Loading dashboard data...">
             <div className="w-full">
+              <BirthdayCard />
+
               {/* Stats Grid */}
               <div className="mb-12 w-full">
                 <div className="flex items-center justify-between mb-6">

@@ -55,8 +55,9 @@ exports.getEmployeeMemos = async (req, res) => {
 
     // Look up the employee's department
     const [empRows] = await pool.query(
-      `SELECT department FROM employee_onboarding WHERE employee_id = ? LIMIT 1`,
-      [employeeId]
+      // The client sends the numeric id; older callers send the staff code.
+      `SELECT department FROM employee_onboarding WHERE id = ? OR employee_id = ? ORDER BY id = ? DESC LIMIT 1`,
+      [employeeId, employeeId, employeeId]
     );
     const department = empRows.length > 0 ? empRows[0].department : null;
 

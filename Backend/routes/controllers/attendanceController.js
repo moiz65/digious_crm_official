@@ -13,6 +13,15 @@ const {
   getCompanyCalendarEntries,
   isWeekendDate,
 } = require("../../utils/companyCalendar");
+const {
+  getAttendancePolicy,
+  computeCheckInStatus,
+} = require("../../utils/attendancePolicy");
+const {
+  getBreakConfig,
+  isAllowedBreakType,
+  toCanonicalType,
+} = require("../../utils/breakRules");
 
 // ============================================================
 // HELPER FUNCTION: Get local date string (YYYY-MM-DD) from Date object
@@ -319,14 +328,18 @@ exports.checkIn = async (req, res) => {
       
       console.log(`📱 DEVICE SYNC: Time=${checkInTime}, Date=${attendanceDate}`);
     } else {
-      // Original night shift logic for manual check-in
+      // Manual check-in — shift windows come from attendance_settings
       const now = getPakistanDate();
       checkInTime = getPakistanTimeString();
       checkInHour = now.getHours();
       checkInTotalMinutes = checkInHour * 60 + now.getMinutes();
+      const policyForDate = await getAttendancePolicy();
       
-      // Original night shift date logic
-      if (checkInHour >= 0 && checkInHour < 6) {
+      // Morning tail of night shift → previous calendar day
+      if (
+        checkInTotalMinutes >= policyForDate.halfDayStartMinutes &&
+        checkInTotalMinutes <= policyForDate.halfDayEndMinutes
+      ) {
         const yesterday = getPakistanYesterday();
         attendanceDate = getLocalDateString(yesterday);
         console.log(`📅 Manual early morning: Using YESTERDAY's date (${attendanceDate})`);
@@ -348,15 +361,16 @@ exports.checkIn = async (req, res) => {
       const currentHour = now.getHours();
       const currentMin = now.getMinutes();
       const currentTotalMinutes = currentHour * 60 + currentMin;
-      const nineAM = 9 * 60;
-      const ninePM = 21 * 60;
+      const pendingPolicy = await getAttendancePolicy();
+      const dayWindowStart = pendingPolicy.dayWindowStartMinutes;
+      const shiftStartMinutes = pendingPolicy.shiftStartMinutes;
       const todayStr = getPakistanDateString();
 
       let pendingFromCurrentShift = null;
 
       // Only check pending for manual check-ins
       if (!isDeviceSync) {
-        if (currentTotalMinutes >= ninePM) {
+        if (currentTotalMinutes >= shiftStartMinutes) {
           const [pending] = await connection.query(
             `SELECT id, check_in_time, attendance_date FROM employee_attendance 
              WHERE employee_id = ? AND check_out_time IS NULL AND attendance_date = ?
@@ -364,7 +378,7 @@ exports.checkIn = async (req, res) => {
             [employee_id, todayStr],
           );
           if (pending.length > 0) pendingFromCurrentShift = pending[0];
-        } else if (currentTotalMinutes < nineAM) {
+        } else if (currentTotalMinutes < dayWindowStart) {
           const yesterdayDate = getPakistanYesterday();
           const yesterdayStr = getLocalDateString(yesterdayDate);
           const [pending] = await connection.query(
@@ -414,64 +428,25 @@ exports.checkIn = async (req, res) => {
       }
 
       // ============================================================
-      // TIME VALIDATION (Skip for Device Sync)
+      // TIME VALIDATION + STATUS (from attendance_settings)
       // ============================================================
-      let isValidCheckInTime = true;
-      
-      if (!isDeviceSync) {
-        const sixAM = 6 * 60;
-        const nineAMTime = 9 * 60;
-        const isNightShiftTail = checkInTotalMinutes >= 0 && checkInTotalMinutes <= sixAM;
-        const isDayShiftWindow = checkInTotalMinutes >= nineAMTime;
-        isValidCheckInTime = isNightShiftTail || isDayShiftWindow;
-      }
-      
-      if (!isValidCheckInTime) {
-        console.log(`❌ INVALID CHECK IN TIME: ${checkInTime} (between 06:00-09:00 gap)`);
+      const policy = await getAttendancePolicy();
+      const statusResult = computeCheckInStatus(checkInTotalMinutes, policy);
+
+      if (!isDeviceSync && !statusResult.valid) {
+        console.log(`❌ INVALID CHECK IN TIME: ${checkInTime}`);
         return res.status(400).json({
           success: false,
-          message: `Invalid check-in time. Allowed: 00:00-06:00 (night shift) or 09:00 onwards. Your time: ${checkInTime}`,
+          message: `${statusResult.message} Your time: ${checkInTime}`,
         });
       }
 
-      // ============================================================
-      // STATUS CALCULATION (Original Logic)
-      // ============================================================
-      const shiftStart = 21 * 60;
-      const lateAfterTime = 21 * 60 + 15;
-      const sixAM = 6 * 60;
-      const nineAMTime = 9 * 60;
-
-      let isLate = false;
-      let lateByMinutes = 0;
-      let status = "Present";
-      let onTime = 1;
-
-      if (checkInTotalMinutes >= 0 && checkInTotalMinutes <= sixAM) {
-        isLate = false;
-        status = "Half Day";
-        onTime = 0;
-        lateByMinutes = checkInTotalMinutes;
-        console.log(`🌙 Half Day check-in at ${checkInTime}`);
-      } else if (checkInTotalMinutes >= nineAMTime && checkInTotalMinutes < shiftStart) {
-        isLate = false;
-        status = "Present";
-        onTime = 1;
-        lateByMinutes = 0;
-        console.log(`✅ Early Check In at ${checkInTime}`);
-      } else if (checkInTotalMinutes >= shiftStart && checkInTotalMinutes <= lateAfterTime) {
-        isLate = false;
-        status = "Present";
-        onTime = 1;
-        lateByMinutes = 0;
-        console.log(`✅ On Time Check In at ${checkInTime}`);
-      } else if (checkInTotalMinutes > lateAfterTime && checkInTotalMinutes <= 23 * 60 + 59) {
-        isLate = true;
-        lateByMinutes = checkInTotalMinutes - lateAfterTime;
-        status = "Late";
-        onTime = 0;
-        console.log(`⏱️ Late: ${lateByMinutes} minutes`);
-      }
+      let lateByMinutes = statusResult.lateByMinutes || 0;
+      let status = statusResult.status || "Present";
+      let onTime = statusResult.onTime;
+      console.log(
+        `📋 Check-in status=${status} late=${lateByMinutes}m (grace=${policy.lateGraceMinutes}m shift=${policy.shiftStart})`,
+      );
 
       // Create new attendance record with source tracking
       const [result] = await connection.query(
@@ -878,12 +853,12 @@ exports.checkOut = async (req, res) => {
         grossWorkingMinutes - totalBreakMinutes,
       );
 
-      // Calculate overtime
-      const expectedWorkingMinutes = 540; // 9 hours
+      // Calculate overtime from attendance_settings.expected_working_minutes
+      const checkoutPolicy = await getAttendancePolicy();
+      const expectedWorkingMinutes = checkoutPolicy.expectedWorkingMinutes;
       let overtimeMinutes = 0;
       let overtimeHours = 0;
 
-      // Overtime is calculated when net working time exceeds expected time
       if (netWorkingMinutes > expectedWorkingMinutes) {
         overtimeMinutes = netWorkingMinutes - expectedWorkingMinutes;
         overtimeHours = (overtimeMinutes / 60).toFixed(2);
@@ -892,7 +867,7 @@ exports.checkOut = async (req, res) => {
         );
       } else {
         console.log(
-          `⏱️ No overtime - worked ${(netWorkingMinutes / 60).toFixed(1)}h out of expected 9h`,
+          `⏱️ No overtime - worked ${(netWorkingMinutes / 60).toFixed(1)}h out of expected ${(expectedWorkingMinutes / 60).toFixed(1)}h`,
         );
       }
 
@@ -1165,13 +1140,13 @@ exports.recordBreakStart = async (req, res) => {
       });
     }
 
-    const validBreakTypes = ["Smoke", "Dinner", "Washroom", "Prayer", "Other"];
-    if (!validBreakTypes.includes(break_type)) {
+    if (!(await isAllowedBreakType(break_type))) {
       return res.status(400).json({
         success: false,
         message: "Invalid break type",
       });
     }
+    const canonicalBreakType = toCanonicalType(break_type);
 
     connection = await pool.getConnection();
 
@@ -1227,11 +1202,11 @@ exports.recordBreakStart = async (req, res) => {
         `INSERT INTO employee_breaks 
          (attendance_id, employee_id, break_type, break_start_time, break_end_time, reason)
          VALUES (?, ?, ?, ?, NULL, ?)`,
-        [attendanceId, employee_id, break_type, breakStart, reason || null],
+        [attendanceId, employee_id, canonicalBreakType, breakStart, reason || null],
       );
 
       console.log(
-        `✅ Break START recorded: ${break_type} for employee ${employee_id} at ${breakStart}`,
+        `✅ Break START recorded: ${canonicalBreakType} for employee ${employee_id} at ${breakStart}`,
       );
       console.log(`   Break ID: ${breakResult.insertId}`);
       await pool.query(
@@ -1247,7 +1222,7 @@ exports.recordBreakStart = async (req, res) => {
         data: {
           id: breakResult.insertId,
           employee_id,
-          break_type,
+          break_type: canonicalBreakType,
           break_start_time: breakStart,
           break_end_time: null,
           status: "active",
@@ -1277,48 +1252,6 @@ exports.recordBreakEnd = async (req, res) => {
 
     const { break_type, break_end_time, break_duration_minutes } = req.body;
 
-    // Break type configurations
-    const BREAK_CONFIG = {
-      Smoke: { allowedMinutes: 5, maxMinutes: 30, maxPerDay: 9 },
-      Dinner: { allowedMinutes: 45, maxMinutes: 90, maxPerDay: 1 },
-      Washroom: { allowedMinutes: 10, maxMinutes: 20, maxPerDay: null },
-      Prayer: { allowedMinutes: 10, maxMinutes: 15, maxPerDay: null },
-      Other: { allowedMinutes: 10, maxMinutes: 30, maxPerDay: null },
-    };
-
-    const config = BREAK_CONFIG[break_type] || {
-      allowedMinutes: 10,
-      maxMinutes: 30,
-      maxPerDay: null,
-    };
-    const allowedMinutes = config.allowedMinutes;
-
-    // Calculate inactivity minutes
-    let inactivityMinutes = 0;
-    let isInactive = false;
-
-    if (break_duration_minutes > allowedMinutes) {
-      inactivityMinutes = break_duration_minutes - allowedMinutes;
-      isInactive = true;
-    }
-
-    // Calculate attendance_date using Pakistan timezone night-shift logic
-    const now = getPakistanDate();
-    const checkInHour = now.getHours();
-    let attendanceDate;
-    if (checkInHour >= 0 && checkInHour < 6) {
-      attendanceDate = getPakistanYesterdayString();
-    } else {
-      attendanceDate = getPakistanDateString();
-    }
-
-    console.log("⏸️ Record break END request received:");
-    console.log("   - Using employee_id:", employee_id);
-    console.log("   - Break Type:", break_type);
-    console.log("   - Duration:", break_duration_minutes, "min");
-    console.log("   - Allowed:", allowedMinutes, "min");
-    console.log("   - Inactivity:", inactivityMinutes, "min");
-
     if (!employee_id || !break_type) {
       return res.status(400).json({
         success: false,
@@ -1326,13 +1259,44 @@ exports.recordBreakEnd = async (req, res) => {
       });
     }
 
-    const validBreakTypes = ["Smoke", "Dinner", "Washroom", "Prayer", "Other"];
-    if (!validBreakTypes.includes(break_type)) {
+    if (!(await isAllowedBreakType(break_type))) {
       return res.status(400).json({
         success: false,
         message: "Invalid break type",
       });
     }
+
+    const canonicalBreakType = toCanonicalType(break_type);
+    // Allowed minutes from Company_Rules BREAK_TIME (fallback defaults)
+    const config = await getBreakConfig(canonicalBreakType);
+    const allowedMinutes = config.allowedMinutes;
+
+    let inactivityMinutes = 0;
+    let isInactive = false;
+    if (break_duration_minutes > allowedMinutes) {
+      inactivityMinutes = break_duration_minutes - allowedMinutes;
+      isInactive = true;
+    }
+
+    const policy = await getAttendancePolicy();
+    const now = getPakistanDate();
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    let attendanceDate;
+    if (
+      currentMinutes >= policy.halfDayStartMinutes &&
+      currentMinutes <= policy.halfDayEndMinutes
+    ) {
+      attendanceDate = getPakistanYesterdayString();
+    } else {
+      attendanceDate = getPakistanDateString();
+    }
+
+    console.log("⏸️ Record break END request received:");
+    console.log("   - Using employee_id:", employee_id);
+    console.log("   - Break Type:", canonicalBreakType);
+    console.log("   - Duration:", break_duration_minutes, "min");
+    console.log("   - Allowed:", allowedMinutes, "min (from Company_Rules)");
+    console.log("   - Inactivity:", inactivityMinutes, "min");
 
     connection = await pool.getConnection();
 
@@ -1363,7 +1327,7 @@ exports.recordBreakEnd = async (req, res) => {
         `SELECT id FROM employee_breaks 
          WHERE attendance_id = ? AND employee_id = ? AND break_type = ? AND break_end_time IS NULL
          ORDER BY created_at DESC LIMIT 1`,
-        [attendanceId, employee_id, break_type],
+        [attendanceId, employee_id, canonicalBreakType],
       );
 
       if (breakRecord.length === 0) {
@@ -1425,7 +1389,7 @@ exports.recordBreakEnd = async (req, res) => {
         },
       };
 
-      const breakFields = fieldMap[break_type];
+      const breakFields = fieldMap[canonicalBreakType];
 
       if (breakFields) {
         await connection.query(
@@ -1446,11 +1410,22 @@ exports.recordBreakEnd = async (req, res) => {
             attendanceId,
           ],
         );
+      } else {
+        // Dynamic break types (no dedicated columns) — totals only
+        await connection.query(
+          `UPDATE employee_attendance 
+           SET total_breaks_taken = total_breaks_taken + 1,
+               total_break_duration_minutes = total_break_duration_minutes + ?,
+               total_inactivity_minutes = total_inactivity_minutes + ?,
+               updated_at = NOW()
+           WHERE id = ?`,
+          [breakDurationMinutes, inactivityMinutes, attendanceId],
+        );
       }
 
-      // Set dinner_break_taken flag ONLY when dinner break duration >= 45 minutes
-      if (break_type === "Dinner" && !currentDinnerBreakTaken) {
-        if (breakDurationMinutes >= 45) {
+      // Dinner complete when duration reaches allowed minutes from Company_Rules
+      if (canonicalBreakType === "Dinner" && !currentDinnerBreakTaken) {
+        if (breakDurationMinutes >= allowedMinutes) {
           await connection.query(
             `UPDATE employee_attendance 
              SET dinner_break_taken = 1 
@@ -1462,13 +1437,13 @@ exports.recordBreakEnd = async (req, res) => {
           );
         } else {
           console.log(
-            `🍽️ Dinner break not yet complete (${breakDurationMinutes}/45min)`,
+            `🍽️ Dinner break not yet complete (${breakDurationMinutes}/${allowedMinutes}min)`,
           );
         }
       }
 
       // Check smoke break limit (only when smoke break count reaches 9)
-      if (break_type === "Smoke") {
+      if (canonicalBreakType === "Smoke") {
         const [newSmokeCount] = await connection.query(
           `SELECT smoke_break_count FROM employee_attendance WHERE id = ?`,
           [attendanceId],
@@ -1489,7 +1464,7 @@ exports.recordBreakEnd = async (req, res) => {
       );
 
       console.log(
-        `✅ Break END recorded: ${break_type} for employee ${employee_id}`,
+        `✅ Break END recorded: ${canonicalBreakType} for employee ${employee_id}`,
       );
       console.log(
         `   Duration: ${breakDurationMinutes}min, Allowed: ${allowedMinutes}min, Inactivity: ${inactivityMinutes}min`,
@@ -1501,14 +1476,15 @@ exports.recordBreakEnd = async (req, res) => {
         data: {
           id: breakId,
           employee_id,
-          break_type,
+          break_type: canonicalBreakType,
           break_end_time: breakEnd,
           break_duration_minutes: breakDurationMinutes,
           allowed_duration_minutes: allowedMinutes,
           inactivity_minutes: inactivityMinutes,
           is_inactive: isInactive,
           dinner_break_completed:
-            break_type === "Dinner" && breakDurationMinutes >= 45,
+            canonicalBreakType === "Dinner" &&
+            breakDurationMinutes >= allowedMinutes,
           status: "completed",
         },
       });
@@ -1559,13 +1535,13 @@ exports.recordBreakProgress = async (req, res) => {
       });
     }
 
-    const validBreakTypes = ["Smoke", "Dinner", "Washroom", "Prayer", "Other"];
-    if (!validBreakTypes.includes(break_type)) {
+    if (!(await isAllowedBreakType(break_type))) {
       return res.status(400).json({
         success: false,
         message: "Invalid break type",
       });
     }
+    const canonicalBreakType = toCanonicalType(break_type);
 
     connection = await pool.getConnection();
 
@@ -1591,7 +1567,7 @@ exports.recordBreakProgress = async (req, res) => {
         `SELECT id FROM employee_breaks 
          WHERE attendance_id = ? AND employee_id = ? AND break_type = ? AND break_end_time IS NULL
          ORDER BY created_at DESC LIMIT 1`,
-        [attendanceId, employee_id, break_type],
+        [attendanceId, employee_id, canonicalBreakType],
       );
 
       if (breakRecord.length === 0) {
@@ -1604,8 +1580,6 @@ exports.recordBreakProgress = async (req, res) => {
       const breakId = breakRecord[0].id;
 
       // Update break record with current duration (while still active)
-      // This is an optional field to track progress in real-time
-      // Note: This updates the record but doesn't set end_time yet
       await connection.query(
         `UPDATE employee_breaks 
          SET break_duration_minutes = ?, updated_at = NOW()
@@ -1623,10 +1597,8 @@ exports.recordBreakProgress = async (req, res) => {
         Other: "smoke_break_duration_minutes",
       };
 
-      if (
-        ["Smoke", "Dinner", "Washroom", "Prayer", "Other"].includes(break_type)
-      ) {
-        const breakDurationField = durationFieldMap[break_type];
+      const breakDurationField = durationFieldMap[canonicalBreakType];
+      if (breakDurationField) {
         try {
           await connection.query(
             `UPDATE employee_attendance
@@ -1634,9 +1606,6 @@ exports.recordBreakProgress = async (req, res) => {
                  updated_at = NOW()
              WHERE id = ?`,
             [Math.floor(current_duration_minutes), attendanceId],
-          );
-          console.log(
-            `ℹ️ Attendance ${attendanceId} ${breakDurationField} updated to ${Math.floor(current_duration_minutes)} (autosave)`,
           );
         } catch (e) {
           console.warn(
@@ -1647,7 +1616,7 @@ exports.recordBreakProgress = async (req, res) => {
       }
 
       console.log(
-        `✅ Break progress auto-saved: ${break_type} - Duration: ${current_duration_minutes}m`,
+        `✅ Break progress auto-saved: ${canonicalBreakType} - Duration: ${current_duration_minutes}m`,
       );
 
       res.status(200).json({
@@ -1656,7 +1625,7 @@ exports.recordBreakProgress = async (req, res) => {
         data: {
           id: breakId,
           employee_id,
-          break_type,
+          break_type: canonicalBreakType,
           current_duration_minutes: Math.floor(current_duration_minutes),
           status: "in_progress",
         },
@@ -1978,8 +1947,7 @@ exports.recordBreak = async (req, res) => {
       });
     }
 
-    const validBreakTypes = ["Smoke", "Dinner", "Washroom", "Prayer", "Other"];
-    if (!validBreakTypes.includes(break_type)) {
+    if (!(await isAllowedBreakType(break_type))) {
       return res.status(400).json({
         success: false,
         message: "Invalid break type",
@@ -4091,44 +4059,14 @@ exports.fixStatusById = async (req, res) => {
     const checkInTime = record.check_in_time;
 
     // Parse check-in time
-    const [hour, min, sec] = checkInTime.split(":").map(Number);
+    const [hour, min] = checkInTime.split(":").map(Number);
     const checkInTotalMinutes = hour * 60 + min;
-    const nineAM = 9 * 60; // 540 minutes
-    const shiftStart = 21 * 60; // 1260 minutes
-    const lateAfterTime = 21 * 60 + 15; // 1275 minutes - grace boundary
+    const policy = await getAttendancePolicy();
+    const statusResult = computeCheckInStatus(checkInTotalMinutes, policy);
 
-    let newStatus = "Present";
-    let newLateByMinutes = 0;
-    let newOnTime = 1;
-
-    // Determine correct status
-    if (checkInTotalMinutes >= nineAM && checkInTotalMinutes < shiftStart) {
-      // Early check-in - should be Present, not Late
-      newStatus = "Present";
-      newLateByMinutes = 0;
-      newOnTime = 1;
-    } else if (
-      checkInTotalMinutes >= shiftStart &&
-      checkInTotalMinutes <= lateAfterTime
-    ) {
-      // On time check-in (21:00 - 21:15)
-      newStatus = "Present";
-      newLateByMinutes = 0;
-      newOnTime = 1;
-    } else if (
-      checkInTotalMinutes > lateAfterTime &&
-      checkInTotalMinutes <= 23 * 60 + 59
-    ) {
-      // Evening late (after 21:15)
-      newStatus = "Late";
-      newLateByMinutes = checkInTotalMinutes - lateAfterTime;
-      newOnTime = 0;
-    } else if (checkInTotalMinutes >= 0 && checkInTotalMinutes <= 6 * 60) {
-      // Early morning - half day
-      newStatus = "Half Day";
-      newLateByMinutes = checkInTotalMinutes;
-      newOnTime = 0;
-    }
+    let newStatus = statusResult.status || "Present";
+    let newLateByMinutes = statusResult.lateByMinutes || 0;
+    let newOnTime = statusResult.onTime ?? 1;
 
     // Update the record
     await connection.query(
