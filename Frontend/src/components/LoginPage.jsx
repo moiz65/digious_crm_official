@@ -291,15 +291,16 @@ const LoginPage = () => {
               </button>
             </div>
 
-            {/* Demo Credentials */}
-            {/* <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-              <h4 className="text-sm font-semibold text-blue-900 mb-2">Demo Credentials:</h4>
-              <div className="text-xs text-blue-700 space-y-1">
-                <p><span className="font-medium">Admin:</span> admin@digious.com / admin123</p>
-                <p><span className="font-medium">HR:</span> hr@digious.com / hr123</p>
-                <p><span className="font-medium">Employee:</span> employee@digious.com / emp123</p>
+            {process.env.REACT_APP_SHOW_DEMO_CREDENTIALS === 'true' && (
+              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                <h4 className="text-sm font-semibold text-blue-900 mb-2">Demo Credentials:</h4>
+                <div className="text-xs text-blue-700 space-y-1">
+                  <p><span className="font-medium">Super Admin:</span> superadmin@demo.com / Karachi123</p>
+                  <p><span className="font-medium">HR:</span> hr@demo.com / Karachi123</p>
+                  <p><span className="font-medium">Employee:</span> emp@demo.com / Karachi123</p>
+                </div>
               </div>
-            </div> */}
+            )}
           </form>
 
           {/* Sign Up Link */}

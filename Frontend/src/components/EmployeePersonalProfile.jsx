@@ -630,7 +630,7 @@ const EmployeePersonalProfileV2 = ({ employeeId: propsEmployeeId, onBack }) => {
       if (Object.keys(onboardingPayload).length > 0) {
         const res = await fetch(`${API_BASE_URL}/employees/${employee.id}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` },
           body: JSON.stringify(onboardingPayload),
         });
         const json = await res.json();

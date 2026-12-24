@@ -2,8 +2,13 @@
 
 const Zkteco = require("zkteco-js");
 const pool = require('../../config/database');
+const {
+  getAttendancePolicy,
+  computeCheckInStatus,
+} = require('../../utils/attendancePolicy');
+const { getActiveZkDevice } = require('../../utils/zkDeviceSettings');
 
-// ============ CONFIGURATION ============
+// Fallback only. Live values come from zk_devices via getActiveZkDevice().
 const zkConfig = {
   ip: "192.168.1.80",
   port: 4370,
@@ -287,19 +292,41 @@ function sleep(ms) {
 
 // ============ DEVICE CONNECTION ============
 
-async function connectToDevice() {
+async function loadZkConnectionConfig(override) {
+  let device = null;
+  try {
+    device = await getActiveZkDevice();
+  } catch (error) {
+    console.warn("⚠️ zk device settings unavailable — using defaults:", error.message);
+  }
+
+  const pick = (overrideValue, deviceValue, fallback) =>
+    overrideValue ?? deviceValue ?? fallback;
+
+  return {
+    ip: pick(override?.ip, device?.ip, zkConfig.ip),
+    port: pick(override?.port, device?.port, zkConfig.port),
+    timeout: pick(override?.timeout, device?.timeout_ms, zkConfig.timeout),
+    inport: pick(override?.inport, device?.inport, zkConfig.inport),
+    retryCount: pick(override?.retryCount, device?.retry_count, zkConfig.retryCount),
+    retryDelay: pick(override?.retryDelay, device?.retry_delay_ms, zkConfig.retryDelay),
+  };
+}
+
+async function connectToDevice(override) {
   if (connectionLock) {
     while (connectionLock) await sleep(100);
-    if (isConnected && zkInstance) return { success: true };
+    if (!override && isConnected && zkInstance) return { success: true };
   }
 
   connectionLock = true;
   let lastError = null;
+  const cfg = await loadZkConnectionConfig(override);
 
   try {
-    for (let attempt = 1; attempt <= zkConfig.retryCount; attempt++) {
+    for (let attempt = 1; attempt <= cfg.retryCount; attempt++) {
       try {
-        console.log(`🔄 Connection attempt ${attempt}/${zkConfig.retryCount}`);
+        console.log(`🔄 Connection attempt ${attempt}/${cfg.retryCount} (${cfg.ip}:${cfg.port})`);
 
         if (zkInstance) {
           try { await zkInstance.disconnect(); } catch { }
@@ -308,10 +335,10 @@ async function connectToDevice() {
         }
 
         zkInstance = new Zkteco(
-          zkConfig.ip,
-          zkConfig.port,
-          zkConfig.timeout,
-          zkConfig.inport,
+          cfg.ip,
+          cfg.port,
+          cfg.timeout,
+          cfg.inport,
         );
 
         await zkInstance.createSocket();
@@ -319,11 +346,11 @@ async function connectToDevice() {
         isConnected = true;
 
         console.log(`✅ Connected successfully`);
-        return { success: true, info: deviceInfo };
+        return { success: true, info: deviceInfo, device: { ip: cfg.ip, port: cfg.port } };
       } catch (error) {
         lastError = error;
         console.error(`❌ Attempt ${attempt} failed:`, error?.message);
-        if (attempt < zkConfig.retryCount) await sleep(zkConfig.retryDelay);
+        if (attempt < cfg.retryCount) await sleep(cfg.retryDelay);
       }
     }
   } finally {
@@ -332,7 +359,18 @@ async function connectToDevice() {
 
   isConnected = false;
   zkInstance = null;
-  throw new Error(lastError?.message || "Failed to connect after all retries");
+  const failure = new Error(lastError?.message || "Failed to connect after all retries");
+  failure.device = { ip: cfg.ip, port: cfg.port };
+  throw failure;
+}
+
+async function resetDeviceConnection() {
+  isConnected = false;
+  const current = zkInstance;
+  zkInstance = null;
+  if (current) {
+    try { await current.disconnect(); } catch { }
+  }
 }
 
 async function ensureConnection() {
@@ -342,6 +380,8 @@ async function ensureConnection() {
 }
 
 exports.ensureConnection = ensureConnection;
+exports.connectToDevice = connectToDevice;
+exports.resetDeviceConnection = resetDeviceConnection;
 exports.getZkInstance = () => zkInstance;
 
 // ============ DEVICE MANAGEMENT ============
@@ -1553,65 +1593,22 @@ async function updateAttendanceStatus(connection, employeeId, attendanceDate) {
 
     const [hour, minute] = checkInTime.split(":").map(Number);
     const totalMinutes = hour * 60 + minute;
+    const policy = await getAttendancePolicy();
+    const statusResult = computeCheckInStatus(totalMinutes, policy);
 
-    // ⭐ SHIFT CONSTANTS
-    const shiftStart = 21 * 60;        // 9:00 PM
-    const lateAfterTime = 21 * 60 + 15; // 9:15 PM grace period ends
-    const sixAM = 6 * 60;              // 6:00 AM
-    const nineAM = 9 * 60;             // 9:00 AM
-    const midnight = 0;                // 12:00 AM
-    const halfDayCutoff = 6 * 60;      // 00:00 AM  to 6:00 AM (360 minutes)
+    let status = statusResult.status || "Present";
+    let onTime = statusResult.onTime ?? 1;
+    let lateByMinutes = statusResult.lateByMinutes || 0;
 
-    let status = "Present";
-    let onTime = 1;
-    let lateByMinutes = 0;
-
-    // ============================================================
-    // ⭐ 00:00 - 00:20 → Half Day
-    // ============================================================
-    if (totalMinutes >= midnight && totalMinutes <= halfDayCutoff) {
-      status = "Half Day";
-      onTime = 0;
-      lateByMinutes = totalMinutes;
-      console.log(`🌙 [Half Day] Early morning check-in at ${checkInTime} on ${attendanceDate}`);
-    }
-    // ============================================================
-    // ⭐ 09:00 - 20:59 → Present (Day shift on time)
-    // ============================================================
-    else if (totalMinutes >= nineAM && totalMinutes < shiftStart) {
-      status = "Present";
-      onTime = 1;
-      lateByMinutes = 0;
-      console.log(`✅ [Present] Day shift on time at ${checkInTime}`);
-    }
-    // ============================================================
-    // ⭐ 21:00 - 21:15 → Present (On time night shift)
-    // ============================================================
-    else if (totalMinutes >= shiftStart && totalMinutes <= lateAfterTime) {
-      status = "Present";
-      onTime = 1;
-      lateByMinutes = 0;
-      console.log(`✅ [Present] Night shift on time at ${checkInTime}`);
-    }
-    // ============================================================
-    // ⭐ 21:16 - 23:59 → Late
-    // ============================================================
-    else if (totalMinutes > lateAfterTime && totalMinutes <= 23 * 60 + 59) {
+    // Morning gap (after half-day window, before day window): treat as Late from prior shift grace
+    if (!statusResult.valid) {
       status = "Late";
       onTime = 0;
-      lateByMinutes = totalMinutes - lateAfterTime;
-      console.log(`⏱️ [Late] Late at ${checkInTime} (${lateByMinutes}m)`);
-    }
-    // ============================================================
-    // ⭐ 06:00 - 09:00 → Late (Morning late check-in)
-    // ============================================================
-    else if (totalMinutes > sixAM && totalMinutes < nineAM) {
-      status = "Late";
-      onTime = 0;
-      // Calculate morning lateness from the 9:15 PM grace cutoff.
-      const previousDayLateAfter = lateAfterTime;
-      lateByMinutes = (24 * 60 - previousDayLateAfter) + totalMinutes;
-      console.log(`⏱️ [Late] Morning late at ${checkInTime} (${lateByMinutes}m)`);
+      lateByMinutes =
+        24 * 60 - policy.lateAfterMinutes + totalMinutes;
+      console.log(`⏱️ [Late] Morning gap at ${checkInTime} (${lateByMinutes}m)`);
+    } else {
+      console.log(`📋 [ZK status] ${status} at ${checkInTime} (late=${lateByMinutes}m)`);
     }
 
     await connection.query(

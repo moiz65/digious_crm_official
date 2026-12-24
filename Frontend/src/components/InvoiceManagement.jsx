@@ -154,7 +154,7 @@ const getPriorityIcon = (priority) => {
 };
 
 // ==================== COMPANY DETAILS ====================
-const COMPANY_DETAILS = {
+const DEFAULT_COMPANY_DETAILS = {
   name: "Digious Solutions",
   phone: "(+92) 33 127 38475",
   email: "digious.info@gmail.com",
@@ -188,7 +188,11 @@ const InvoiceManagement = () => {
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [newlyAddedClient, setNewlyAddedClient] = useState(null);
-  const [sendingInvoiceId, setSendingInvoiceId] = useState(null)
+  const [sendingInvoiceId, setSendingInvoiceId] = useState(null);
+  const [companyDetails, setCompanyDetails] = useState(() => ({
+    ...DEFAULT_COMPANY_DETAILS,
+    bank: { ...DEFAULT_COMPANY_DETAILS.bank },
+  }));
 
   // Filter States
   const [searchQuery, setSearchQuery] = useState("");
@@ -253,6 +257,40 @@ const InvoiceManagement = () => {
     fetchInvoices();
     fetchClients();
   }, [fetchInvoices, fetchClients]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await apiRequest(endpoints.settings.company);
+        if (cancelled || !result?.success || !result.data) return;
+        const data = result.data;
+        setCompanyDetails((prev) => ({
+          ...prev,
+          name: data.company_name || prev.name,
+          phone: data.phone || prev.phone,
+          email: data.email || prev.email,
+          website: data.website
+            ? String(data.website).replace(/^https?:\/\//, "")
+            : prev.website,
+          address: data.address || prev.address,
+          bank: {
+            ...prev.bank,
+            name: data.bank_name || prev.bank.name,
+            bankName: data.bank_name || prev.bank.bankName,
+            accountTitle: data.bank_account_title || prev.bank.accountTitle,
+            accountNumber: data.bank_account_number || prev.bank.accountNumber,
+            iban: data.bank_iban || prev.bank.iban,
+          },
+        }));
+      } catch (err) {
+        console.error("Company branding fallback:", err.message || err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // ==================== FILTERING ====================
   const filteredData = useMemo(() => {
@@ -1152,6 +1190,7 @@ const InvoiceManagement = () => {
         {showDetailModal && selectedInvoice && (
           <InvoiceDetailModal
             invoice={selectedInvoice}
+            companyDetails={companyDetails}
             onEdit={() => openEditModal(selectedInvoice)}
             onSend={() => handleSendInvoice(selectedInvoice)}
             isSending={sendingInvoiceId === selectedInvoice.id}
@@ -1276,7 +1315,14 @@ const PRINT_STYLES = `
 `;
 
 // ==================== INVOICE DETAIL MODAL ====================
-const InvoiceDetailModal = ({ invoice, onClose, onEdit, onSend, isSending }) => {
+const InvoiceDetailModal = ({
+  invoice,
+  onClose,
+  onEdit,
+  onSend,
+  isSending,
+  companyDetails = DEFAULT_COMPANY_DETAILS,
+}) => {
   const handlePrint = () => {
     const printArea = document.getElementById("invoice-print-content");
     if (!printArea) return;
@@ -1317,8 +1363,8 @@ const InvoiceDetailModal = ({ invoice, onClose, onEdit, onSend, isSending }) => 
             <div className="bw-header-left">
               <img
                 className="bw-logo"
-                src={COMPANY_DETAILS.pdf_logo || COMPANY_DETAILS.logo}
-                alt={COMPANY_DETAILS.name}
+                src={companyDetails.pdf_logo || companyDetails.logo}
+                alt={companyDetails.name}
                 onError={(e) => { e.target.style.display = "none"; }}
               />
             </div>
@@ -1425,10 +1471,10 @@ const InvoiceDetailModal = ({ invoice, onClose, onEdit, onSend, isSending }) => 
           <div className="bw-bank">
             <div className="bw-bank-title">Payment / Bank Details</div>
             <div className="bw-bank-grid">
-              <div><strong>Bank:</strong> {COMPANY_DETAILS.bank.bankName}</div>
-              <div><strong>Account Title:</strong> {COMPANY_DETAILS.bank.accountTitle}</div>
-              <div><strong>Account Number:</strong> {COMPANY_DETAILS.bank.accountNumber}</div>
-              <div><strong>IBAN:</strong> {COMPANY_DETAILS.bank.iban}</div>
+              <div><strong>Bank:</strong> {companyDetails.bank.bankName}</div>
+              <div><strong>Account Title:</strong> {companyDetails.bank.accountTitle}</div>
+              <div><strong>Account Number:</strong> {companyDetails.bank.accountNumber}</div>
+              <div><strong>IBAN:</strong> {companyDetails.bank.iban}</div>
             </div>
           </div>
 
@@ -1459,17 +1505,17 @@ const InvoiceDetailModal = ({ invoice, onClose, onEdit, onSend, isSending }) => 
           <div className="bw-footer">
             <div className="thanks">Thank you for your business!</div>
             <div className="line1">
-              For queries, contact {COMPANY_DETAILS.email} | {COMPANY_DETAILS.phone}
+              For queries, contact {companyDetails.email} | {companyDetails.phone}
             </div>
             <div className="line1">
-              Address: {COMPANY_DETAILS.address}
+              Address: {companyDetails.address}
             </div>
             <div className="line2">
               Please quote invoice #{invoice.invoice_number} in your payment reference.
             </div>
             <div>
               © {new Date().getFullYear()} All rights reserved.{" "}
-              <a href={`https://${COMPANY_DETAILS.website}`}>{COMPANY_DETAILS.name}</a>
+              <a href={`https://${companyDetails.website}`}>{companyDetails.name}</a>
             </div>
           </div>
         </div>
@@ -1523,20 +1569,20 @@ const InvoiceDetailModal = ({ invoice, onClose, onEdit, onSend, isSending }) => 
             <div className="flex flex-col md:flex-row justify-between items-start gap-6 pb-6 border-b border-slate-200">
               <div className="flex items-center gap-4">
                 <img
-                  src={COMPANY_DETAILS.pdf_logo || COMPANY_DETAILS.logo}
-                  alt={COMPANY_DETAILS.name}
+                  src={companyDetails.pdf_logo || companyDetails.logo}
+                  alt={companyDetails.name}
                   className="w-[220px] h-24 object-contain"
                   onError={(e) => { e.target.style.display = "none"; }}
                 />
                 <div>
                   {/* <h3 className="text-lg font-bold text-slate-800">
-                    {COMPANY_DETAILS.name}
+                    {companyDetails.name}
                   </h3>
                   <p className="text-xs text-slate-600 mt-1">
-                    {COMPANY_DETAILS.address}
+                    {companyDetails.address}
                   </p>
                   <p className="text-xs text-slate-600">
-                    {COMPANY_DETAILS.phone} • {COMPANY_DETAILS.email}
+                    {companyDetails.phone} • {companyDetails.email}
                   </p> */}
                 </div>
               </div>
@@ -1666,10 +1712,10 @@ const InvoiceDetailModal = ({ invoice, onClose, onEdit, onSend, isSending }) => 
                 <h4 className="text-sm font-semibold text-slate-700">Payment / Bank Details</h4>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div><span className="text-slate-500">Bank:</span> <strong className="text-slate-800">{COMPANY_DETAILS.bank.bankName}</strong></div>
-                <div><span className="text-slate-500">Account Title:</span> <strong className="text-slate-800">{COMPANY_DETAILS.bank.accountTitle}</strong></div>
-                <div><span className="text-slate-500">Account #:</span> <strong className="text-slate-800 font-mono">{COMPANY_DETAILS.bank.accountNumber}</strong></div>
-                <div><span className="text-slate-500">IBAN:</span> <strong className="text-slate-800 font-mono">{COMPANY_DETAILS.bank.iban}</strong></div>
+                <div><span className="text-slate-500">Bank:</span> <strong className="text-slate-800">{companyDetails.bank.bankName}</strong></div>
+                <div><span className="text-slate-500">Account Title:</span> <strong className="text-slate-800">{companyDetails.bank.accountTitle}</strong></div>
+                <div><span className="text-slate-500">Account #:</span> <strong className="text-slate-800 font-mono">{companyDetails.bank.accountNumber}</strong></div>
+                <div><span className="text-slate-500">IBAN:</span> <strong className="text-slate-800 font-mono">{companyDetails.bank.iban}</strong></div>
               </div>
             </div>
 

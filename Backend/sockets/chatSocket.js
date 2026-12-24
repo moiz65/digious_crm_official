@@ -1,6 +1,7 @@
 // Backend/sockets/chatSocket.js
 const ChatModel = require("../models/chatModel");
 const pool = require("../config/database");
+const { notify, room } = require("../services/notify");
 
 const onlineUsers = new Map();
 const userSockets = new Map();
@@ -27,7 +28,9 @@ module.exports = (io) => {
     const userKey = toKey(userId);
     console.log(`✅ User ${userId} connected`);
 
-    onlineUsers.set(userKey, socket.id);
+    // One room per user, so every open tab and device receives their events.
+    socket.join(room(userKey));
+    onlineUsers.set(userKey, room(userKey));
     userSockets.set(socket.id, userId);
 
     // Send online users list to new user (numeric where possible)
@@ -38,6 +41,17 @@ module.exports = (io) => {
 
     // Broadcast user online to others
     socket.broadcast.emit("user_online", { userId, online: true });
+
+    const notifyChat = (to, senderName, text) =>
+      notify({
+        to,
+        type: "chat",
+        title: `New message from ${senderName}`,
+        body: text,
+        actorId: userId,
+        dedupe: `chat:${userId}`,
+        refresh: true,
+      }).catch((err) => console.warn("chat notification:", err.message));
 
     // ============================================================
     // SEND MESSAGE - Real-time with conversation update
@@ -92,6 +106,7 @@ module.exports = (io) => {
         }
 
         callback({ success: true, data: messageData });
+        notifyChat(to, senderName, message);
       } catch (error) {
         console.error("Send message error:", error);
         callback({ success: false, error: error.message });
@@ -157,6 +172,7 @@ module.exports = (io) => {
         }
 
         callback({ success: true, data: messageData });
+        notifyChat(to, senderName, `Sent a file: ${fileName}`);
 
         // Update conversations
         const conversations = await ChatModel.getConversations(userId);
@@ -188,6 +204,13 @@ module.exports = (io) => {
 
         // Update database
         const updatedCount = await ChatModel.markAsRead(fromUserId, userId);
+        await pool
+          .query("UPDATE notifications SET is_read = 1 WHERE recipient_id = ? AND dedupe_key = ? AND is_read = 0", [
+            userId,
+            `chat:${fromUserId}`,
+          ])
+          .then(([r]) => r.affectedRows && io.to(room(userKey)).emit("notifications_changed"))
+          .catch((err) => console.warn("chat notification read:", err.message));
         console.log(`✅ Updated ${updatedCount} messages as read`);
 
         // Get updated unread count for current user
@@ -272,8 +295,9 @@ module.exports = (io) => {
     // ============================================================
     socket.on("disconnect", () => {
       console.log(`❌ User ${userId} disconnected`);
-      onlineUsers.delete(userKey);
       userSockets.delete(socket.id);
+      if (io.sockets.adapter.rooms.has(room(userKey))) return; // another tab is still open
+      onlineUsers.delete(userKey);
       socket.broadcast.emit("user_offline", { userId, online: false });
     });
   });

@@ -102,7 +102,7 @@ export const confirmDialog = (
             <div className="flex justify-end gap-2 mt-4">
               <button
                 onClick={() => {
-                  toast.dismiss(t.id);
+                  toast.remove(t.id);
                   resolve(true);
                 }}
                 className={`px-4 py-2 text-sm font-semibold text-white rounded-xl transition-all duration-200 shadow-sm ${
@@ -117,7 +117,7 @@ export const confirmDialog = (
               </button>
               <button
                 onClick={() => {
-                  toast.dismiss(t.id);
+                  toast.remove(t.id);
                   resolve(false);
                 }}
                 className="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all duration-200"

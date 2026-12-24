@@ -1,49 +1,26 @@
 // Backend/routes/roleRoutes.js
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const authMiddleware = require('../middleware/auth');
-const rolesController = require('./controllers/rolesController');
+const authMiddleware = require("../middleware/auth");
+const rolesController = require("./controllers/rolesController");
+const { requirePermission } = require("../middleware/permissions");
 
-// ============================================================
-// ROLES CRUD
-// ============================================================
+// Specific paths BEFORE /:id to avoid "permissions" matching as an id
 
-// GET /api/v1/roles - Get all roles
-router.get('/', authMiddleware, rolesController.getRoles);
+// Permissions catalog
+router.get("/permissions/groups", authMiddleware, requirePermission("view_roles"), rolesController.getPermissionGroups);
+router.get("/permissions", authMiddleware, requirePermission("view_roles"), rolesController.getPermissions);
 
-// POST /api/v1/roles - Create new role
-router.post('/', authMiddleware, rolesController.createRole);
+// User ↔ role assignment
+router.get("/users/with-roles", authMiddleware, requirePermission("view_roles"), rolesController.getUsersWithRoles);
+router.get("/users/:userId/roles", authMiddleware, requirePermission("view_roles"), rolesController.getUserRoles);
+router.post("/users/:userId/roles", authMiddleware, requirePermission("assign_roles"), rolesController.assignUserRoles);
 
-// PUT /api/v1/roles/:id - Update role
-router.put('/:id', authMiddleware, rolesController.updateRole);
-
-// DELETE /api/v1/roles/:id - Delete role
-router.delete('/:id', authMiddleware, rolesController.deleteRole);
-
-// GET /api/v1/roles/:id/permissions - Get role permissions
-router.get('/:id/permissions', authMiddleware, rolesController.getRolePermissions);
-
-// ============================================================
-// PERMISSIONS
-// ============================================================
-
-// GET /api/v1/permissions - Get all permissions
-router.get('/permissions', authMiddleware, rolesController.getPermissions);
-
-// GET /api/v1/permissions/groups - Get permission groups
-router.get('/permissions/groups', authMiddleware, rolesController.getPermissionGroups);
-
-// ============================================================
-// USER ROLES ASSIGNMENT
-// ============================================================
-
-// GET /api/v1/users/:userId/roles - Get user roles
-router.get('/users/:userId/roles', authMiddleware, rolesController.getUserRoles);
-
-// POST /api/v1/users/:userId/roles - Assign roles to user
-router.post('/users/:userId/roles', authMiddleware, rolesController.assignUserRoles);
-
-// GET /api/v1/users/with-roles - Get all users with their roles
-router.get('/users/with-roles', authMiddleware, rolesController.getUsersWithRoles);
+// Roles CRUD
+router.get("/", authMiddleware, requirePermission("view_roles"), rolesController.getRoles);
+router.post("/", authMiddleware, requirePermission("create_role"), rolesController.createRole);
+router.get("/:id/permissions", authMiddleware, requirePermission("view_roles"), rolesController.getRolePermissions);
+router.put("/:id", authMiddleware, requirePermission("edit_role"), rolesController.updateRole);
+router.delete("/:id", authMiddleware, requirePermission("delete_role"), rolesController.deleteRole);
 
 module.exports = router;

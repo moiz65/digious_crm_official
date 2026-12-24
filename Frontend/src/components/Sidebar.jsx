@@ -1,13 +1,13 @@
+import { NotificationBell } from './Notifications';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { confirmDialog } from '../utils/confirm';
-import {
+import { Megaphone,
   FileText,
   Settings,
   LogOut,
   ChevronRight,
-  Bell,
   SheetIcon,
   BarChart3,
   Briefcase,
@@ -24,11 +24,15 @@ import {
   Banknote,
   Phone,
   Shield,
-  Database,
   X,
   Menu,
   ChevronLeft,
-  Receipt
+  Receipt,
+  Clock,
+  Coffee,
+  Fingerprint,
+  Palmtree,
+  Network,
 } from 'lucide-react';
 
 const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => {
@@ -44,6 +48,9 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
   const menuItems = [
     // Dashboard
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3, path: '/dashboard' },
+
+    // Announcements
+    { id: 'announcements', label: 'Announcements', icon: Megaphone, path: '/announcements' },
 
     // Operations
     {
@@ -95,15 +102,23 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
     },
 
     // System Settings
-    // {
-    //   id: 'settings',
-    //   label: 'Settings',
-    //   icon: Settings,
-    //   children: [
-    //     { id: 'user-roles', label: 'Roles & Permissions', icon: Shield, path: '/admin/roles' },
-    //     { id: 'system-config', label: 'System Configuration', icon: Database, path: '/system-config' },
-    //   ]
-    // },
+    {
+      id: 'settings',
+      label: 'Settings',
+      icon: Settings,
+      children: [
+        { id: 'company', label: 'Company Profile', icon: Settings, path: '/admin/settings/company' },
+        { id: 'attendance-settings', label: 'Attendance Rules', icon: Clock, path: '/admin/settings/attendance' },
+        { id: 'break-settings', label: 'Break Rules', icon: Coffee, path: '/admin/settings/breaks' },
+        { id: 'user-roles', label: 'Roles & Permissions', icon: Shield, path: '/admin/roles' },
+        { id: 'zk-devices', label: 'ZK Device', icon: Fingerprint, path: '/admin/settings/zk-devices' },
+        { id: 'leave-policy', label: 'Leave Policy', icon: Palmtree, path: '/admin/settings/leave-policy' },
+        { id: 'payroll', label: 'Payroll Rules', icon: Wallet, path: '/admin/settings/payroll' },
+        { id: 'policies', label: 'Policies', icon: FileText, path: '/admin/settings/policies' },
+        { id: 'org', label: 'Organization', icon: Network, path: '/admin/settings/org' },
+        { id: 'holidays', label: 'Holidays', icon: Calendar, path: '/admin/settings/holidays' },
+      ]
+    },
   ];
 
   // Helper functions
@@ -293,16 +308,17 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
         {!isCollapsed && hasChildren && (
           <div
             className={`
-              overflow-hidden transition-all duration-300 ease-in-out
+              grid transition-all duration-300 ease-in-out
               ${isExpanded
-                ? 'max-h-96 opacity-100 translate-y-0'
+                ? 'grid-rows-[1fr] opacity-100 translate-y-0'
                 : isClosing
-                  ? 'max-h-0 opacity-0 -translate-y-4'
-                  : 'max-h-0 opacity-0'
+                  ? 'grid-rows-[0fr] opacity-0 -translate-y-4'
+                  : 'grid-rows-[0fr] opacity-0'
               }
             `}
           >
-            <div className="pl-4 pr-2 py-2 space-y-1">
+            <div className="overflow-hidden min-h-0">
+            <div className="pl-2 py-2 space-y-1">
               {item.children.map((child) => {
                 const ChildIcon = child.icon;
                 const isChildActiveValue = isChildActive(child);
@@ -320,8 +336,8 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
                     `}
                   >
                     <div className="flex items-center w-full">
-                      <ChildIcon className="h-4 w-4 mr-3 opacity-70" />
-                      <span>{child.label}</span>
+                      <ChildIcon className="h-4 w-4 mr-3 opacity-70 flex-shrink-0" />
+                      <span className="truncate text-left">{child.label}</span>
                       {isChildActiveValue && (
                         <ChevronRight className="h-3 w-3 ml-auto" />
                       )}
@@ -329,6 +345,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
                   </button>
                 );
               })}
+            </div>
             </div>
           </div>
         )}
@@ -382,6 +399,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
               </div>
 
               <div className="flex items-center space-x-2">
+                <NotificationBell />
                 {/* Desktop Toggle Button */}
                 <button
                   onClick={() => setIsCollapsed(true)}
@@ -411,9 +429,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
               </div>
 
               <div className="flex flex-col items-center space-y-2">
-                <button className="relative p-2.5 rounded-xl bg-white/80 backdrop-blur-sm border border-blue-200/40 hover:bg-white transition-all duration-300 shadow-md hover:shadow-lg group">
-                  <Bell className="h-5 w-5 text-slate-600 group-hover:text-blue-600 transition-colors" />
-                </button>
+                <NotificationBell />
 
                 {/* Desktop Expand Button (only visible when collapsed) */}
                 <button

@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { confirmDialog } from '../utils/confirm';
+import { useOrgNames } from '../hooks/useOrgNames';
 
 const UserManagementDashboard = () => {
   const [selectedUser, setSelectedUser] = useState('john-doe');
@@ -226,7 +227,7 @@ const UserManagementDashboard = () => {
   ];
 
   // Updated departments including new departments
-  const departments = ['HR', 'Recruitment', 'Operations', 'Audit', 'Finance', 'IT', 'Production', 'Marketing', 'Sales', 'Quality Control'];
+  const departments = useOrgNames('departments', ['HR', 'Recruitment', 'Operations', 'Audit', 'Finance', 'IT', 'Production', 'Marketing', 'Sales', 'Quality Control']);
 
   // All possible permissions - Added "Add Employee" permission
   const allPermissions = {

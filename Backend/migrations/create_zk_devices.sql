@@ -1,0 +1,22 @@
+-- Phase 4: ZKTeco device connection settings
+CREATE TABLE IF NOT EXISTS zk_devices (
+  id INT NOT NULL AUTO_INCREMENT,
+  name VARCHAR(100) NOT NULL,
+  ip VARCHAR(64) NOT NULL,
+  port INT NOT NULL DEFAULT 4370,
+  inport INT NOT NULL DEFAULT 5200,
+  timeout_ms INT NOT NULL DEFAULT 10000,
+  retry_count INT NOT NULL DEFAULT 3,
+  retry_delay_ms INT NOT NULL DEFAULT 2000,
+  is_active TINYINT NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO zk_devices (
+  name, ip, port, inport, timeout_ms, retry_count, retry_delay_ms, is_active
+)
+SELECT 'Digious Main', '192.168.1.80', 4370, 5200, 10000, 3, 2000, 1
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM zk_devices);

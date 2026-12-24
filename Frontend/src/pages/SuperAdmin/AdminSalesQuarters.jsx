@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Calendar, Edit, Trash2, Play, Eye, Loader, X, CheckCircle } from 'lucide-react';
 import { quarterService } from '../../services/salesTierService';
 import toast from 'react-hot-toast';
+import PageLayout from '../../components/PageLayout';
 
 const AdminSalesQuarters = () => {
   const [quarters, setQuarters] = useState([]);
@@ -125,26 +126,19 @@ const AdminSalesQuarters = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader className="w-8 h-8 animate-spin text-blue-500" />
-      </div>
+      <PageLayout title="Sales Quarters" subtitle="Manage quarterly evaluation periods" activeItem="sales-quarters">
+        <div className="flex items-center justify-center h-64"><Loader className="w-8 h-8 animate-spin text-blue-500" /></div>
+      </PageLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent flex items-center gap-3">
-              <Calendar className="w-8 h-8 text-blue-600" />
-              Sales Quarters
-            </h1>
-            <p className="text-slate-600 mt-1">
-              Manage quarterly evaluation periods
-            </p>
-          </div>
+    <PageLayout
+      title="Sales Quarters"
+      subtitle="Manage quarterly evaluation periods"
+      activeItem="sales-quarters"
+      actions={
+        <>
           <button
             onClick={handleOpenCreate}
             className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl"
@@ -152,7 +146,9 @@ const AdminSalesQuarters = () => {
             <Plus className="w-5 h-5" />
             Create Quarter
           </button>
-        </div>
+        </>
+      }
+    >
 
         {/* Quarters Grid */}
         {quarters.length === 0 ? (
@@ -288,8 +284,7 @@ const AdminSalesQuarters = () => {
             }}
           />
         )}
-      </div>
-    </div>
+    </PageLayout>
   );
 };
 
