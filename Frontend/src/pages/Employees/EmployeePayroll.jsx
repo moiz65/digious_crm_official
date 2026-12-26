@@ -1,91 +1,220 @@
-import React, { useState, useCallback } from 'react';
-import EmployeeSidebar from '../../components/EmployeeSidebar';
-import HrSidebar from '../../components/HrSidebar';
-import EmployeePayrollPage from '../../components/EmployeePayrollPage';
-import { DashboardHeader } from '../../components/DashboardComponents';
-import { useAuth } from '../../context/AuthContext';
+import React, { useState, useCallback } from "react";
+import { Menu, X, ChevronRight, Sun, Moon, Wallet, Home } from "lucide-react";
+import EmployeeSidebar from "../../components/EmployeeSidebar";
+import HrSidebar from "../../components/HrSidebar";
+import EmployeePayrollPage from "../../components/EmployeePayrollPage";
+import { useAuth } from "../../context/AuthContext";
+import { useTheme, tokens } from "../../utils/theme";
+
+/* ════════════════════════════════════════════════════════════
+   Shell: Command Center (matches EmployeePersonalProfileV2)
+   ─────────────────────────────────────────────────────────
+   [ top app bar ]  (identity chip · breadcrumb · theme)
+   [ sidebar ]      [ main ]
+   • Sidebar: collapsible on desktop, drawer on mobile.
+   • Main: heading + content slot.
+   ════════════════════════════════════════════════════════════ */
+
+const ext = {
+  light: {
+    work: "bg-white",
+    surface: "bg-white",
+    line: "border-slate-200",
+    hairline: "border-slate-100",
+    accent: "text-blue-600",
+    accentSoft: "bg-blue-50 text-blue-700 border border-blue-200",
+    ghost: "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50",
+    railBg: "bg-slate-50",
+    overlay: "bg-slate-900/40",
+  },
+  dark: {
+    work: "bg-slate-950",
+    surface: "bg-slate-900",
+    line: "border-slate-800",
+    hairline: "border-slate-800/70",
+    accent: "text-cyan-400",
+    accentSoft: "bg-cyan-500/10 text-cyan-300 border border-cyan-500/20",
+    ghost: "bg-slate-900 border border-slate-800 text-slate-200 hover:bg-slate-800",
+    railBg: "bg-slate-900",
+    overlay: "bg-slate-950/60",
+  },
+};
+
+const useT = () => {
+  const { theme, isDark, toggle } = useTheme();
+  return { T: { ...tokens[theme], ...ext[theme] }, theme, isDark, toggle };
+};
 
 const EmployeePayroll = () => {
-  const { role } = useAuth();
-  const isHR = role === 'hr' || role === 'admin';
+  const { T, isDark, toggle } = useT();
+  const { role, user } = useAuth();
+  const isHR = role === "hr" || role === "admin";
   const Sidebar = isHR ? HrSidebar : EmployeeSidebar;
+
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [activeItem, setActiveItem] = useState('payroll');
+  const [activeItem, setActiveItem] = useState("payroll");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const toggleMobileMenu = useCallback(() => {
-    setIsMobileMenuOpen(prev => !prev);
+    setIsMobileMenuOpen((prev) => !prev);
   }, []);
-
   const closeMobileMenu = useCallback(() => {
     setIsMobileMenuOpen(false);
   }, []);
 
-  return (
-    <div className="flex h-screen bg-gray-50">
-      {/* Sidebar */}
-      <Sidebar
-        isCollapsed={isSidebarCollapsed}
-        setIsCollapsed={setIsSidebarCollapsed}
-        activeItem={activeItem}
-        setActiveItem={setActiveItem}
-      />
+  const displayName =
+    user?.name || user?.full_name || user?.email?.split("@")[0] || "Employee";
+  const initials = displayName
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <DashboardHeader title="My Payroll" />
-        
-        {/* Mobile Header - Only visible on mobile */}
-        <header className="lg:hidden bg-white border-b border-gray-200 p-4">
-          <div className="flex items-center justify-between">
+  return (
+    <div className={`flex h-screen ${T.work} ${T.text} antialiased`}>
+
+      {/* ─────── DESKTOP SIDEBAR ─────── */}
+      <aside
+        className={`hidden lg:flex lg:flex-col flex-shrink-0 border-r ${T.line} ${T.railBg} transition-[width] duration-200 ${
+          isSidebarCollapsed ? "w-20" : "w-64"
+        }`}
+      >
+        <Sidebar
+          isCollapsed={isSidebarCollapsed}
+          setIsCollapsed={setIsSidebarCollapsed}
+          activeItem={activeItem}
+          setActiveItem={setActiveItem}
+        />
+      </aside>
+
+      {/* ─────── MAIN COLUMN ─────── */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+
+        {/* ── TOP APP BAR ── */}
+        <header
+          className={`sticky top-0 z-30 flex-shrink-0 border-b ${T.line} ${T.surface}/95 backdrop-blur`}
+        >
+          <div className="flex items-center gap-3 px-4 py-2.5 sm:px-6">
+
+            {/* Mobile menu button */}
             <button
               onClick={toggleMobileMenu}
-              className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
-              aria-label="Toggle menu"
+              className={`rounded-lg p-2 lg:hidden ${T.ghost}`}
+              aria-label="Open menu"
             >
-              <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
+              <Menu className="h-4 w-4" />
             </button>
-            
-            <div className="flex items-center">
-              <div className="w-8 h-8 bg-[#349dff] rounded-lg flex items-center justify-center mr-3">
-                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
+
+            {/* Identity chip */}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div
+                className={`relative flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg text-xs font-bold ${T.accentSoft}`}
+              >
+                {initials}
               </div>
-              <h1 className="text-lg font-bold bg-gradient-to-r from-[#349dff] to-[#1e87e6] bg-clip-text text-transparent">
-                Digious CRM
-              </h1>
+              <div className="min-w-0">
+                <p className={`truncate text-sm font-semibold leading-tight ${T.title}`}>
+                  {displayName}
+                </p>
+                <p className={`truncate text-[11px] leading-tight ${T.muted}`}>
+                  {isHR ? "HR" : "Employee"} · Payroll
+                </p>
+              </div>
             </div>
 
-            <div className="w-8 h-8 bg-gradient-to-r from-[#349dff] to-[#1e87e6] rounded-full flex items-center justify-center text-white font-semibold text-sm">
-              E
+            <div
+              className={`mx-1 hidden h-6 w-px sm:block ${
+                isDark ? "bg-slate-800" : "bg-slate-200"
+              }`}
+            />
+
+            {/* Breadcrumb */}
+            <nav className={`hidden items-center gap-1.5 text-xs sm:flex ${T.faint}`}>
+              <Home className="h-3 w-3" />
+              <ChevronRight className="h-3 w-3" />
+              <span className={`font-medium ${T.muted}`}>Payroll</span>
+            </nav>
+
+            <div className="flex-1" />
+
+            {/* Actions */}
+            <div className="flex items-center gap-1.5">
+              {/* <button
+                onClick={toggle}
+                className={`rounded-lg p-2 ${T.ghost}`}
+                title="Toggle theme"
+              >
+                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button> */}
             </div>
           </div>
         </header>
 
-        {/* Main Content Area */}
+        {/* ── MAIN CONTENT ── */}
         <main className="flex-1 overflow-y-auto">
-          <EmployeePayrollPage />
+          <div className="mx-auto px-4 py-6 sm:px-6">
+
+            {/* Page heading */}
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div>
+                <h1 className={`text-2xl font-bold tracking-tight ${T.title}`}>
+                  My Payroll
+                </h1>
+                <p className={`mt-0.5 text-sm ${T.muted}`}>
+                  {isHR
+                    ? "Review payslips, salary structure and payment history."
+                    : "View your payslips, salary breakdown and payment history."}
+                </p>
+              </div>
+
+              {/* Optional payroll mini-badge */}
+              <span
+                className={`hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold sm:inline-flex ${T.accentSoft}`}
+              >
+                <Wallet className="h-3.5 w-3.5" /> Payroll
+              </span>
+            </div>
+
+            {/* Content slot */}
+            <EmployeePayrollPage />
+          </div>
         </main>
       </div>
 
-      {/* Mobile Sidebar Overlay */}
+      {/* ─────── MOBILE DRAWER ─────── */}
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div 
-            className="absolute inset-0 bg-black bg-opacity-50 transition-opacity"
+          <div
+            className={`absolute inset-0 ${T.overlay}`}
             onClick={closeMobileMenu}
             aria-label="Close menu"
           />
-          <div className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl">
-            <Sidebar
-              isCollapsed={false}
-              setIsCollapsed={setIsMobileMenuOpen}
-              activeItem={activeItem}
-              setActiveItem={setActiveItem}
-            />
+          <div
+            className={`absolute inset-y-0 left-0 w-64 flex flex-col ${T.surface} shadow-xl`}
+          >
+            <div
+              className={`flex items-center justify-between border-b px-3 py-2.5 ${T.line}`}
+            >
+              <span className={`text-xs font-bold uppercase tracking-wider ${T.faint}`}>
+                Menu
+              </span>
+              <button
+                onClick={closeMobileMenu}
+                className={`rounded-md p-1.5 ${T.ghost}`}
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              <Sidebar
+                isCollapsed={false}
+                setIsCollapsed={setIsMobileMenuOpen}
+                activeItem={activeItem}
+                setActiveItem={setActiveItem}
+              />
+            </div>
           </div>
         </div>
       )}

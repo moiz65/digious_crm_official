@@ -3,23 +3,64 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { endpoints, getAuthHeaders, getCurrentEmployeeId } from '../config/api';
 import PagePreloader from './PagePreloader';
+import { DashboardHeader } from './DashboardComponents'; // ⚠ PATH — fix if needed
+import { useTheme, tokens } from '../utils/theme';
 import {
-  FileText, Plus, Search, Filter, Eye, Edit3, Trash2,
-  ArrowLeft, X, Clock, Users, Building, Bell, Tag,
-  CheckCircle, AlertTriangle, RefreshCw, Calendar,
-  Megaphone, Shield, Star, Info,
+  FileText, Plus, Search, Edit3, Trash2, X, Users, Building,
+  CheckCircle, AlertTriangle, RefreshCw, Calendar, Megaphone, Shield, Star, Info,
 } from 'lucide-react';
 
-// ─── Category badge ──────────────────────────────────────────
-const CATEGORY_STYLES = {
-  general: 'bg-gray-100 text-gray-700 border-gray-300',
-  policy: 'bg-blue-100 text-blue-700 border-blue-300',
-  announcement: 'bg-purple-100 text-purple-700 border-purple-300',
-  warning: 'bg-orange-100 text-orange-700 border-orange-300',
-  appreciation: 'bg-green-100 text-green-700 border-green-300',
-  event: 'bg-pink-100 text-pink-700 border-pink-300',
-  other: 'bg-gray-100 text-gray-600 border-gray-300',
+// ─── Page-level classes on top of theme.js tokens ────────────
+const pageExt = {
+  light: {
+    shell: 'bg-white border border-[#DCE7F3] shadow-[0_1px_3px_rgba(16,36,60,0.06)]',
+    pane: 'bg-white',
+    work: 'bg-[#EFF4FA]',
+    sheet: 'bg-white border border-[#DCE7F3] shadow-[0_1px_3px_rgba(16,36,60,0.06)]',
+    line: 'border-[#DCE7F3]',
+    rowHover: 'hover:bg-[#F3F8FE]',
+    rowActive: 'bg-[#EAF4FF] border-l-[#1670C9]',
+    accent: 'text-[#1670C9]',
+    accentSolid: 'bg-[#1670C9] text-white hover:bg-[#115FAC]',
+    accentSoft: 'bg-[#EAF4FF] text-[#0F5FAE]',
+    input: 'bg-white border border-[#CBDAEA] text-[#10243C] placeholder:text-[#5D718A] outline-none focus:border-[#1670C9] focus:ring-2 focus:ring-[#1670C9]/20',
+    ghost: 'bg-white border border-[#CBDAEA] text-[#334960] hover:bg-[#F3F8FE]',
+    danger: 'bg-white border border-rose-200 text-rose-700 hover:bg-rose-50',
+  },
+  dark: {
+    shell: 'bg-[#11151D] border border-white/[0.08]',
+    pane: 'bg-[#11151D]',
+    work: 'bg-[#0A0D13]',
+    sheet: 'bg-[#11151D] border border-white/[0.08]',
+    line: 'border-white/[0.08]',
+    rowHover: 'hover:bg-white/[0.04]',
+    rowActive: 'bg-sky-400/10 border-l-sky-400',
+    accent: 'text-sky-400',
+    accentSolid: 'bg-sky-400 text-slate-950 hover:bg-sky-300',
+    accentSoft: 'bg-sky-400/10 text-sky-300',
+    input: 'bg-[#11151D] border border-white/10 text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20',
+    ghost: 'bg-white/[0.03] border border-white/10 text-slate-200 hover:bg-white/[0.07]',
+    danger: 'border border-rose-400/30 text-rose-300 hover:bg-rose-400/10',
+  },
 };
+
+// ─── Badges ──────────────────────────────────────────────────
+const BADGE_TONES = {
+  slate: ['bg-slate-100 text-slate-700', 'bg-white/5 text-slate-300'],
+  blue: ['bg-blue-50 text-blue-700', 'bg-sky-400/10 text-sky-300'],
+  purple: ['bg-violet-50 text-violet-700', 'bg-violet-400/10 text-violet-300'],
+  orange: ['bg-orange-50 text-orange-700', 'bg-orange-400/10 text-orange-300'],
+  green: ['bg-emerald-50 text-emerald-700', 'bg-emerald-400/10 text-emerald-300'],
+  pink: ['bg-pink-50 text-pink-700', 'bg-pink-400/10 text-pink-300'],
+  red: ['bg-rose-50 text-rose-700', 'bg-rose-400/10 text-rose-300'],
+};
+
+const CATEGORY_TONES = {
+  general: 'slate', policy: 'blue', announcement: 'purple', warning: 'orange',
+  appreciation: 'green', event: 'pink', other: 'slate',
+};
+
+const PRIORITY_TONES = { low: 'slate', medium: 'blue', high: 'orange', urgent: 'red' };
 
 const CATEGORY_ICONS = {
   general: Info,
@@ -31,25 +72,22 @@ const CATEGORY_ICONS = {
   other: FileText,
 };
 
-const CategoryBadge = ({ category }) => (
-  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap capitalize ${CATEGORY_STYLES[category] || CATEGORY_STYLES.other}`}>
-    {category || 'general'}
+const Badge = ({ tone, dark, children }) => (
+  <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium capitalize ${BADGE_TONES[tone || 'slate'][dark ? 1 : 0]}`}>
+    {children}
   </span>
 );
 
-const PriorityBadge = ({ priority }) => {
-  const styles = {
-    low: 'bg-gray-100 text-gray-700 border-gray-300',
-    medium: 'bg-blue-100 text-blue-700 border-blue-300',
-    high: 'bg-orange-100 text-orange-700 border-orange-300',
-    urgent: 'bg-red-100 text-red-700 border-red-300',
-  };
-  return (
-    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap capitalize ${styles[priority] || 'bg-gray-100 text-gray-600'}`}>
-      {priority === 'urgent' && '⚠ '}{priority || 'medium'}
-    </span>
-  );
-};
+const CategoryBadge = ({ category, dark }) => (
+  <Badge tone={CATEGORY_TONES[category]} dark={dark}>{category || 'general'}</Badge>
+);
+
+const PriorityBadge = ({ priority, dark }) => (
+  <Badge tone={PRIORITY_TONES[priority || 'medium']} dark={dark}>
+    {priority === 'urgent' && <AlertTriangle className="h-3 w-3" />}
+    {priority || 'medium'}
+  </Badge>
+);
 
 const fmtDate = (d) => {
   if (!d) return '—';
@@ -57,93 +95,67 @@ const fmtDate = (d) => {
 };
 
 // ══════════════════════════════════════════════════════════════
-// MEMO DETAIL VIEW
+// MEMO READING PANE
 // ══════════════════════════════════════════════════════════════
-const MemoDetailView = ({ memo, onBack, isHR, onEdit, onDelete }) => {
+const MemoDetailView = ({ memo, onBack, isHR, onEdit, onDelete, T, dark }) => {
   if (!memo) return null;
   const Icon = CATEGORY_ICONS[memo.category] || FileText;
+  const target = memo.target_type === 'department' ? memo.target_department : 'All Employees';
+  const facts = [
+    memo.effective_date && { label: 'Effective date', value: fmtDate(memo.effective_date) },
+    memo.expiry_date && { label: 'Expiry date', value: fmtDate(memo.expiry_date) },
+    { label: 'Target', value: target },
+    { label: 'Status', value: memo.is_active ? 'Active' : 'Archived' },
+  ].filter(Boolean);
 
   return (
-    <div>
-      {/* Header */}
-      <div className="p-6 border-b border-gray-200">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <button onClick={onBack} className="p-2.5 rounded-lg border border-gray-300 hover:bg-gray-100 transition">
-              <ArrowLeft className="h-5 w-5 text-gray-600" />
-            </button>
-            <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-2xl flex items-center justify-center text-white shadow-md">
-              <Icon className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-                {memo.memo_number}
-                <CategoryBadge category={memo.category} />
-                <PriorityBadge priority={memo.priority} />
-              </h1>
-              <p className="text-gray-500 text-sm mt-0.5">
-                By {memo.created_by_name} &bull; {fmtDate(memo.created_at)}
-                {memo.target_type === 'department' && <> &bull; <Building className="inline w-3 h-3" /> {memo.target_department}</>}
-                {memo.target_type === 'all' && <> &bull; <Users className="inline w-3 h-3" /> All Employees</>}
-              </p>
-            </div>
-          </div>
-          {isHR && (
-            <div className="flex gap-2">
-              <button onClick={() => onEdit(memo)} className="px-4 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700 flex items-center gap-1.5">
-                <Edit3 className="w-4 h-4" /> Edit
-              </button>
-              <button onClick={() => onDelete(memo.id)} className="px-4 py-2 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 flex items-center gap-1.5">
-                <Trash2 className="w-4 h-4" /> Delete
-              </button>
-            </div>
-          )}
+    <>
+      <header className={`flex items-center gap-3 border-b px-5 py-3 sm:px-7 ${T.line}`}>
+        <span className={`rounded-lg p-2 ${T.accentSoft}`}><Icon className="h-4 w-4" /></span>
+        <span className={`mr-auto text-sm font-semibold tabular-nums ${T.muted}`}>{memo.memo_number}</span>
+        <button autoFocus onClick={onBack} aria-label="Close memo" className={`rounded-lg p-2 ${T.ghost}`}>
+          <X className="h-4 w-4" />
+        </button>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-7">
+        <div className="flex flex-wrap gap-2">
+          <CategoryBadge category={memo.category} dark={dark} />
+          <PriorityBadge priority={memo.priority} dark={dark} />
         </div>
+        <h2 className={`mt-3 break-words text-2xl ${T.title}`}>{memo.title}</h2>
+        <p className={`mt-1.5 text-sm ${T.muted}`}>By {memo.created_by_name} &bull; {fmtDate(memo.created_at)}</p>
+
+        <dl className={`mt-5 grid grid-cols-2 gap-4 rounded-xl p-4 ${T.work}`}>
+          {facts.map(({ label, value }) => (
+            <div key={label}>
+              <dt className={`text-xs ${T.muted}`}>{label}</dt>
+              <dd className={`mt-0.5 text-sm font-semibold ${T.title}`}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className={`mt-6 whitespace-pre-wrap break-words text-[15px] leading-7 ${T.text}`}>{memo.content}</div>
       </div>
 
-      {/* Body */}
-      <div className="p-6">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">{memo.title}</h2>
-        <div className="bg-gray-50 rounded-xl p-6 border border-gray-200 whitespace-pre-wrap text-gray-700 leading-relaxed">
-          {memo.content}
-        </div>
-
-        {/* Meta info */}
-        <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
-          {memo.effective_date && (
-            <div className="bg-white rounded-lg p-4 border border-gray-200">
-              <p className="text-xs text-gray-500 mb-1">Effective Date</p>
-              <p className="text-sm font-semibold text-gray-800">{fmtDate(memo.effective_date)}</p>
-            </div>
-          )}
-          {memo.expiry_date && (
-            <div className="bg-white rounded-lg p-4 border border-gray-200">
-              <p className="text-xs text-gray-500 mb-1">Expiry Date</p>
-              <p className="text-sm font-semibold text-gray-800">{fmtDate(memo.expiry_date)}</p>
-            </div>
-          )}
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <p className="text-xs text-gray-500 mb-1">Target</p>
-            <p className="text-sm font-semibold text-gray-800 capitalize">
-              {memo.target_type === 'department' ? memo.target_department : 'All Employees'}
-            </p>
-          </div>
-          <div className="bg-white rounded-lg p-4 border border-gray-200">
-            <p className="text-xs text-gray-500 mb-1">Status</p>
-            <p className={`text-sm font-semibold ${memo.is_active ? 'text-green-700' : 'text-gray-400'}`}>
-              {memo.is_active ? 'Active' : 'Archived'}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+      {isHR && (
+        <footer className={`flex justify-between gap-2 border-t px-5 py-4 sm:px-7 ${T.line}`}>
+          <button onClick={() => onDelete(memo.id)} className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${T.danger}`}>
+            <Trash2 className="h-4 w-4" /> Delete
+          </button>
+          <button onClick={() => onEdit(memo)} className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${T.accentSolid}`}>
+            <Edit3 className="h-4 w-4" /> Edit memo
+          </button>
+        </footer>
+      )}
+    </>
   );
 };
 
 // ══════════════════════════════════════════════════════════════
 // CREATE / EDIT MEMO FORM
 // ══════════════════════════════════════════════════════════════
-const MemoForm = ({ memo, onSubmit, onCancel, departments }) => {
+const MemoForm = ({ memo, onSubmit, onCancel, departments, T }) => {
   const [form, setForm] = useState({
     title: memo?.title || '',
     content: memo?.content || '',
@@ -179,19 +191,20 @@ const MemoForm = ({ memo, onSubmit, onCancel, departments }) => {
     }
   };
 
-  const inputClass = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
-  const labelClass = 'block text-sm font-medium text-gray-700 mb-1';
+  const inputClass = `w-full rounded-lg px-3 py-2 text-sm ${T.input}`;
+  const labelClass = `mb-1.5 block text-xs font-semibold ${T.title}`;
 
   return (
-    <div>
-      <div className="p-6 border-b border-gray-200 flex items-center space-x-4">
-        <button onClick={onCancel} className="p-2.5 rounded-lg border border-gray-300 hover:bg-gray-100 transition">
-          <ArrowLeft className="h-5 w-5 text-gray-600" />
+    <>
+      <header className={`flex items-center justify-between gap-3 border-b px-5 py-3 sm:px-7 ${T.line}`}>
+        <h2 className={`text-lg ${T.title}`}>{memo ? 'Edit Memo' : 'Create New Memo'}</h2>
+        <button type="button" onClick={onCancel} aria-label="Close form" className={`rounded-lg p-2 ${T.ghost}`}>
+          <X className="h-4 w-4" />
         </button>
-        <h1 className="text-2xl font-bold text-gray-900">{memo ? 'Edit Memo' : 'Create New Memo'}</h1>
-      </div>
+      </header>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-5 max-w-3xl">
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-6 sm:px-7">
         {/* Title */}
         <div>
           <label className={labelClass}>Title *</label>
@@ -261,18 +274,20 @@ const MemoForm = ({ memo, onSubmit, onCancel, departments }) => {
           </div>
         </div>
 
+        </div>
+
         {/* Submit */}
-        <div className="flex gap-3 pt-2">
-          <button type="submit" disabled={submitting} className="px-6 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-2">
+        <div className={`flex justify-end gap-2 border-t px-5 py-4 sm:px-7 ${T.line}`}>
+          <button type="submit" disabled={submitting} className={`order-2 flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-50 ${T.accentSolid}`}>
             {submitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
             {memo ? 'Update Memo' : 'Create Memo'}
           </button>
-          <button type="button" onClick={onCancel} className="px-6 py-2.5 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50">
+          <button type="button" onClick={onCancel} className={`rounded-lg px-5 py-2.5 text-sm font-semibold ${T.ghost}`}>
             Cancel
           </button>
         </div>
       </form>
-    </div>
+    </>
   );
 };
 
@@ -283,6 +298,8 @@ const MemosPage = () => {
   const { user, role } = useAuth();
   const isHR = role === 'hr' || role === 'admin';
   const employeeId = getCurrentEmployeeId();
+  const { theme, isDark } = useTheme();
+  const T = { ...tokens[theme], ...pageExt[theme] };
 
   const [view, setView] = useState('list');       // list | detail | create | edit
   const [memos, setMemos] = useState([]);
@@ -414,205 +431,187 @@ const MemosPage = () => {
     departments: new Set(memos.filter(m => m.target_type === 'department').map(m => m.target_department)).size,
   };
 
+  // Escape closes the reading panel (not the form, so typing is never lost)
+  useEffect(() => {
+    if (view !== 'detail') return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { setSelectedMemo(null); setView('list'); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [view]);
+
   // ─── Render ────────────────────────────────────────────────
   if (loading && view === 'list') return <PagePreloader />;
 
+  const isFormOpen = isHR && (view === 'create' || (view === 'edit' && !!editMemo));
+  const isPanelOpen = isFormOpen || (view === 'detail' && !!selectedMemo);
+  const closeDetail = () => { setSelectedMemo(null); setView('list'); };
+  const openDetail = (memo) => { setSelectedMemo(memo); setView('detail'); };
+  const isFiltered = !!searchTerm || categoryFilter !== 'all' || targetFilter !== 'all';
+
+  const categories = ['all', ...Object.keys(CATEGORY_TONES)].map((key) => ({
+    key,
+    label: key === 'all' ? 'All memos' : key,
+    Icon: key === 'all' ? FileText : CATEGORY_ICONS[key],
+    count: key === 'all' ? memos.length : memos.filter((m) => m.category === key).length,
+  }));
+  const summary = [
+    { label: 'Active', value: stats.active },
+    { label: 'High / Urgent', value: stats.urgent },
+    { label: 'Departments targeted', value: stats.departments },
+  ];
+  // Shared column template for the list header and rows
+  const columns = 'md:grid md:grid-cols-[minmax(0,1fr)_8rem_9rem_6.5rem] md:items-center md:gap-4';
+
   return (
-    <div className="max-w-7xl mx-auto">
-          {/* ── Detail View ─────────────── */}
-          {view === 'detail' && selectedMemo && (
-            <MemoDetailView
-              memo={selectedMemo}
-              onBack={() => { setSelectedMemo(null); setView('list'); }}
-              isHR={isHR}
-              onEdit={openEdit}
-              onDelete={handleDelete}
-            />
+    <div className={`w-full space-y-5 p-4 sm:p-6 ${T.text}`}>
+      <DashboardHeader
+        title="Memos"
+        subtitle={isHR ? 'Manage company-wide and department memos' : 'View company memos relevant to you'}
+      />
+
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+        {/* ── Left rail ─────────────── */}
+        <aside className="space-y-4 lg:w-60 lg:flex-shrink-0">
+          {isHR && (
+            <button onClick={() => setView('create')}
+              className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${T.accentSolid}`}>
+              <Plus className="h-4 w-4" /> New Memo
+            </button>
           )}
 
-          {/* ── Create Form ─────────────── */}
-          {view === 'create' && isHR && (
-            <MemoForm
-              onSubmit={handleCreate}
-              onCancel={() => setView('list')}
-              departments={departments}
-            />
-          )}
-
-          {/* ── Edit Form ──────────────── */}
-          {view === 'edit' && isHR && editMemo && (
-            <MemoForm
-              memo={editMemo}
-              onSubmit={handleUpdate}
-              onCancel={() => { setEditMemo(null); setView('list'); }}
-              departments={departments}
-            />
-          )}
-
-          {/* ── List View ──────────────── */}
-          {view === 'list' && (
-            <div className="p-6">
-              {/* Page header */}
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                    <Megaphone className="w-7 h-7 text-indigo-600" />
-                    Memos
-                  </h1>
-                  <p className="text-gray-500 text-sm mt-1">
-                    {isHR ? 'Manage company-wide and department memos' : 'View company memos relevant to you'}
-                  </p>
-                </div>
-                {isHR && (
-                  <button
-                    onClick={() => setView('create')}
-                    className="px-4 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 flex items-center gap-2 shadow-sm"
-                  >
-                    <Plus className="w-4 h-4" /> New Memo
-                  </button>
-                )}
-              </div>
-
-              {/* Stats */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-indigo-100 rounded-lg"><FileText className="w-5 h-5 text-indigo-600" /></div>
-                    <div><p className="text-2xl font-bold text-gray-900">{stats.total}</p><p className="text-xs text-gray-500">Total Memos</p></div>
-                  </div>
-                </div>
-                <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-green-100 rounded-lg"><CheckCircle className="w-5 h-5 text-green-600" /></div>
-                    <div><p className="text-2xl font-bold text-gray-900">{stats.active}</p><p className="text-xs text-gray-500">Active</p></div>
-                  </div>
-                </div>
-                <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-orange-100 rounded-lg"><AlertTriangle className="w-5 h-5 text-orange-600" /></div>
-                    <div><p className="text-2xl font-bold text-gray-900">{stats.urgent}</p><p className="text-xs text-gray-500">High / Urgent</p></div>
-                  </div>
-                </div>
-                <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-purple-100 rounded-lg"><Building className="w-5 h-5 text-purple-600" /></div>
-                    <div><p className="text-2xl font-bold text-gray-900">{stats.departments}</p><p className="text-xs text-gray-500">Dept Targeted</p></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Search & Filters */}
-              <div className="flex flex-wrap items-center gap-3 mb-5">
-                <div className="relative flex-1 min-w-[200px] max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={e => setSearchTerm(e.target.value)}
-                    placeholder="Search memos..."
-                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
-                  />
-                </div>
-                <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
-                  <option value="all">All Categories</option>
-                  <option value="general">General</option>
-                  <option value="policy">Policy</option>
-                  <option value="announcement">Announcement</option>
-                  <option value="warning">Warning</option>
-                  <option value="appreciation">Appreciation</option>
-                  <option value="event">Event</option>
-                  <option value="other">Other</option>
-                </select>
-                <select value={targetFilter} onChange={e => setTargetFilter(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
-                  <option value="all">All Targets</option>
-                  <option value="all-employees">All Employees</option>
-                  <option value="department">Department Only</option>
-                </select>
-                <button onClick={fetchMemos} className="p-2 border border-gray-300 rounded-lg hover:bg-gray-100 text-gray-600" title="Refresh">
-                  <RefreshCw className="w-4 h-4" />
+          <nav aria-label="Categories" className={`flex gap-1 overflow-x-auto rounded-2xl p-2 lg:flex-col ${T.shell}`}>
+            {categories.map(({ key, label, Icon, count }) => {
+              const active = categoryFilter === key;
+              return (
+                <button key={key} onClick={() => setCategoryFilter(key)} aria-pressed={active}
+                  className={`flex flex-shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium capitalize ${active ? T.accentSoft : T.rowHover}`}>
+                  <Icon className="h-4 w-4" />
+                  <span className="whitespace-nowrap">{label}</span>
+                  <span className={`ml-auto pl-2 text-xs tabular-nums ${active ? '' : T.faint}`}>{count}</span>
                 </button>
+              );
+            })}
+          </nav>
+
+          <dl className={`hidden rounded-2xl px-5 py-2 lg:block ${T.shell}`}>
+            {summary.map(({ label, value }) => (
+              <div key={label} className={`flex items-center justify-between border-b py-3 last:border-b-0 ${T.line}`}>
+                <dt className={`text-xs ${T.muted}`}>{label}</dt>
+                <dd className={`text-lg tabular-nums ${T.title}`}>{value}</dd>
               </div>
+            ))}
+          </dl>
+        </aside>
 
-              {/* Memo cards */}
-              {filtered.length === 0 ? (
-                <div className="text-center py-16">
-                  <Megaphone className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-gray-500">No memos found</h3>
-                  <p className="text-gray-400 text-sm mt-1">{isHR ? 'Create a new memo to get started' : 'No memos are available for you right now'}</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filtered.map(memo => {
-                    const Icon = CATEGORY_ICONS[memo.category] || FileText;
-                    return (
-                      <div
-                        key={memo.id}
-                        className="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow cursor-pointer group"
-                        onClick={() => { setSelectedMemo(memo); setView('detail'); }}
-                      >
-                        <div className="p-5">
-                          {/* Top row */}
-                          <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-2">
-                              <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
-                                <Icon className="w-4 h-4" />
-                              </div>
-                              <span className="text-xs text-gray-400 font-mono">{memo.memo_number}</span>
-                            </div>
-                            <div className="flex gap-1.5">
-                              <CategoryBadge category={memo.category} />
-                              <PriorityBadge priority={memo.priority} />
-                            </div>
-                          </div>
-
-                          {/* Title & preview */}
-                          <h3 className="text-sm font-semibold text-gray-900 mb-1.5 line-clamp-2 group-hover:text-indigo-700 transition">
-                            {memo.title}
-                          </h3>
-                          <p className="text-xs text-gray-500 line-clamp-3 mb-3 leading-relaxed">
-                            {memo.content}
-                          </p>
-
-                          {/* Footer */}
-                          <div className="flex items-center justify-between text-xs text-gray-400 pt-3 border-t border-gray-100">
-                            <span className="flex items-center gap-1">
-                              <Clock className="w-3 h-3" /> {fmtDate(memo.created_at)}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              {memo.target_type === 'department' ? (
-                                <><Building className="w-3 h-3" /> {memo.target_department}</>
-                              ) : (
-                                <><Users className="w-3 h-3" /> All</>
-                              )}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* HR actions */}
-                        {isHR && (
-                          <div className="px-5 py-3 border-t border-gray-100 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button
-                              onClick={e => { e.stopPropagation(); openEdit(memo); }}
-                              className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" /> Edit
-                            </button>
-                            <button
-                              onClick={e => { e.stopPropagation(); handleDelete(memo.id); }}
-                              className="flex items-center gap-1 text-xs text-red-600 hover:text-red-800 font-medium"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" /> Delete
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+        {/* ── Memo list ─────────────── */}
+        <section className={`min-w-0 flex-1 overflow-hidden rounded-2xl ${T.shell}`}>
+          <div className={`flex flex-wrap items-center gap-2 border-b p-4 ${T.line}`}>
+            <div className="relative min-w-[12rem] flex-1">
+              <Search className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${T.faint}`} />
+              <input type="search" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
+                placeholder="Search memos..." aria-label="Search memos"
+                className={`w-full rounded-lg py-2 pl-9 pr-3 text-sm ${T.input}`} />
             </div>
+            <select value={targetFilter} onChange={e => setTargetFilter(e.target.value)} aria-label="Target"
+              className={`rounded-lg px-3 py-2 text-sm ${T.input}`}>
+              <option value="all">All Targets</option>
+              <option value="all-employees">All Employees</option>
+              <option value="department">Department Only</option>
+            </select>
+            <button onClick={fetchMemos} title="Refresh" aria-label="Refresh" className={`rounded-lg p-2.5 ${T.ghost}`}>
+              <RefreshCw className="h-4 w-4" />
+            </button>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="px-6 py-20 text-center">
+              <span className={`mb-4 inline-flex rounded-full p-4 ${T.accentSoft}`}><Megaphone className="h-7 w-7" /></span>
+              <h3 className={`text-sm ${T.title}`}>No memos found</h3>
+              <p className={`mt-1 text-sm ${T.muted}`}>
+                {isFiltered && memos.length > 0 ? 'Try changing your search or filters.'
+                  : isHR ? 'Create a new memo to get started' : 'No memos are available for you right now'}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className={`hidden border-b px-5 py-2.5 text-xs font-semibold md:flex ${T.line} ${T.work} ${T.muted}`}>
+                <div className={`flex-1 ${columns}`}>
+                  <span>Memo</span><span>Priority</span><span>Audience</span><span>Date</span>
+                </div>
+                {isHR && <span className="w-20 flex-shrink-0 text-right">Actions</span>}
+              </div>
+              <ul>
+                {filtered.map(memo => {
+                  const Icon = CATEGORY_ICONS[memo.category] || FileText;
+                  return (
+                    <li key={memo.id} className={`flex items-center border-b px-5 last:border-b-0 ${T.line} ${T.rowHover}`}>
+                      <button type="button" onClick={() => openDetail(memo)} className={`min-w-0 flex-1 py-4 text-left ${columns}`}>
+                        <span className="flex min-w-0 items-start gap-3">
+                          <span className={`mt-0.5 flex-shrink-0 rounded-lg p-2 ${T.accentSoft}`}><Icon className="h-4 w-4" /></span>
+                          <span className="min-w-0">
+                            <span className={`block truncate text-sm ${T.title}`}>{memo.title}</span>
+                            <span className={`block truncate text-xs ${T.muted}`}>{memo.content}</span>
+                            <span className="mt-1.5 flex items-center gap-2">
+                              <span className={`whitespace-nowrap text-xs tabular-nums ${T.faint}`}>{memo.memo_number}</span>
+                              <CategoryBadge category={memo.category} dark={isDark} />
+                            </span>
+                          </span>
+                        </span>
+                        {/* Columns on desktop, one wrapping line on mobile */}
+                        <span className="mt-2 flex flex-wrap items-center gap-3 pl-11 md:contents">
+                          <span><PriorityBadge priority={memo.priority} dark={isDark} /></span>
+                          <span className={`flex min-w-0 items-center gap-1.5 text-xs ${T.muted}`}>
+                            {memo.target_type === 'department'
+                              ? <><Building className="h-3.5 w-3.5 flex-shrink-0" /><span className="truncate">{memo.target_department}</span></>
+                              : <><Users className="h-3.5 w-3.5 flex-shrink-0" /> All</>}
+                          </span>
+                          <span className={`text-xs ${T.muted}`}>{fmtDate(memo.created_at)}</span>
+                        </span>
+                      </button>
+                      {isHR && (
+                        <div className="flex w-20 flex-shrink-0 justify-end gap-1">
+                          <button onClick={() => openEdit(memo)} title="Edit" aria-label={`Edit ${memo.title}`} className={`rounded-lg p-2 ${T.ghost}`}>
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                          <button onClick={() => handleDelete(memo.id)} title="Delete" aria-label={`Delete ${memo.title}`} className={`rounded-lg p-2 ${T.danger}`}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className={`border-t px-5 py-3 text-xs ${T.line} ${T.muted}`}>
+                Showing {filtered.length} of {memos.length} memo{memos.length === 1 ? '' : 's'}
+              </p>
+            </>
           )}
+        </section>
+      </div>
+
+      {/* ── Slide-in panel: read / create / edit ── */}
+      {isPanelOpen && (
+        <div className="fixed inset-0 z-[60] !mt-0 flex justify-end">
+          <div className="absolute inset-0 bg-slate-900/40" onClick={isFormOpen ? undefined : closeDetail} />
+          <div role="dialog" aria-modal="true" className={`relative flex h-full w-full max-w-xl flex-col shadow-2xl ${T.pane} ${T.text}`}>
+            {view === 'detail' && selectedMemo && (
+              <MemoDetailView memo={selectedMemo} onBack={closeDetail} isHR={isHR}
+                onEdit={openEdit} onDelete={handleDelete} T={T} dark={isDark} />
+            )}
+            {view === 'create' && isHR && (
+              <MemoForm onSubmit={handleCreate} onCancel={() => setView('list')} departments={departments} T={T} />
+            )}
+            {view === 'edit' && isHR && editMemo && (
+              <MemoForm key={editMemo.id} memo={editMemo} onSubmit={handleUpdate}
+                onCancel={() => { setEditMemo(null); setView('list'); }} departments={departments} T={T} />
+            )}
+          </div>
         </div>
+      )}
+    </div>
   );
 };
 

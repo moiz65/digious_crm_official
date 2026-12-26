@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { endpoints } from "../config/api";
 import toast from "react-hot-toast";
 import BreakSummary from "./BreakSummary";
+import { useTheme, tokens } from "../utils/theme";
 import {
     Calendar,
     Clock,
@@ -30,39 +31,120 @@ export const BREAK_TYPES = {
     Cigarette: {
         label: "Cigarette Break",
         icon: Cigarette,
-        color: "bg-orange-100 text-orange-800",
-        border: "border-orange-200",
+        color: "bg-orange-500/15 text-orange-600",
+        border: "border-orange-500/30",
     },
     Pray: {
         label: "Pray Break",
         icon: Sparkle,
-        color: "bg-purple-100 text-purple-800",
-        border: "border-purple-200",
+        color: "bg-purple-500/15 text-purple-600",
+        border: "border-purple-500/30",
     },
     dinner: {
         label: "Dinner Break",
         icon: Utensils,
-        color: "bg-red-100 text-red-800",
-        border: "border-red-200",
+        color: "bg-red-500/15 text-red-600",
+        border: "border-red-500/30",
     },
     lunch: {
         label: "Lunch Break",
         icon: Coffee,
-        color: "bg-green-100 text-green-800",
-        border: "border-green-200",
+        color: "bg-green-500/15 text-green-600",
+        border: "border-green-500/30",
     },
     washroom: {
         label: "Washroom Break",
         icon: Wifi,
-        color: "bg-blue-100 text-blue-800",
-        border: "border-blue-200",
+        color: "bg-blue-500/15 text-blue-600",
+        border: "border-blue-500/30",
     },
     short: {
         label: "Short Break",
         icon: Activity,
-        color: "bg-gray-100 text-gray-800",
-        border: "border-gray-200",
+        color: "bg-slate-500/15 text-slate-500",
+        border: "border-slate-500/30",
     },
+};
+
+// Page styles built from utils/theme.js tokens.
+// `ext` holds the layers theme.js does not define.
+const ext = {
+    light: {
+        panel: "bg-white",
+        soft: "bg-[#F7FAFE]",
+        chip: "bg-[#E8F1FB]",
+        line: "border-[#DCE7F3]",
+        hover: "hover:bg-[#EAF4FF]",
+        hoverAccent: "hover:bg-[#F4F9FF]",
+        field: "bg-white text-[#10243C] border-[#CCDCEC]",
+        accentSoft: "bg-[#EAF4FF] text-[#115FAC]",
+        rowHoliday: "bg-teal-50",
+        rowAlt: "bg-[#F7FAFE]",
+        blueBg: "bg-blue-50",
+        blueBorder: "border-blue-200",
+        blueText: "text-[#115FAC]",
+        redBg: "bg-red-50",
+        redBorder: "border-red-200",
+        redText: "text-rose-800",
+        greenBg: "bg-emerald-50",
+        greenBorder: "border-emerald-200",
+        greenText: "text-emerald-700",
+        tealBg: "bg-teal-50",
+        tealText: "text-teal-700",
+        yellowBg: "bg-yellow-50",
+        yellowText: "text-yellow-700",
+        cyanBg: "bg-cyan-50",
+        cyanText: "text-cyan-700",
+        purpleBg: "bg-purple-50",
+        purpleBorder: "border-purple-200",
+        purpleText: "text-purple-700",
+        orangeText: "text-orange-700",
+    },
+    dark: {
+        panel: "bg-[#11151D]",
+        soft: "bg-white/[0.03]",
+        chip: "bg-white/10",
+        line: "border-white/[0.08]",
+        hover: "hover:bg-white/10",
+        hoverAccent: "hover:bg-white/[0.05]",
+        field: "bg-[#0A0D13] text-slate-100 border-white/10",
+        accentSoft: "bg-sky-400/10 text-sky-300",
+        rowHoliday: "bg-teal-400/10",
+        rowAlt: "bg-white/[0.02]",
+        blueBg: "bg-sky-400/10",
+        blueBorder: "border-sky-400/25",
+        blueText: "text-sky-300",
+        redBg: "bg-rose-400/10",
+        redBorder: "border-rose-400/25",
+        redText: "text-rose-300",
+        greenBg: "bg-emerald-400/10",
+        greenBorder: "border-emerald-400/25",
+        greenText: "text-emerald-300",
+        tealBg: "bg-teal-400/10",
+        tealText: "text-teal-300",
+        yellowBg: "bg-amber-400/10",
+        yellowText: "text-amber-300",
+        cyanBg: "bg-cyan-400/10",
+        cyanText: "text-cyan-300",
+        purpleBg: "bg-violet-400/10",
+        purpleBorder: "border-violet-400/25",
+        purpleText: "text-violet-300",
+        orangeText: "text-orange-300",
+    },
+};
+
+const useUI = () => {
+    const { theme } = useTheme();
+    const T = tokens[theme];
+
+    return {
+        ...ext[theme],
+        title: T.title,
+        text: T.text,
+        muted: T.muted,
+        faint: T.faint,
+        primary: T.endBtn,
+    };
 };
 
 const formatLocalDate = (date) =>
@@ -81,6 +163,7 @@ export const EmployeeDetailView = ({
     onHrUpdateAttendance,
     onHrCreateAttendance,
 }) => {
+    const UI = useUI();
     const [isEditingAttendance, setIsEditingAttendance] = useState(null);
     const [selectedDateBreaks, setSelectedDateBreaks] = useState([]);
     const [isBreakModalOpen, setIsBreakModalOpen] = useState(false);
@@ -586,7 +669,7 @@ export const EmployeeDetailView = ({
     const [showOnlyMatches, setShowOnlyMatches] = useState(false);
 
     return (
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm">
+        <div className={`${UI.panel} rounded-2xl border ${UI.line} shadow-sm ${UI.text}`}>
             <BreakDetailsModal
                 isOpen={isBreakModalOpen}
                 onClose={() => setIsBreakModalOpen(false)}
@@ -595,33 +678,33 @@ export const EmployeeDetailView = ({
                 employeeName={employee.name}
             />
 
-            <div className="p-6 border-b border-gray-200">
+            <div className={`p-6 border-b ${UI.line}`}>
                 <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-5">
                         <button
                             onClick={onBack}
-                            className="p-2.5 rounded-lg border border-gray-300 hover:bg-gray-100 transition duration-300"
+                            className={`p-2.5 rounded-lg border ${UI.line} ${UI.hover} transition duration-300`}
                         >
-                            <ArrowLeft className="h-5 w-5 text-gray-600" />
+                            <ArrowLeft className={`h-5 w-5 ${UI.muted}`} />
                         </button>
-                        <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-2xl flex items-center justify-center text-white font-bold text-xl shadow-md">
+                        <div className={`w-16 h-16 ${UI.accentSoft} rounded-2xl flex items-center justify-center font-bold text-xl shadow-md`}>
                             {employee.avatar}
                         </div>
                         <div>
-                            <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                            <h1 className={`text-3xl font-bold ${UI.title}`}>
                                 {employee.name}
                             </h1>
-                            <p className="text-gray-600 text-sm mt-1">
+                            <p className={`${UI.muted} text-sm mt-1`}>
                                 {employee.position} • {employee.department}
                             </p>
                         </div>
                     </div>
                     <div className="flex items-center space-x-3">
-                        <button className="flex items-center px-4 py-2 border border-gray-300 rounded-xl hover:bg-gray-50 transition duration-300">
+                        <button className={`flex items-center px-4 py-2 border ${UI.line} rounded-xl ${UI.hover} transition duration-300`}>
                             <Download className="h-4 w-4 mr-2" />
                             Export
                         </button>
-                        <button className="flex items-center px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:shadow-md transition duration-300">
+                        <button className={`flex items-center px-4 py-2 ${UI.primary} rounded-xl hover:shadow-md transition duration-300`}>
                             <Send className="h-4 w-4 mr-2" />
                             Send Report
                         </button>
@@ -634,8 +717,8 @@ export const EmployeeDetailView = ({
                 {unexplainedAbsences.length > 0 && (
                     <div className="mb-8">
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-semibold text-red-900">Uninformed</h3>
-                            <span className="px-3 py-1 bg-red-100 text-red-800 rounded-full text-sm font-medium">
+                            <h3 className={`text-lg font-semibold ${UI.redText}`}>Uninformed</h3>
+                            <span className={`px-3 py-1 ${UI.redBg} ${UI.redText} rounded-full text-sm font-medium`}>
                                 {unexplainedAbsences.length} need explanation
                             </span>
                         </div>
@@ -645,19 +728,19 @@ export const EmployeeDetailView = ({
                                 absence && absence.employee ? (
                                     <div
                                         key={absence.id}
-                                        className="flex items-center justify-between p-4 bg-red-50 rounded-xl border border-red-200"
+                                        className={`flex items-center justify-between p-4 ${UI.redBg} rounded-xl border ${UI.redBorder}`}
                                     >
                                         <div className="flex items-center space-x-4">
                                             <div className="w-3 h-3 bg-red-500 rounded-full"></div>
                                             <div>
-                                                <div className="font-medium text-gray-900">
+                                                <div className={`font-medium ${UI.title}`}>
                                                     {new Date(absence.date).toLocaleDateString("en-US", {
                                                         weekday: "short",
                                                         month: "short",
                                                         day: "numeric",
                                                     })}
                                                 </div>
-                                                <div className="text-sm text-gray-600">
+                                                <div className={`text-sm ${UI.muted}`}>
                                                     No explanation provided
                                                 </div>
                                             </div>
@@ -685,31 +768,31 @@ export const EmployeeDetailView = ({
                 )}
 
                 {/* ✅ LEAVE SUMMARY - DYNAMIC */}
-                <div className="bg-white rounded-2xl p-6 mb-8 border border-gray-200 shadow-sm">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-6 flex items-center gap-2">
-                        <Calendar className="h-5 w-5 text-blue-600" />
+                <div className={`${UI.panel} rounded-2xl p-6 mb-8 border ${UI.line} shadow-sm`}>
+                    <h3 className={`text-lg font-semibold ${UI.title} mb-6 flex items-center gap-2`}>
+                        <Calendar className={`h-5 w-5 ${UI.blueText}`} />
                         Leaves Summary
                         {leaveLoading && (
-                            <span className="ml-2 text-sm text-gray-400">(Loading...)</span>
+                            <span className={`ml-2 text-sm ${UI.faint}`}>(Loading...)</span>
                         )}
                     </h3>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {/* Casual Leaves */}
-                        <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-6 text-white shadow-lg hover:shadow-xl transition-shadow duration-300">
+                        <div className={`${UI.blueBg} border ${UI.blueBorder} ${UI.blueText} rounded-2xl p-6`}>
                             <div className="flex items-center justify-between mb-4">
                                 <h4 className="font-bold text-lg">Casual Leaves</h4>
-                                <div className="bg-white/20 backdrop-blur-md rounded-full p-3">
-                                    <Calendar className="h-5 w-5 text-white" />
+                                <div className={`${UI.panel} rounded-full p-3`}>
+                                    <Calendar className="h-5 w-5" />
                                 </div>
                             </div>
                             <div className="space-y-3">
-                                <div className="bg-white/20 backdrop-blur-sm rounded-xl p-3">
-                                    <div className="text-sm text-blue-100 mb-1">Used / Total</div>
+                                <div className={`${UI.panel} rounded-xl p-3`}>
+                                    <div className="text-sm mb-1 opacity-90">Used / Total</div>
                                     <div className="text-3xl font-bold">
                                         {leaveData?.casual?.used ?? 0} / {leaveData?.casual?.total ?? 8}
                                     </div>
-                                    <div className="text-xs text-blue-200 mt-1">
+                                    <div className="text-xs mt-1 opacity-80">
                                         {leaveData?.casual?.remaining ?? 8} remaining
                                     </div>
                                 </div>
@@ -717,20 +800,20 @@ export const EmployeeDetailView = ({
                         </div>
 
                         {/* Sick Leaves */}
-                        <div className="bg-gradient-to-br from-red-500 to-red-600 rounded-2xl p-6 text-white shadow-lg hover:shadow-xl transition-shadow duration-300">
+                        <div className={`${UI.redBg} border ${UI.redBorder} ${UI.redText} rounded-2xl p-6`}>
                             <div className="flex items-center justify-between mb-4">
                                 <h4 className="font-bold text-lg">Sick Leaves</h4>
-                                <div className="bg-white/20 backdrop-blur-md rounded-full p-3">
-                                    <Heart className="h-5 w-5 text-white" />
+                                <div className={`${UI.panel} rounded-full p-3`}>
+                                    <Heart className="h-5 w-5" />
                                 </div>
                             </div>
                             <div className="space-y-3">
-                                <div className="bg-white/20 backdrop-blur-sm rounded-xl p-3">
-                                    <div className="text-sm text-red-100 mb-1">Used / Total</div>
+                                <div className={`${UI.panel} rounded-xl p-3`}>
+                                    <div className="text-sm mb-1 opacity-90">Used / Total</div>
                                     <div className="text-3xl font-bold">
                                         {leaveData?.sick?.used ?? 0} / {leaveData?.sick?.total ?? 8}
                                     </div>
-                                    <div className="text-xs text-red-200 mt-1">
+                                    <div className="text-xs mt-1 opacity-80">
                                         {leaveData?.sick?.remaining ?? 8} remaining
                                     </div>
                                 </div>
@@ -738,20 +821,20 @@ export const EmployeeDetailView = ({
                         </div>
 
                         {/* Annual Leaves */}
-                        <div className="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl p-6 text-white shadow-lg hover:shadow-xl transition-shadow duration-300">
+                        <div className={`${UI.greenBg} border ${UI.greenBorder} ${UI.greenText} rounded-2xl p-6`}>
                             <div className="flex items-center justify-between mb-4">
                                 <h4 className="font-bold text-lg">Annual Leaves</h4>
-                                <div className="bg-white/20 backdrop-blur-md rounded-full p-3">
-                                    <Zap className="h-5 w-5 text-white" />
+                                <div className={`${UI.panel} rounded-full p-3`}>
+                                    <Zap className="h-5 w-5" />
                                 </div>
                             </div>
                             <div className="space-y-3">
-                                <div className="bg-white/20 backdrop-blur-sm rounded-xl p-3">
-                                    <div className="text-sm text-green-100 mb-1">Used / Total</div>
+                                <div className={`${UI.panel} rounded-xl p-3`}>
+                                    <div className="text-sm mb-1 opacity-90">Used / Total</div>
                                     <div className="text-3xl font-bold">
                                         {leaveData?.annual?.used ?? 0} / {leaveData?.annual?.total ?? 12}
                                     </div>
-                                    <div className="text-xs text-green-200 mt-1">
+                                    <div className="text-xs mt-1 opacity-80">
                                         {leaveData?.annual?.remaining ?? 12} remaining
                                     </div>
                                 </div>
@@ -769,7 +852,7 @@ export const EmployeeDetailView = ({
 
                 <div className="mb-8">
                     <div className="flex items-center justify-between mb-6">
-                        <h3 className="text-lg font-semibold text-gray-900">
+                        <h3 className={`text-lg font-semibold ${UI.title}`}>
                             Attendance History
                         </h3>
                     </div>
@@ -778,7 +861,7 @@ export const EmployeeDetailView = ({
                     {monthKeys.length > 0 ? (
                         <div className="space-y-6">
                             <div className="flex items-center justify-between mb-4">
-                                <div className="text-sm text-gray-700 font-medium">
+                                <div className={`text-sm ${UI.text} font-medium`}>
                                     Showing month:
                                 </div>
                                 <div className="flex items-center space-x-3">
@@ -792,7 +875,7 @@ export const EmployeeDetailView = ({
                                             monthKeys.indexOf(selectedHistoryMonth) >=
                                             monthKeys.length - 1
                                         }
-                                        className="px-3 py-1 bg-white rounded-lg border hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                                        className={`px-3 py-1 ${UI.panel} rounded-lg border ${UI.hover} disabled:opacity-40 disabled:cursor-not-allowed ${UI.line}`}
                                     >
                                         Prev
                                     </button>
@@ -800,7 +883,7 @@ export const EmployeeDetailView = ({
                                     <select
                                         value={selectedHistoryMonth || ""}
                                         onChange={(e) => setSelectedHistoryMonth(e.target.value)}
-                                        className="px-3 py-1 border rounded-lg"
+                                        className={`px-3 py-1 border rounded-lg ${UI.field}`}
                                     >
                                         {monthKeys.map((m) => (
                                             <option key={m} value={m}>
@@ -815,7 +898,7 @@ export const EmployeeDetailView = ({
                                             if (idx > 0) setSelectedHistoryMonth(monthKeys[idx - 1]);
                                         }}
                                         disabled={monthKeys.indexOf(selectedHistoryMonth) <= 0}
-                                        className="px-3 py-1 bg-white rounded-lg border hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                                        className={`px-3 py-1 ${UI.panel} rounded-lg border ${UI.hover} disabled:opacity-40 disabled:cursor-not-allowed ${UI.line}`}
                                     >
                                         Next
                                     </button>
@@ -825,7 +908,7 @@ export const EmployeeDetailView = ({
                                         <select
                                             value={monthStatusFilter}
                                             onChange={(e) => setMonthStatusFilter(e.target.value)}
-                                            className="px-3 py-1 border rounded-lg text-sm"
+                                            className={`px-3 py-1 border rounded-lg text-sm ${UI.field}`}
                                         >
                                             <option value="all">All</option>
                                             <option value="present">Present</option>
@@ -840,12 +923,12 @@ export const EmployeeDetailView = ({
                                             <option value="not-recorded">Not Recorded</option>
                                         </select>
 
-                                        <label className="inline-flex items-center text-sm text-gray-600">
+                                        <label className={`inline-flex items-center text-sm ${UI.muted}`}>
                                             <input
                                                 type="checkbox"
                                                 checked={showOnlyMatches}
                                                 onChange={(e) => setShowOnlyMatches(e.target.checked)}
-                                                className="mr-2 h-4 w-4 text-blue-600"
+                                                className={`mr-2 h-4 w-4 ${UI.blueText}`}
                                             />
                                             <span>Only show matches</span>
                                         </label>
@@ -881,13 +964,13 @@ export const EmployeeDetailView = ({
                                     }
 
                                     return (
-                                        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-200 shadow-sm">
+                                        <div className={`${UI.soft} rounded-2xl p-3 sm:p-6 border ${UI.line} shadow-sm`}>
                                             <div className="grid grid-cols-7 gap-2">
                                                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
                                                     (day) => (
                                                         <div
                                                             key={day}
-                                                            className="text-center text-xs font-bold text-gray-700 py-2"
+                                                            className={`text-center text-xs font-bold ${UI.text} py-2`}
                                                         >
                                                             {day}
                                                         </div>
@@ -1028,7 +1111,7 @@ export const EmployeeDetailView = ({
                                                         }
                                                         return {
                                                             text: "-",
-                                                            color: "bg-gray-200 text-gray-700",
+                                                            color: `${UI.chip} ${UI.text}`,
                                                         };
                                                     };
 
@@ -1044,11 +1127,11 @@ export const EmployeeDetailView = ({
                                                     return (
                                                         <div
                                                             key={dateStr}
-                                                            className={`p-2 rounded-lg border transition-all duration-200 hover:shadow-md cursor-pointer ${rec ? "" : "bg-gray-50 border-dashed border-gray-200"} ${!matchesFilter ? "opacity-40 pointer-events-none" : ""}`}
+                                                            className={`p-2 rounded-lg border transition-all duration-200 hover:shadow-md cursor-pointer ${rec ? `${UI.line}` : `${UI.soft} border-dashed ${UI.line}`} ${!matchesFilter ? "opacity-40 pointer-events-none" : ""}`}
                                                             title={tooltipText}
                                                         >
                                                             <div className="text-center">
-                                                                <div className="text-sm font-bold text-gray-900 mb-1">
+                                                                <div className={`text-sm font-bold ${UI.title} mb-1`}>
                                                                     {day}
                                                                 </div>
                                                                 <div
@@ -1065,13 +1148,13 @@ export const EmployeeDetailView = ({
                                     );
                                 })()
                             ) : (
-                                <div className="text-center py-8 text-gray-500">
+                                <div className={`text-center py-8 ${UI.muted}`}>
                                     No month selected
                                 </div>
                             )}
                         </div>
                     ) : (
-                        <div className="text-center py-8 text-gray-500">
+                        <div className={`text-center py-8 ${UI.muted}`}>
                             No attendance records found
                         </div>
                     )}
@@ -1080,15 +1163,15 @@ export const EmployeeDetailView = ({
                 {/* Detailed Attendance Table */}
                 <div>
                     <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-lg font-semibold text-gray-900">
+                        <h3 className={`text-lg font-semibold ${UI.title}`}>
                             Detailed Attendance
                         </h3>
                     </div>
 
-                    <div className="overflow-x-auto rounded-xl border border-gray-200">
+                    <div className={`overflow-x-auto rounded-xl border ${UI.line}`}>
                         <table className="w-full text-sm">
                             <thead>
-                                <tr className="bg-gradient-to-r from-blue-500 to-blue-400 text-white">
+                                <tr className={`${UI.accentSoft}`}>
                                     <th className="text-left px-4 py-3 font-semibold">Date</th>
                                     <th className="text-left px-4 py-3 font-semibold">
                                         Check In
@@ -1179,7 +1262,7 @@ export const EmployeeDetailView = ({
                                             <tr>
                                                 <td
                                                     colSpan="9"
-                                                    className="px-4 py-8 text-center text-gray-500"
+                                                    className={`px-4 py-8 text-center ${UI.muted}`}
                                                 >
                                                     No attendance data for this month yet
                                                 </td>
@@ -1233,29 +1316,29 @@ export const EmployeeDetailView = ({
                                                                     : status?.charAt(0)?.toUpperCase() || "-";
 
                                         const statusColor = isHoliday
-                                            ? "bg-teal-100 text-teal-700"
+                                            ? `${UI.tealBg} ${UI.tealText}`
                                             : isUnexplained
-                                                ? "bg-red-100 text-red-700"
+                                                ? `${UI.redBg} ${UI.redText}`
                                             : isPresent
-                                                ? "bg-green-100 text-green-700"
+                                                ? `${UI.greenBg} ${UI.greenText}`
                                                 : isLate
-                                                    ? "bg-yellow-100 text-yellow-700"
+                                                    ? `${UI.yellowBg} ${UI.yellowText}`
                                                     : status === "early-leave"
-                                                        ? "bg-cyan-100 text-cyan-700"
+                                                        ? `${UI.cyanBg} ${UI.cyanText}`
                                                         : isLeave
-                                                            ? "bg-teal-100 text-teal-700"
+                                                            ? `${UI.tealBg} ${UI.tealText}`
                                                             : status === "half day"
-                                                                ? "bg-blue-100 text-blue-700 font-bold"
+                                                                ? `${UI.blueBg} ${UI.blueText} font-bold`
                                                                 : isAbsent
-                                                                    ? "bg-red-100 text-red-700"
-                                                                    : "bg-gray-100 text-gray-700";
+                                                                    ? `${UI.redBg} ${UI.redText}`
+                                                                    : `${UI.chip} ${UI.text}`;
 
                                         return (
                                             <tr
                                                 key={dateStr}
-                                                className={`border-b border-gray-100 ${isHoliday ? "bg-teal-50/70" : idx % 2 === 0 ? "bg-blue-50/30" : "bg-white"} hover:bg-blue-50 transition`}
+                                                className={`border-b ${UI.line} ${isHoliday ? `${UI.rowHoliday}` : idx % 2 === 0 ? `${UI.rowAlt}` : `${UI.panel}`} ${UI.hoverAccent} transition`}
                                             >
-                                                <td className="px-4 py-3 text-gray-800 font-medium whitespace-nowrap">
+                                                <td className={`px-4 py-3 ${UI.text} font-medium whitespace-nowrap`}>
                                                     {dateObj.toLocaleDateString("en-US", {
                                                         weekday: "short",
                                                         month: "short",
@@ -1263,37 +1346,37 @@ export const EmployeeDetailView = ({
                                                         year: "numeric",
                                                     })}
                                                     {isHoliday && calendarEntry.name && (
-                                                        <div className="mt-0.5 text-xs font-normal text-teal-700">
+                                                        <div className={`mt-0.5 text-xs font-normal ${UI.tealText}`}>
                                                             {calendarEntry.name}
                                                         </div>
                                                     )}
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     {isHoliday ? (
-                                                        <span className="text-gray-400">&mdash;</span>
+                                                        <span className={`${UI.faint}`}>&mdash;</span>
                                                     ) : record &&
                                                         record.checkIn &&
                                                         record.checkIn !== "-" ? (
-                                                        <span className="text-green-600 font-medium">
+                                                        <span className={`${UI.greenText} font-medium`}>
                                                             {record.checkIn}
                                                         </span>
                                                     ) : (
-                                                        <span className="text-red-500 font-medium">
+                                                        <span className={`${UI.redText} font-medium`}>
                                                             No Check-in
                                                         </span>
                                                     )}
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     {isHoliday ? (
-                                                        <span className="text-gray-400">&mdash;</span>
+                                                        <span className={`${UI.faint}`}>&mdash;</span>
                                                     ) : record &&
                                                         record.checkOut &&
                                                         record.checkOut !== "-" ? (
-                                                        <span className="text-blue-600 font-medium">
+                                                        <span className={`${UI.blueText} font-medium`}>
                                                             {record.checkOut}
                                                         </span>
                                                     ) : (
-                                                        <span className="text-gray-400">&mdash;</span>
+                                                        <span className={`${UI.faint}`}>&mdash;</span>
                                                     )}
                                                 </td>
                                                 <td className="px-4 py-3 text-center">
@@ -1304,27 +1387,27 @@ export const EmployeeDetailView = ({
                                                         {statusLabel}
                                                     </span>
                                                 </td>
-                                                <td className="px-4 py-3 text-center text-gray-700">
+                                                <td className={`px-4 py-3 text-center ${UI.text}`}>
                                                     {record ? record.hours || "—" : "—"}
                                                 </td>
                                                 <td className="px-4 py-3 text-center">
                                                     {record && record.breaks > 0 ? (
                                                         <button
                                                             onClick={() => handleViewBreaks(dateStr)}
-                                                            className="text-blue-600 hover:text-blue-800 font-medium hover:underline"
+                                                            className={`${UI.blueText} hover:opacity-80 font-medium hover:underline`}
                                                         >
                                                             {record.breaks} ({totalBreakTime}m)
                                                         </button>
                                                     ) : (
-                                                        <span className="text-gray-400">&mdash;</span>
+                                                        <span className={`${UI.faint}`}>&mdash;</span>
                                                     )}
                                                 </td>
-                                                <td className="px-4 py-3 text-center text-gray-700">
+                                                <td className={`px-4 py-3 text-center ${UI.text}`}>
                                                     {record && record.late && record.late !== "-"
                                                         ? record.late
                                                         : "—"}
                                                 </td>
-                                                <td className="px-4 py-3 text-center text-gray-700">
+                                                <td className={`px-4 py-3 text-center ${UI.text}`}>
                                                     {record &&
                                                         record.overtime &&
                                                         record.overtime !== "0.0" &&
@@ -1337,7 +1420,7 @@ export const EmployeeDetailView = ({
                                                         onClick={() =>
                                                             handleOpenHrEditModal(record, dateStr)
                                                         }
-                                                        className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition duration-300"
+                                                        className={`p-1.5 ${UI.faint} hover:text-blue-600 ${UI.hoverAccent} rounded-lg transition duration-300`}
                                                         title={
                                                             record ? "Edit Attendance" : "Add Attendance"
                                                         }
@@ -1357,22 +1440,22 @@ export const EmployeeDetailView = ({
                 {/* HR Edit Attendance Modal */}
                 {isHrEditModalOpen && hrEditRecord && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-                        <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl">
-                            <div className="px-6 py-4 border-b border-gray-200">
+                        <div className={`${UI.panel} rounded-2xl w-full max-w-md shadow-2xl ${UI.text}`}>
+                            <div className={`px-6 py-4 border-b ${UI.line}`}>
                                 <div className="flex items-center justify-between">
-                                    <h3 className="text-lg font-bold text-gray-900">
+                                    <h3 className={`text-lg font-bold ${UI.title}`}>
                                         {hrEditRecord.isNewRecord
                                             ? "Add Attendance"
                                             : "Edit Attendance"}
                                     </h3>
                                     <button
                                         onClick={() => setIsHrEditModalOpen(false)}
-                                        className="p-2 hover:bg-gray-100 rounded-lg transition"
+                                        className={`p-2 ${UI.hover} rounded-lg transition`}
                                     >
-                                        <X className="h-5 w-5 text-gray-500" />
+                                        <X className={`h-5 w-5 ${UI.muted}`} />
                                     </button>
                                 </div>
-                                <p className="text-sm text-gray-500 mt-1">
+                                <p className={`text-sm ${UI.muted} mt-1`}>
                                     {hrEditRecord.dateStr &&
                                         new Date(hrEditRecord.dateStr).toLocaleDateString("en-US", {
                                             weekday: "long",
@@ -1386,7 +1469,7 @@ export const EmployeeDetailView = ({
                             <div className="p-6 space-y-4">
                                 {/* Status */}
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    <label className={`block text-sm font-medium ${UI.text} mb-1`}>
                                         Status
                                     </label>
                                     <select
@@ -1397,7 +1480,7 @@ export const EmployeeDetailView = ({
                                                 status: e.target.value,
                                             }))
                                         }
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                        className={`w-full px-3 py-2 border ${UI.line} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${UI.field}`}
                                     >
                                         <option value="present">Present</option>
                                         <option value="late">Late</option>
@@ -1410,7 +1493,7 @@ export const EmployeeDetailView = ({
 
                                 {/* Check In Time */}
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    <label className={`block text-sm font-medium ${UI.text} mb-1`}>
                                         Check In Time
                                     </label>
                                     <input
@@ -1423,13 +1506,13 @@ export const EmployeeDetailView = ({
                                                 check_in_time: e.target.value,
                                             }))
                                         }
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                        className={`w-full px-3 py-2 border ${UI.line} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${UI.field}`}
                                     />
                                 </div>
 
                                 {/* Check Out Time */}
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    <label className={`block text-sm font-medium ${UI.text} mb-1`}>
                                         Check Out Time
                                     </label>
                                     <input
@@ -1442,13 +1525,13 @@ export const EmployeeDetailView = ({
                                                 check_out_time: e.target.value,
                                             }))
                                         }
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                        className={`w-full px-3 py-2 border ${UI.line} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${UI.field}`}
                                     />
                                 </div>
 
                                 {/* Remarks */}
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    <label className={`block text-sm font-medium ${UI.text} mb-1`}>
                                         Remarks / Notes
                                     </label>
                                     <textarea
@@ -1461,22 +1544,22 @@ export const EmployeeDetailView = ({
                                         }
                                         rows={3}
                                         placeholder="Add any notes..."
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                                        className={`w-full px-3 py-2 border ${UI.line} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none ${UI.field}`}
                                     />
                                 </div>
                             </div>
 
-                            <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
+                            <div className={`px-6 py-4 border-t ${UI.line} flex justify-end gap-3`}>
                                 <button
                                     onClick={() => setIsHrEditModalOpen(false)}
-                                    className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition font-medium"
+                                    className={`px-4 py-2 ${UI.text} ${UI.chip} ${UI.hover} rounded-lg transition font-medium`}
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     onClick={handleSaveHrEdit}
                                     disabled={hrEditSaving}
-                                    className="px-4 py-2 bg-blue-600 text-white hover:bg-blue-700 rounded-lg transition font-medium flex items-center gap-2 disabled:opacity-50"
+                                    className={`px-4 py-2 ${UI.primary} rounded-lg transition font-medium flex items-center gap-2 disabled:opacity-50`}
                                 >
                                     {hrEditSaving ? (
                                         <>
@@ -1498,6 +1581,7 @@ export const EmployeeDetailView = ({
 
 // Break Details Modal Component
 const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
+    const UI = useUI();
     if (!isOpen) return null;
 
     const formatTime = (timeString) => {
@@ -1560,14 +1644,14 @@ const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden">
+            <div className={`${UI.panel} rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden ${UI.text}`}>
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b border-slate-200 bg-white">
+                <div className={`flex items-center justify-between p-6 border-b ${UI.line} ${UI.panel}`}>
                     <div>
-                        <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">
+                        <h2 className={`text-2xl font-bold ${UI.title}`}>
                             Break Details
                         </h2>
-                        <p className="text-gray-600 mt-1 text-sm">
+                        <p className={`${UI.muted} mt-1 text-sm`}>
                             {employeeName} •{" "}
                             {new Date(date + "T00:00:00").toLocaleDateString("en-US", {
                                 weekday: "long",
@@ -1579,36 +1663,36 @@ const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
                     </div>
                     <button
                         onClick={onClose}
-                        className="p-2 hover:bg-gray-100 rounded-lg transition duration-300"
+                        className={`p-2 ${UI.hover} rounded-lg transition duration-300`}
                     >
-                        <X className="h-5 w-5 text-gray-600" />
+                        <X className={`h-5 w-5 ${UI.muted}`} />
                     </button>
                 </div>
 
                 {/* Break Statistics */}
-                <div className="p-6 bg-white border-b border-gray-200">
+                <div className={`p-6 ${UI.panel} border-b ${UI.line}`}>
                     <div className="grid grid-cols-3 gap-4">
-                        <div className="text-center p-5 bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl border border-blue-200 shadow-sm hover:shadow-md transition-all duration-300">
-                            <div className="text-3xl font-bold text-blue-600">
+                        <div className={`text-center p-5 ${UI.blueBg} rounded-2xl border ${UI.blueBorder} shadow-sm hover:shadow-md transition-all duration-300`}>
+                            <div className={`text-3xl font-bold ${UI.blueText}`}>
                                 {breakStats.totalBreaks}
                             </div>
-                            <div className="text-sm text-blue-700 font-medium mt-2">
+                            <div className={`text-sm ${UI.blueText} font-medium mt-2`}>
                                 Total Breaks
                             </div>
                         </div>
-                        <div className="text-center p-5 bg-gradient-to-br from-green-50 to-green-100 rounded-2xl border border-green-200 shadow-sm hover:shadow-md transition-all duration-300">
-                            <div className="text-3xl font-bold text-green-600">
+                        <div className={`text-center p-5 ${UI.greenBg} rounded-2xl border ${UI.greenBorder} shadow-sm hover:shadow-md transition-all duration-300`}>
+                            <div className={`text-3xl font-bold ${UI.greenText}`}>
                                 {breakStats.totalDuration}
                             </div>
-                            <div className="text-sm text-green-700 font-medium mt-2">
+                            <div className={`text-sm ${UI.greenText} font-medium mt-2`}>
                                 Total Minutes
                             </div>
                         </div>
-                        <div className="text-center p-5 bg-gradient-to-br from-purple-50 to-purple-100 rounded-2xl border border-purple-200 shadow-sm hover:shadow-md transition-all duration-300">
-                            <div className="text-3xl font-bold text-purple-600">
+                        <div className={`text-center p-5 ${UI.purpleBg} rounded-2xl border ${UI.purpleBorder} shadow-sm hover:shadow-md transition-all duration-300`}>
+                            <div className={`text-3xl font-bold ${UI.purpleText}`}>
                                 {breakStats.averageDuration}
                             </div>
-                            <div className="text-sm text-purple-700 font-medium mt-2">
+                            <div className={`text-sm ${UI.purpleText} font-medium mt-2`}>
                                 Avg per Break
                             </div>
                         </div>
@@ -1631,7 +1715,7 @@ const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
                                 return (
                                     <div
                                         key={breakItem.id || index}
-                                        className="flex items-center justify-between p-5 bg-white rounded-2xl border border-gray-200 hover:border-blue-400 hover:shadow-md transition-all duration-300"
+                                        className={`flex items-center justify-between p-5 ${UI.panel} rounded-2xl border ${UI.line} hover:border-blue-400 hover:shadow-md transition-all duration-300`}
                                     >
                                         <div className="flex items-center space-x-4 flex-1">
                                             <div
@@ -1641,7 +1725,7 @@ const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
                                             </div>
                                             <div className="flex-1">
                                                 <div className="flex items-center space-x-3">
-                                                    <h4 className="font-semibold text-gray-900">
+                                                    <h4 className={`font-semibold ${UI.title}`}>
                                                         {breakType.label}
                                                     </h4>
                                                     <span
@@ -1650,24 +1734,24 @@ const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
                                                         {breakItem.type}
                                                     </span>
                                                 </div>
-                                                <div className="grid grid-cols-2 gap-4 mt-2 text-sm text-gray-600">
+                                                <div className={`grid grid-cols-2 gap-4 mt-2 text-sm ${UI.muted}`}>
                                                     <div className="flex items-center space-x-2">
-                                                        <Clock className="h-4 w-4 text-gray-400" />
+                                                        <Clock className={`h-4 w-4 ${UI.faint}`} />
                                                         <span>
                                                             Start: {formatTime(breakItem.breakStart)}
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center space-x-2">
-                                                        <Clock className="h-4 w-4 text-gray-400" />
+                                                        <Clock className={`h-4 w-4 ${UI.faint}`} />
                                                         <span>End: {formatTime(breakItem.breakEnd)}</span>
                                                     </div>
                                                     <div className="flex items-center space-x-2">
-                                                        <Activity className="h-4 w-4 text-gray-400" />
+                                                        <Activity className={`h-4 w-4 ${UI.faint}`} />
                                                         <span>Duration: {duration}</span>
                                                     </div>
                                                     {breakItem.notes && (
                                                         <div className="flex items-center space-x-2 col-span-2">
-                                                            <FileText className="h-4 w-4 text-gray-400" />
+                                                            <FileText className={`h-4 w-4 ${UI.faint}`} />
                                                             <span>Notes: {breakItem.notes}</span>
                                                         </div>
                                                     )}
@@ -1676,10 +1760,10 @@ const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
                                         </div>
 
                                         <div className="text-right">
-                                            <div className="text-sm font-medium text-gray-900">
+                                            <div className={`text-sm font-medium ${UI.title}`}>
                                                 {duration}
                                             </div>
-                                            <div className="text-xs text-gray-500">
+                                            <div className={`text-xs ${UI.muted}`}>
                                                 Break #{index + 1}
                                             </div>
                                         </div>
@@ -1689,13 +1773,13 @@ const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
                         </div>
                     ) : (
                         <div className="text-center py-8">
-                            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                                <Coffee className="h-8 w-8 text-gray-400" />
+                            <div className={`w-16 h-16 ${UI.chip} rounded-full flex items-center justify-center mx-auto mb-4`}>
+                                <Coffee className={`h-8 w-8 ${UI.faint}`} />
                             </div>
-                            <h3 className="text-lg font-medium text-gray-900 mb-2">
+                            <h3 className={`text-lg font-medium ${UI.title} mb-2`}>
                                 No Breaks Recorded
                             </h3>
-                            <p className="text-gray-500">
+                            <p className={`${UI.muted}`}>
                                 No break data available for this day.
                             </p>
                         </div>
@@ -1703,13 +1787,13 @@ const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
                 </div>
 
                 {/* Footer */}
-                <div className="flex items-center justify-between p-6 border-t border-gray-200 bg-gray-50">
-                    <div className="text-sm text-gray-600">
+                <div className={`flex items-center justify-between p-6 border-t ${UI.line} ${UI.soft}`}>
+                    <div className={`text-sm ${UI.muted}`}>
                         Last updated: {new Date().toLocaleTimeString()}
                     </div>
                     <button
                         onClick={onClose}
-                        className="px-6 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl hover:shadow-md transition duration-300"
+                        className="px-6 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl hover:shadow-md transition duration-300"
                     >
                         Close
                     </button>
@@ -1735,6 +1819,7 @@ const HRAttendanceEmployee = ({
     searchTerm = "",
     onSearchChange = () => undefined,
 }) => {
+    const UI = useUI();
     const [employeeStatusFilter, setEmployeeStatusFilter] = useState("active");
 
     const getEmployeeStats = (employeeId) => {
@@ -1785,13 +1870,13 @@ const HRAttendanceEmployee = ({
     };
 
     return (
-        <div className="bg-white rounded-3xl p-7 border border-gray-200 shadow-md">
+        <div className={`${UI.panel} rounded-3xl p-7 border ${UI.line} shadow-md ${UI.text}`}>
             <div className="flex items-center justify-between mb-6">
                 <div>
-                    <h2 className="text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                    <h2 className={`text-2xl font-bold ${UI.title}`}>
                         Employee Attendance
                     </h2>
-                    <p className="text-sm text-gray-500 mt-0.5">
+                    <p className={`text-sm ${UI.muted} mt-0.5`}>
                         Monthly summary for{" "}
                         {(currentDate || new Date()).toLocaleString("default", {
                             month: "long",
@@ -1801,23 +1886,23 @@ const HRAttendanceEmployee = ({
                 </div>
                 <div className="flex items-center space-x-3">
                     <div className="relative">
-                        <Search className="h-4 w-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                        <Search className={`h-4 w-4 absolute left-3 top-1/2 transform -translate-y-1/2 ${UI.faint}`} />
                         <input
                             type="text"
                             placeholder="Search employees..."
                             value={searchTerm}
                             onChange={(event) => onSearchChange(event.target.value)}
-                            className="pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
+                            className={`pl-10 pr-4 py-2 border ${UI.line} rounded-xl focus:ring-2 focus:ring-[#349dff] focus:border-transparent ${UI.field}`}
                         />
                     </div>
-                    <button className="flex items-center px-3 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
+                    <button className={`flex items-center px-3 py-2 text-sm border ${UI.line} rounded-lg ${UI.hover}`}>
                         <Filter className="h-4 w-4 mr-2" />
                         Filter
                     </button>
                     <select
                         value={employeeStatusFilter}
                         onChange={(event) => setEmployeeStatusFilter(event.target.value)}
-                        className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
+                        className={`px-3 py-2 border ${UI.line} rounded-lg text-sm focus:ring-2 focus:ring-[#349dff] focus:border-transparent ${UI.field}`}
                         aria-label="Filter employees by status"
                     >
                         <option value="active">Active</option>
@@ -1827,15 +1912,15 @@ const HRAttendanceEmployee = ({
             </div>
 
             {selectedEmployees.length > 0 && (
-                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200 mb-4">
+                <div className={`flex items-center justify-between p-4 ${UI.soft} rounded-xl border ${UI.line} mb-4`}>
                     <div className="flex items-center space-x-4">
-                        <span className="text-sm font-medium text-blue-800">
+                        <span className={`text-sm font-medium ${UI.blueText}`}>
                             {selectedEmployees.length} employees selected
                         </span>
                         <select
                             value={bulkAction}
                             onChange={(event) => onBulkActionChange(event.target.value)}
-                            className="px-3 py-1 border border-blue-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+                            className={`px-3 py-1 border ${UI.blueBorder} rounded-lg text-sm focus:ring-2 focus:ring-blue-500 ${UI.field}`}
                         >
                             <option value="">Bulk Actions</option>
                             <option value="approve-leave">Approve Leave</option>
@@ -1844,14 +1929,14 @@ const HRAttendanceEmployee = ({
                         </select>
                         <button
                             onClick={onBulkActionApply}
-                            className="px-4 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-lg text-sm hover:shadow-md"
+                            className="px-4 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm hover:shadow-md"
                         >
                             Apply
                         </button>
                     </div>
                     <button
                         onClick={onClearSelection}
-                        className="text-sm text-blue-600 hover:text-blue-800"
+                        className={`text-sm ${UI.blueText} hover:opacity-80`}
                     >
                         Clear
                     </button>
@@ -1873,8 +1958,8 @@ const HRAttendanceEmployee = ({
                         <div
                             key={employee.id}
                             className={`flex items-center justify-between p-5 rounded-2xl border transition-all duration-300 cursor-pointer ${isSelected
-                                ? "bg-blue-50 border-blue-300 shadow-md"
-                                : "bg-white border-gray-200 hover:border-[#349dff] hover:bg-blue-50 hover:shadow-md"
+                                ? `${UI.blueBg} ${UI.blueBorder} shadow-md`
+                                : `${UI.panel} ${UI.line} hover:border-[#349dff] ${UI.hoverAccent} hover:shadow-md`
                                 }`}
                         >
                             <div className="flex items-center space-x-4">
@@ -1882,18 +1967,18 @@ const HRAttendanceEmployee = ({
                                     type="checkbox"
                                     checked={isSelected}
                                     onChange={() => toggleEmployeeSelection(employee.id)}
-                                    className="h-4 w-4 text-blue-600 rounded focus:ring-blue-500"
+                                    className={`h-4 w-4 ${UI.blueText} rounded focus:ring-blue-500`}
                                 />
                                 <div
                                     className="flex items-center space-x-4 flex-1"
                                     onClick={openDetails}
                                 >
-                                    <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white font-semibold">
+                                    <div className={`w-12 h-12 ${UI.accentSoft} rounded-xl flex items-center justify-center font-semibold`}>
                                         {employee.avatar}
                                     </div>
                                     <div>
-                                        <h4 className="font-medium text-gray-900">{employee.name}</h4>
-                                        <p className="text-sm text-gray-600">
+                                        <h4 className={`font-medium ${UI.title}`}>{employee.name}</h4>
+                                        <p className={`text-sm ${UI.muted}`}>
                                             {employee.department} • {employee.position}
                                         </p>
                                     </div>
@@ -1903,31 +1988,31 @@ const HRAttendanceEmployee = ({
                             <div className="flex items-center space-x-6">
                                 <div className="flex items-center space-x-4">
                                     <div className="text-center">
-                                        <div className="text-lg font-bold text-green-600">{empStats.present}</div>
-                                        <div className="text-xs text-gray-600">Working Days</div>
+                                        <div className={`text-lg font-bold ${UI.greenText}`}>{empStats.present}</div>
+                                        <div className={`text-xs ${UI.muted}`}>Working Days</div>
                                     </div>
                                     <div className="text-center">
-                                        <div className="text-lg font-bold text-orange-600">{empStats.leave}</div>
-                                        <div className="text-xs text-gray-600">Leaves</div>
+                                        <div className={`text-lg font-bold ${UI.orangeText}`}>{empStats.leave}</div>
+                                        <div className={`text-xs ${UI.muted}`}>Leaves</div>
                                     </div>
                                     <div className="text-center">
-                                        <div className="text-lg font-bold text-red-600">{empStats.absent}</div>
-                                        <div className="text-xs text-gray-600">Absent</div>
+                                        <div className={`text-lg font-bold ${UI.redText}`}>{empStats.absent}</div>
+                                        <div className={`text-xs ${UI.muted}`}>Absent</div>
                                     </div>
                                 </div>
 
                                 <div className="flex items-center space-x-4">
                                     <div className="text-center">
-                                        <div className="text-sm font-semibold text-blue-600">
+                                        <div className={`text-sm font-semibold ${UI.blueText}`}>
                                             {employee.leavesRemaining}
                                         </div>
-                                        <div className="text-xs text-gray-600">Leaves Left</div>
+                                        <div className={`text-xs ${UI.muted}`}>Leaves Left</div>
                                     </div>
                                     <div className="text-center">
-                                        <div className="text-sm font-semibold text-purple-600">
+                                        <div className={`text-sm font-semibold ${UI.purpleText}`}>
                                             {empStats.attendanceRate}%
                                         </div>
-                                        <div className="text-xs text-gray-600">Attendance</div>
+                                        <div className={`text-xs ${UI.muted}`}>Attendance</div>
                                     </div>
                                 </div>
 
@@ -1936,7 +2021,7 @@ const HRAttendanceEmployee = ({
                                         event.stopPropagation();
                                         openDetails();
                                     }}
-                                    className="p-2 text-gray-400 hover:text-[#349dff] transition duration-300"
+                                    className={`p-2 ${UI.faint} hover:text-[#349dff] transition duration-300`}
                                     aria-label={`View ${employee.name} attendance details`}
                                 >
                                     <Eye className="h-4 w-4" />

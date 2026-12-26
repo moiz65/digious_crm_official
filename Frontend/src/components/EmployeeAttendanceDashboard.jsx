@@ -1,41 +1,26 @@
 import React, { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-// import { DashboardHeader } from './DashboardComponents';
 import AttendanceCorrectionModal from "./AttendanceCorrectionModal";
-// import { useAuth } from '../context/AuthContext';
 import { endpoints } from "../config/api";
-import { getPakistanDate } from "../utils/timezone";
 import { getBreakElapsedSeconds } from "../utils/breakTimer";
+import { useTheme, tokens } from "../utils/theme";
 import EmployeeSidebar from "./EmployeeSidebar";
 import { DashboardHeader, RoleBasedNav } from "./DashboardComponents";
 import { useAuth } from "../context/AuthContext";
 import {
-  CheckCircle,
-  Clock,
-  LogIn,
-  LogOut,
-  User,
-  Activity,
-  AlertCircle,
-  Timer,
-  PauseCircle,
-  Utensils,
-  Cigarette,
-  Shield,
-  Edit3,
+  LogIn, LogOut, User, Activity, AlertTriangle, Utensils,
+  Cigarette, Hourglass, Flame, CalendarDays, Coffee,
+  ArrowUpRight, Sun, Moon,
 } from "lucide-react";
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
+  AreaChart, Area, BarChart, Bar, XAxis, YAxis,
+  CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell,
 } from "recharts";
+
+/* ------------------------------------------------------------------ */
+/* helpers                                                            */
+/* ------------------------------------------------------------------ */
 
 const parseAttendanceDate = (dateStr) => {
   if (typeof dateStr === "string" && dateStr.includes("-")) {
@@ -45,8 +30,110 @@ const parseAttendanceDate = (dateStr) => {
   return new Date(dateStr);
 };
 
+const formatTimeDisplay = (minutes) => {
+  if (!minutes || minutes === 0) return "0m";
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours === 0) return `${mins}m`;
+  if (mins === 0) return `${hours}h`;
+  return `${hours}h ${mins}m`;
+};
+
+const formatElapsedTime = (seconds) => {
+  if (!seconds) return "0:00";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+  return `${minutes}:${String(secs).padStart(2, "0")}`;
+};
+
+const formatRemainingTime = (seconds) => {
+  if (!seconds || seconds <= 0) return "0s";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  if (mins === 0) return `${secs}s left`;
+  return `${mins}m ${secs}s left`;
+};
+
+const SHIFT_TARGET_MINUTES = 9 * 60;
+
+const BREAK_TYPES = [
+  { type: "Smoke", label: "Smoke", icon: Cigarette, maxPerDay: 9, duration: 5 },
+  { type: "Dinner", label: "Dinner", icon: Utensils, maxPerDay: 1, duration: 45 },
+  { type: "Washroom", label: "Washroom", icon: User, maxPerDay: null, duration: 10 },
+  { type: "Prayer", label: "Prayer", icon: Activity, maxPerDay: null, duration: 10 },
+];
+
+/* ------------------------------------------------------------------ */
+/* small presentational pieces                                        */
+/* ------------------------------------------------------------------ */
+
+const Ring = ({ size = 140, stroke = 12, progress = 0, color = "#3b82f6", track = "rgba(0,0,0,0.08)", children }) => {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(1, progress));
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+        <circle
+          cx={size / 2} cy={size / 2} r={r}
+          fill="none" stroke={color} strokeWidth={stroke}
+          strokeLinecap="round" strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+          style={{ transition: "stroke-dashoffset 0.8s ease" }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
+    </div>
+  );
+};
+
+const Card = ({ t, className = "", children }) => (
+  <div className={`rounded-3xl border ${t.card} ${className}`}>{children}</div>
+);
+
+const SectionTitle = ({ t, icon: Icon, children, right }) => (
+  <div className="mb-4 flex items-center justify-between gap-2">
+    <div className="flex items-center gap-2">
+      {Icon && (
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-cyan-600 text-white shadow-sm shadow-blue-500/30">
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+      )}
+      <h3 className={`text-sm font-semibold tracking-tight ${t.title}`}>{children}</h3>
+    </div>
+    {right}
+  </div>
+);
+
+const MiniStat = ({ t, label, value, sub, tone = "blue", icon: Icon }) => (
+  <Card t={t} className="min-w-0 p-4 sm:p-5">
+    <div className="flex items-start justify-between gap-2">
+      <p className={`text-[10px] font-semibold uppercase tracking-[0.14em] sm:text-[11px] ${t.faint}`}>{label}</p>
+      {Icon && <Icon className={`h-4 w-4 shrink-0 ${t.faint}`} />}
+    </div>
+    <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:mt-3 sm:text-3xl ${t.tones[tone]}`}>
+      {value}
+    </p>
+    {sub && <p className={`mt-1 break-words text-[11px] sm:text-xs ${t.muted}`}>{sub}</p>}
+  </Card>
+);
+
+/* ------------------------------------------------------------------ */
+/* main component                                                     */
+/* ------------------------------------------------------------------ */
+
 const EmployeeAttendanceDashboard = () => {
   const { user, role } = useAuth();
+  const { isDark, toggle } = useTheme();
+  const t = isDark ? tokens.dark : tokens.light;
+  const h = t.hero;
+  const c = t.chart;
+
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState("dashboard");
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -61,6 +148,15 @@ const EmployeeAttendanceDashboard = () => {
   const [isOverlapWindow, setIsOverlapWindow] = useState(false);
   const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
   const [correctionRecord, setCorrectionRecord] = useState(null);
+  const [isSmall, setIsSmall] = useState(
+    typeof window !== "undefined" ? window.innerWidth < 640 : false,
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsSmall(window.innerWidth < 640);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const [leaveSummary, setLeaveSummary] = useState({
     casual: { used: 0, total: 8 },
@@ -68,27 +164,19 @@ const EmployeeAttendanceDashboard = () => {
     annual: { used: 0, total: 12 },
   });
 
-  const getEmployeeId = () => {
-    const id = user?.employeeId || user?.employee_id || user?.id;
-    console.log("[INFO] Getting employee ID:", {
-      user,
-      employeeId: user?.employeeId,
-      employee_id: user?.employee_id,
-      id: user?.id,
-      resolved: id,
-    });
-    return id;
-  };
+  const getEmployeeId = () => user?.employeeId || user?.employee_id || user?.id;
+
+  const authHeaders = () => ({
+    Authorization: `Bearer ${localStorage.getItem("token")}`,
+    "Content-Type": "application/json",
+  });
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 1000);
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    console.log("[INFO] EmployeeAttendanceDashboard mounted with user:", user);
     Promise.all([
       fetchTodayAttendance(),
       fetchPendingCheckout(),
@@ -96,71 +184,42 @@ const EmployeeAttendanceDashboard = () => {
       fetchMonthlyAttendance(),
       fetchLeaveBalance(),
     ]).catch((err) => console.error("Initial fetch error:", err));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (activeBreaks.length === 0) return;
-
     const updateTimers = () => {
       const newTimers = {};
-      activeBreaks.forEach((breakItem) => {
-        newTimers[breakItem.id] = getBreakElapsedSeconds(breakItem);
+      activeBreaks.forEach((b) => {
+        newTimers[b.id] = getBreakElapsedSeconds(b);
       });
       setBreakTimers(newTimers);
     };
-
     updateTimers();
     const timerInterval = setInterval(updateTimers, 1000);
     return () => clearInterval(timerInterval);
   }, [activeBreaks]);
 
-  const formatElapsedTime = (seconds) => {
-    if (!seconds) return "0:00";
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-    if (hours > 0) {
-      return `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-    }
-    return `${minutes}:${String(secs).padStart(2, "0")}`;
-  };
-
   const isInOverlapWindow = () => {
-    const now = getPakistanDate ? getPakistanDate() : new Date();
-    const currentHour = now.getHours();
-    const currentMin = now.getMinutes();
-    const currentTotalMinutes = currentHour * 60 + currentMin;
-    const nineAM = 9 * 60;
-    const ninePM = 21 * 60;
-
-    return currentTotalMinutes >= nineAM && currentTotalMinutes < ninePM;
+    const now = new Date();
+    const total = now.getHours() * 60 + now.getMinutes();
+    return total >= 9 * 60 && total < 21 * 60;
   };
+
+  /* ------------------------- data fetching ------------------------- */
 
   const fetchPendingCheckout = async () => {
     try {
-      const token = localStorage.getItem("token");
       const employeeId = getEmployeeId();
-
-      if (!employeeId) {
-        setPendingCheckout(null);
-        return;
-      }
-
+      if (!employeeId) { setPendingCheckout(null); return; }
       const response = await fetch(
         `${endpoints.attendance.base}/pending-checkout?employee_id=${employeeId}`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        },
+        { method: "GET", headers: authHeaders() },
       );
-
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.data) {
-          console.log("[INFO] Pending checkout found:", data.data);
           setPendingCheckout(data.data);
           setIsOverlapWindow(isInOverlapWindow());
         } else {
@@ -178,32 +237,18 @@ const EmployeeAttendanceDashboard = () => {
   const fetchTodayAttendance = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem("token");
       const employeeId = getEmployeeId();
-
-      if (!employeeId) {
-        setLoading(false);
-        return;
-      }
-
+      if (!employeeId) { setLoading(false); return; }
       const response = await fetch(endpoints.attendance.today(employeeId), {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers: authHeaders(),
       });
-
       const data = await response.json();
       if (data.success && data.data) {
         const todayRecord = data.data;
-        console.log("[SUCCESS] Today attendance data:", todayRecord);
         setAttendanceData(todayRecord);
         setIsCheckedIn(
-          data.isCheckedIn ||
-            (todayRecord.check_in_time && !todayRecord.check_out_time),
+          data.isCheckedIn || (todayRecord.check_in_time && !todayRecord.check_out_time),
         );
-      } else {
-        console.warn("[WARNING] No attendance data received:", data);
       }
     } catch (error) {
       console.error("Error fetching attendance:", error);
@@ -214,36 +259,16 @@ const EmployeeAttendanceDashboard = () => {
 
   const fetchMonthlyAttendance = async () => {
     try {
-      const token = localStorage.getItem("token");
       const employeeId = getEmployeeId();
-
-      if (!employeeId) {
-        console.log(
-          "[WARNING] No employee ID available for monthly attendance fetch",
-        );
-        return;
-      }
-
+      if (!employeeId) return;
       const currentMonth = new Date().getMonth() + 1;
       const currentYear = new Date().getFullYear();
-
       const response = await fetch(
         endpoints.attendance.monthly(employeeId, currentYear, currentMonth),
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        },
+        { headers: authHeaders() },
       );
-
       const data = await response.json();
-      if (data.success) {
-        console.log("[SUCCESS] Monthly attendance fetched:", data.data);
-        setMonthlyAttendance(data.data || []);
-      } else {
-        console.warn("[WARNING] Failed to fetch monthly attendance:", data);
-      }
+      if (data.success) setMonthlyAttendance(data.data || []);
     } catch (error) {
       console.error("[ERROR] Error fetching monthly attendance:", error);
     }
@@ -251,29 +276,16 @@ const EmployeeAttendanceDashboard = () => {
 
   const fetchActiveBreaks = async () => {
     try {
-      const token = localStorage.getItem("token");
       const employeeId = getEmployeeId();
-
       if (!employeeId) return;
-
-      const response = await fetch(
-        endpoints.attendance.ongoingBreaks(employeeId),
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        },
-      );
-
+      const response = await fetch(endpoints.attendance.ongoingBreaks(employeeId), {
+        headers: authHeaders(),
+      });
       const data = await response.json();
       if (data.success) {
         const receivedAt = Date.now();
         setActiveBreaks(
-          (data.data || []).map((breakItem) => ({
-            ...breakItem,
-            _durationReceivedAt: receivedAt,
-          })),
+          (data.data || []).map((b) => ({ ...b, _durationReceivedAt: receivedAt })),
         );
       }
     } catch (error) {
@@ -283,64 +295,31 @@ const EmployeeAttendanceDashboard = () => {
 
   const fetchLeaveBalance = async () => {
     try {
-      const token = localStorage.getItem("token");
       const employeeId = getEmployeeId();
-
-      if (!employeeId) {
-        console.log(
-          "[WARNING] No employee ID available for leave balance fetch",
-        );
-        return;
-      }
-
-      console.log("[INFO] Fetching leave balance for employee:", employeeId);
-      const response = await fetch(
-        endpoints.leaves.employeeBalance(employeeId),
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        },
-      );
-
+      if (!employeeId) return;
+      const response = await fetch(endpoints.leaves.employeeBalance(employeeId), {
+        headers: authHeaders(),
+      });
       const data = await response.json();
       if (data.success) {
-        console.log("[SUCCESS] Leave balance fetched:", data);
         setLeaveSummary({
-          casual: {
-            used: data.casual.used,
-            total: data.casual.total,
-            remaining: data.casual.remaining,
-          },
-          sick: {
-            used: data.sick.used,
-            total: data.sick.total,
-            remaining: data.sick.remaining,
-          },
-          annual: {
-            used: data.annual.used,
-            total: data.annual.total,
-            remaining: data.annual.remaining,
-          },
+          casual: { used: data.casual.used, total: data.casual.total, remaining: data.casual.remaining },
+          sick: { used: data.sick.used, total: data.sick.total, remaining: data.sick.remaining },
+          annual: { used: data.annual.used, total: data.annual.total, remaining: data.annual.remaining },
         });
-      } else {
-        console.warn("[WARNING] Failed to fetch leave balance:", data);
       }
     } catch (error) {
       console.error("[ERROR] Error fetching leave balance:", error);
     }
   };
 
+  /* --------------------------- handlers ---------------------------- */
+
   const handleCheckIn = async () => {
     try {
-      const token = localStorage.getItem("token");
       const response = await fetch(endpoints.attendance.checkIn, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers: authHeaders(),
         body: JSON.stringify({
           employee_id: getEmployeeId(),
           email: user?.email || "hr@digious.com",
@@ -348,20 +327,14 @@ const EmployeeAttendanceDashboard = () => {
           device_info: "Web Browser",
         }),
       });
-
       const data = await response.json();
       if (data.success) {
-        console.log("[SUCCESS] Check-in successful:", data);
         setIsCheckedIn(true);
         await fetchTodayAttendance();
         await fetchPendingCheckout();
         await fetchMonthlyAttendance();
       } else {
-        console.error("[ERROR] Check-in failed:", data.message);
-        if (
-          data.data?.reason === "PENDING_CHECKOUT_EXISTS" &&
-          data.data?.pendingRecord
-        ) {
+        if (data.data?.reason === "PENDING_CHECKOUT_EXISTS" && data.data?.pendingRecord) {
           setPendingCheckout(data.data.pendingRecord);
           setIsOverlapWindow(isInOverlapWindow());
         }
@@ -375,28 +348,19 @@ const EmployeeAttendanceDashboard = () => {
 
   const handleCheckOut = async () => {
     try {
-      const token = localStorage.getItem("token");
       const response = await fetch(endpoints.attendance.checkOut, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          employee_id: getEmployeeId(),
-        }),
+        headers: authHeaders(),
+        body: JSON.stringify({ employee_id: getEmployeeId() }),
       });
-
       const data = await response.json();
       if (data.success) {
-        console.log("[SUCCESS] Check-out successful:", data);
         toast.success("Checked out successfully");
         setIsCheckedIn(false);
         await fetchTodayAttendance();
         await fetchPendingCheckout();
         await fetchMonthlyAttendance();
       } else {
-        console.error("[ERROR] Check-out failed:", data.message);
         toast.error(data.message || "Check-out failed");
       }
     } catch (error) {
@@ -407,26 +371,18 @@ const EmployeeAttendanceDashboard = () => {
 
   const handleBreakStart = async (breakType) => {
     try {
-      const token = localStorage.getItem("token");
       const response = await fetch(endpoints.attendance.breakStart, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers: authHeaders(),
         body: JSON.stringify({
           employee_id: getEmployeeId(),
           break_type: breakType,
           reason: `${breakType.charAt(0).toUpperCase() + breakType.slice(1)} break`,
         }),
       });
-
       const data = await response.json();
-      if (data.success) {
-        fetchActiveBreaks();
-      } else {
-        toast.error(data.message || "Failed to start break");
-      }
+      if (data.success) fetchActiveBreaks();
+      else toast.error(data.message || "Failed to start break");
     } catch (error) {
       console.error("Start break error:", error);
       toast.error("Failed to start break");
@@ -435,34 +391,58 @@ const EmployeeAttendanceDashboard = () => {
 
   const handleBreakEnd = async (breakId) => {
     try {
-      const token = localStorage.getItem("token");
       const employeeId = getEmployeeId();
-
       const breakRecord = activeBreaks.find((b) => b.id === breakId);
       if (!breakRecord) {
         toast.error("Break record not found");
         return;
       }
 
-      const durationSeconds =
-        breakTimers[breakId] ?? getBreakElapsedSeconds(breakRecord);
+      const durationSeconds = breakTimers[breakId] ?? getBreakElapsedSeconds(breakRecord);
       const duration = Math.max(0, Math.floor(durationSeconds / 60));
+
+      // Dinner: send cumulative total so backend accumulates across partial breaks
+      const priorDinner = attendanceData?.dinner_break_duration_minutes || 0;
+      const totalDinner =
+        breakRecord.break_type === "Dinner" ? priorDinner + duration : duration;
+
+      const maxDuration = breakRecord.break_type === "Dinner" ? 45 : breakRecord.break_type === "Smoke" ? 5 : 10;
+      const maxSeconds = maxDuration * 60;
+
+      // For Dinner, "remaining" is against the cumulative 45m cap
+      const effectiveSeconds =
+        breakRecord.break_type === "Dinner" ? totalDinner * 60 : durationSeconds;
+      const remainingSeconds = Math.max(0, maxSeconds - effectiveSeconds);
+      const overSeconds = Math.max(0, effectiveSeconds - maxSeconds);
 
       const response = await fetch(endpoints.attendance.breakEnd, {
         method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers: authHeaders(),
         body: JSON.stringify({
           employee_id: employeeId,
           break_type: breakRecord.break_type,
-          break_duration_minutes: duration,
+          break_duration_minutes: totalDinner,
         }),
       });
-
       const data = await response.json();
+
       if (data.success) {
+        if (overSeconds > 0) {
+          toast.error(
+            `Break ended! ${formatRemainingTime(overSeconds)} OVER time. Marked as inactivity.`,
+            { duration: 5000 }
+          );
+        } else if (breakRecord.break_type === "Dinner" && remainingSeconds > 0) {
+          toast.success(
+            `Dinner ended! ${Math.floor(remainingSeconds / 60)}m remaining for later.`,
+            { duration: 5000 }
+          );
+        } else {
+          toast.success(
+            `Break ended! ${formatRemainingTime(remainingSeconds)} remaining.`,
+            { duration: 5000 }
+          );
+        }
         fetchActiveBreaks();
         fetchTodayAttendance();
       } else {
@@ -474,346 +454,196 @@ const EmployeeAttendanceDashboard = () => {
     }
   };
 
-  const getWorkingHours = () => {
-    if (!attendanceData?.check_in_time) return "0h 0m";
+  /* ------------------------- derived values ------------------------ */
 
-    const [checkInHour, checkInMin, checkInSec] = attendanceData.check_in_time
-      .split(":")
-      .map(Number);
-    const checkInTotalMinutes = checkInHour * 60 + checkInMin;
+  const getWorkingMinutes = () => {
+    if (!attendanceData?.check_in_time) return 0;
 
-    let checkOutTotalMinutes = 0;
-    let isCurrentTime = false;
+    const [inH, inM] = attendanceData.check_in_time.split(":").map(Number);
+    const inTotal = inH * 60 + inM;
 
+    let outTotal = 0;
     if (attendanceData.check_out_time) {
-      const [checkOutHour, checkOutMin, checkOutSec] =
-        attendanceData.check_out_time.split(":").map(Number);
-      checkOutTotalMinutes = checkOutHour * 60 + checkOutMin;
+      const [outH, outM] = attendanceData.check_out_time.split(":").map(Number);
+      outTotal = outH * 60 + outM;
     } else {
-      const now = getPakistanDate ? getPakistanDate() : new Date();
-      checkOutTotalMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
-      isCurrentTime = true;
+      const now = new Date();
+      outTotal = now.getHours() * 60 + now.getMinutes();
     }
 
-    let grossMinutes = 0;
-    const isNightShift = checkInTotalMinutes >= 21 * 60;
-
-    if (isNightShift) {
-      if (checkOutTotalMinutes >= checkInTotalMinutes) {
-        grossMinutes = checkOutTotalMinutes - checkInTotalMinutes;
-      } else {
-        const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
-        const minutesAfterMidnight = checkOutTotalMinutes;
-        grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
-      }
-    } else if (checkOutTotalMinutes < checkInTotalMinutes) {
-      const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
-      const minutesAfterMidnight = checkOutTotalMinutes;
-      grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
-    } else {
-      grossMinutes = checkOutTotalMinutes - checkInTotalMinutes;
-    }
-
-    const hours = Math.floor(grossMinutes / 60);
-    const minutes = grossMinutes % 60;
-
-    return `${hours}h ${minutes}m`;
+    if (outTotal >= inTotal) return outTotal - inTotal;
+    return 24 * 60 - inTotal + outTotal;
   };
 
-  const getStatusColor = () => {
-    if (!attendanceData?.check_in_time) return "text-[#009336]";
-    if (attendanceData?.check_out_time) return "text-[#009336]";
-    return attendanceData?.status === "Present"
-      ? "text-green-500"
-      : attendanceData?.status === "Late"
-        ? "text-orange-500"
-        : "text-orange-500";
+  const getWorkingHours = () => {
+    const total = getWorkingMinutes();
+    return `${Math.floor(total / 60)}h ${total % 60}m`;
   };
 
   const getStatusText = () => {
-    if (!attendanceData?.check_in_time) return "Not Checked In";
-    if (attendanceData?.check_out_time) return "Checked Out";
+    if (!attendanceData?.check_in_time) return "Not checked in";
+    if (attendanceData?.check_out_time) return "Checked out";
+    const [hour, min] = attendanceData.check_in_time.split(":").map(Number);
+    const mins = hour * 60 + min;
+    if (mins >= 9 * 60 && mins < 21 * 60) return "On shift";
+    return attendanceData?.status === "Late" ? "On shift · late" : "On shift";
+  };
 
+  const getLateText = () => {
     if (attendanceData?.check_in_time) {
       const [hour, min] = attendanceData.check_in_time.split(":").map(Number);
-      const checkInMinutes = hour * 60 + min;
-      const shiftStart = 21 * 60;
-      const nineAM = 9 * 60;
-
-      if (checkInMinutes >= nineAM && checkInMinutes < shiftStart) {
-        return "Present";
-      }
+      const mins = hour * 60 + min;
+      if (mins >= 9 * 60 && mins < 21 * 60) return "0m";
     }
+    return (attendanceData?.late_by_minutes || 0) + "m";
+  };
 
-    return attendanceData?.status || "Present";
+  const calcLiveNetMinutes = (record) => {
+    const [hh, mm] = record.check_in_time.split(":").map(Number);
+    const inTotal = hh * 60 + mm;
+    const now = new Date();
+    const cur = now.getHours() * 60 + now.getMinutes();
+    let gross;
+    if (inTotal >= 21 * 60) gross = 24 * 60 - inTotal + cur;
+    else gross = cur - inTotal >= 0 ? cur - inTotal : 24 * 60 - inTotal + cur;
+    return Math.max(0, gross - (record.total_break_duration_minutes || 0));
+  };
+
+  const buildChartRows = (rows, labelOpts, filler) => {
+    const today = new Date();
+    const map = { ...filler };
+    rows.forEach((record) => {
+      const d = parseAttendanceDate(record.attendance_date);
+      const key = d.toLocaleDateString("en-US", labelOpts);
+      let raw = record.net_working_time_minutes || 0;
+      if (d.toDateString() === today.toDateString() && record.check_in_time && !record.check_out_time) {
+        raw = calcLiveNetMinutes(record);
+      }
+      map[key] = {
+        hours: Math.round((raw / 60) * 10) / 10,
+        status: record.status,
+        raw_minutes: raw,
+      };
+    });
+    return Object.entries(map).map(([date, v]) => ({ date, ...v }));
   };
 
   const getWeeklyData = () => {
     const today = new Date();
-    const dayOfWeek = today.getDay();
-    const diff = today.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
-    const startOfWeek = new Date(today.setDate(diff));
-    startOfWeek.setHours(0, 0, 0, 0);
+    const dow = today.getDay();
+    const diff = today.getDate() - dow + (dow === 0 ? -6 : 1);
+    const start = new Date(new Date().setDate(diff));
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+    end.setHours(23, 59, 59, 999);
 
-    const endOfWeek = new Date(startOfWeek);
-    endOfWeek.setDate(endOfWeek.getDate() + 6);
-    endOfWeek.setHours(23, 59, 59, 999);
-
-    const weekDays = {};
+    const opts = { weekday: "short", month: "numeric", day: "numeric" };
+    const filler = {};
     for (let i = 0; i < 7; i++) {
-      const date = new Date(startOfWeek);
-      date.setDate(date.getDate() + i);
-      const dateStr = date.toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "numeric",
-        day: "numeric",
-      });
-      weekDays[dateStr] = { hours: 0, status: "Absent", raw_minutes: 0 };
+      const d = new Date(start);
+      d.setDate(d.getDate() + i);
+      filler[d.toLocaleDateString("en-US", opts)] = { hours: 0, status: "Absent", raw_minutes: 0 };
     }
-
-    monthlyAttendance
-      .filter((r) => {
-        const recordDate = parseAttendanceDate(r.attendance_date);
-        return recordDate >= startOfWeek && recordDate <= endOfWeek;
-      })
-      .forEach((record) => {
-        const dateStr = parseAttendanceDate(
-          record.attendance_date,
-        ).toLocaleDateString("en-US", {
-          weekday: "short",
-          month: "numeric",
-          day: "numeric",
-        });
-        let hours = record.net_working_time_minutes
-          ? Math.floor(record.net_working_time_minutes / 60)
-          : 0;
-        let rawMinutes = record.net_working_time_minutes || 0;
-
-        const recordDate = parseAttendanceDate(record.attendance_date);
-        const isToday = recordDate.toDateString() === today.toDateString();
-        if (isToday && record.check_in_time && !record.check_out_time) {
-          const [checkInHour, checkInMin, checkInSec] = record.check_in_time
-            .split(":")
-            .map(Number);
-          const checkInTotalMinutes = checkInHour * 60 + checkInMin;
-
-          const now = new Date();
-          const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
-
-          let grossMinutes = 0;
-          const isNightShift = checkInTotalMinutes >= 21 * 60;
-
-          if (isNightShift) {
-            const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
-            const minutesAfterMidnight = currentTotalMinutes;
-            grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
-          } else {
-            const timeDifferenceMinutes =
-              currentTotalMinutes - checkInTotalMinutes;
-            if (timeDifferenceMinutes >= 0) {
-              grossMinutes = timeDifferenceMinutes;
-            } else {
-              const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
-              const minutesAfterMidnight = currentTotalMinutes;
-              grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
-            }
-          }
-
-          const breakMinutes = record.total_break_duration_minutes || 0;
-          const netMinutes = Math.max(0, grossMinutes - breakMinutes);
-
-          hours = Math.floor(netMinutes / 60);
-          rawMinutes = netMinutes;
-        }
-
-        weekDays[dateStr] = {
-          hours: hours,
-          status: record.status,
-          raw_minutes: rawMinutes,
-        };
-      });
-
-    const weekData = Object.entries(weekDays).map(([date, data]) => ({
-      date: date,
-      hours: data.hours,
-      status: data.status,
-      raw_minutes: data.raw_minutes,
-    }));
-
-    return weekData;
+    const rows = monthlyAttendance.filter((r) => {
+      const d = parseAttendanceDate(r.attendance_date);
+      return d >= start && d <= end;
+    });
+    return buildChartRows(rows, opts, filler);
   };
 
   const getMonthlyChartData = () => {
     const today = new Date();
-    const currentYear = today.getFullYear();
-    const currentMonth = today.getMonth() + 1;
-
-    const monthDays = {};
+    const opts = { month: "short", day: "numeric" };
+    const filler = {};
     for (let i = 1; i <= today.getDate(); i++) {
-      const date = new Date(currentYear, today.getMonth(), i);
-      const dateStr = date.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      });
-      monthDays[dateStr] = { hours: 0, status: "Absent", raw_minutes: 0 };
+      const d = new Date(today.getFullYear(), today.getMonth(), i);
+      filler[d.toLocaleDateString("en-US", opts)] = { hours: 0, status: "Absent", raw_minutes: 0 };
     }
-
-    monthlyAttendance
-      .filter((r) => {
-        const recordDate = new Date(r.attendance_date);
-        return (
-          recordDate.getFullYear() === currentYear &&
-          recordDate.getMonth() === today.getMonth() &&
-          recordDate.getDate() <= today.getDate()
-        );
-      })
-      .forEach((record) => {
-        const dateStr = parseAttendanceDate(
-          record.attendance_date,
-        ).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-        let hours = record.net_working_time_minutes
-          ? Math.floor(record.net_working_time_minutes / 60)
-          : 0;
-        let rawMinutes = record.net_working_time_minutes || 0;
-
-        const recordDate = parseAttendanceDate(record.attendance_date);
-        const isToday = recordDate.toDateString() === today.toDateString();
-        if (isToday && record.check_in_time && !record.check_out_time) {
-          const [checkInHour, checkInMin, checkInSec] = record.check_in_time
-            .split(":")
-            .map(Number);
-          const checkInTotalMinutes = checkInHour * 60 + checkInMin;
-
-          const now = new Date();
-          const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
-
-          let grossMinutes = 0;
-          const isNightShift = checkInTotalMinutes >= 21 * 60;
-
-          if (isNightShift) {
-            const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
-            const minutesAfterMidnight = currentTotalMinutes;
-            grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
-          } else {
-            const timeDifferenceMinutes =
-              currentTotalMinutes - checkInTotalMinutes;
-            if (timeDifferenceMinutes >= 0) {
-              grossMinutes = timeDifferenceMinutes;
-            } else {
-              const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
-              const minutesAfterMidnight = currentTotalMinutes;
-              grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
-            }
-          }
-
-          const breakMinutes = record.total_break_duration_minutes || 0;
-          const netMinutes = Math.max(0, grossMinutes - breakMinutes);
-
-          hours = Math.floor(netMinutes / 60);
-          rawMinutes = netMinutes;
-        }
-
-        monthDays[dateStr] = {
-          hours: hours,
-          status: record.status,
-          raw_minutes: rawMinutes,
-        };
-      });
-
-    const chartData = Object.entries(monthDays).map(([date, data]) => ({
-      date: date,
-      hours: data.hours,
-      status: data.status,
-      total: data.raw_minutes,
-      days_worked: data.hours > 0 ? 1 : 0,
-    }));
-
-    return chartData.length > 0
-      ? chartData
-      : [
-          {
-            date: "No Data",
-            hours: 0,
-            status: "N/A",
-            total: 0,
-            days_worked: 0,
-          },
-        ];
+    const rows = monthlyAttendance.filter((r) => {
+      const d = parseAttendanceDate(r.attendance_date);
+      return (
+        d.getFullYear() === today.getFullYear() &&
+        d.getMonth() === today.getMonth() &&
+        d.getDate() <= today.getDate()
+      );
+    });
+    return buildChartRows(rows, opts, filler);
   };
 
   const getStatusDistribution = () => {
-    const statusCount = monthlyAttendance.reduce((acc, record) => {
-      acc[record.status] = (acc[record.status] || 0) + 1;
+    const counts = monthlyAttendance.reduce((acc, r) => {
+      acc[r.status] = (acc[r.status] || 0) + 1;
       return acc;
     }, {});
-
-    const COLORS = {
-      Present: "#10b981",
-      Late: "#f59e0b",
-      Absent: "#ef4444",
-      Leave: "#8b5cf6",
-    };
-
-    return Object.entries(statusCount).map(([status, count]) => ({
-      name: status,
-      value: count,
-      color: COLORS[status] || "#6b7280",
+    const COLORS = { Present: "#10b981", Late: "#f59e0b", Absent: "#ef4444", Leave: "#8b5cf6" };
+    return Object.entries(counts).map(([name, value]) => ({
+      name, value, color: COLORS[name] || "#64748b",
     }));
   };
 
-  const formatTimeDisplay = (minutes) => {
-    if (!minutes || minutes === 0) return "0m";
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    if (hours === 0) return `${mins}m`;
-    if (mins === 0) return `${hours}h`;
-    return `${hours}h ${mins}m`;
-  };
+  /* ---------------------------- render ----------------------------- */
 
-  const breakTypes = [
-    {
-      type: "Smoke",
-      label: "Smoke Break",
-      icon: Cigarette,
-      color: "bg-gray-500",
-      maxPerDay: 9,
-      duration: 5,
-    },
-    {
-      type: "Dinner",
-      label: "Dinner Break",
-      icon: Utensils,
-      color: "bg-orange-500",
-      maxPerDay: 1,
-      duration: 45,
-    },
-    {
-      type: "Washroom",
-      label: "Washroom Break",
-      icon: User,
-      color: "bg-blue-500",
-      maxPerDay: null,
-      duration: 10,
-    },
-    {
-      type: "Prayer",
-      label: "Prayer Break",
-      icon: Activity,
-      color: "bg-purple-500",
-      maxPerDay: null,
-      duration: 10,
-    },
+  const workedMinutes = getWorkingMinutes();
+  const shiftProgress = workedMinutes / SHIFT_TARGET_MINUTES;
+  const checkedInNow = isCheckedIn || (attendanceData?.check_in_time && !attendanceData?.check_out_time);
+  const checkedOut = !!attendanceData?.check_out_time;
+  const hasBreakActive = activeBreaks.length > 0;
+  const statusDistribution = getStatusDistribution();
+  const chartData = chartView === "monthly" ? getMonthlyChartData() : getWeeklyData();
+
+  // Clock display: Simple local PKT rendering
+  const tzTime = currentTime.toLocaleTimeString("en-US", { hour12: false });
+  const tzDate = currentTime.toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric",
+  });
+
+  const leaveRows = [
+    { key: "casual", label: "Casual", color: "#3b82f6" },
+    { key: "sick", label: "Sick", color: "#06b6d4" },
+    { key: "annual", label: "Annual", color: "#6366f1" },
   ];
 
+  const inactivityParts = [
+    ["Smoke", attendanceData?.smoke_inactivity_minutes],
+    ["Dinner", attendanceData?.dinner_inactivity_minutes],
+    ["Washroom", attendanceData?.washroom_inactivity_minutes],
+    ["Prayer", attendanceData?.prayer_inactivity_minutes],
+  ].filter(([, v]) => v > 0);
+
+  const tipStyle = {
+    backgroundColor: c.tipBg,
+    border: `1px solid ${c.tipBorder}`,
+    borderRadius: 12,
+    fontSize: 12,
+    color: c.tipText,
+  };
+  const axisTick = { fontSize: 11, fill: c.axis };
+
+  const ThemeIcon = isDark ? Sun : Moon;
+
   return (
-    <div className="flex h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-cyan-50">
+    <div className={`flex h-[100dvh] ${t.page}`}>
       <EmployeeSidebar
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
         activeItem={activeItem}
         setActiveItem={setActiveItem}
       />
-      <div className="flex-1 flex flex-col overflow-hidden">
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* phone top bar */}
+        <div className={`flex h-14 shrink-0 items-center justify-between border-b pl-16 pr-4 md:hidden ${t.topbar}`}>
+          <span className={`text-sm font-semibold ${t.title}`}>My Dashboard</span>
+          <button
+            onClick={toggle}
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${t.iconBtn}`}
+          >
+            <ThemeIcon className="h-4 w-4" />
+          </button>
+        </div>
+
         <DashboardHeader
           title="My Dashboard"
           subtitle="Manage your daily attendance and working hours"
@@ -822,829 +652,504 @@ const EmployeeAttendanceDashboard = () => {
         />
         <RoleBasedNav role={role} />
 
-        <main className="flex-1 overflow-y-auto p-6">
-          {/* Status Cards */}
-          {/* Stats Cards Row - 5 Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-            {/* Current Status Card */}
-            <div className="bg-gradient-to-br from-green-50 to-green-100 border border-green-200 rounded-2xl p-5">
-              <div className="flex items-center gap-4">
-                <div
-                  className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                    attendanceData?.check_in_time &&
-                    !attendanceData?.check_out_time
-                      ? "bg-green-100"
-                      : attendanceData?.check_out_time
-                        ? "bg-blue-100"
-                        : "bg-white"
-                  }`}
-                >
-                  <CheckCircle className={`w-6 h-6 ${getStatusColor()}`} />
-                </div>
+        <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
+          <div className="mx-auto space-y-4 sm:space-y-6">
+            {/* pending checkout banner */}
+            {pendingCheckout && isOverlapWindow && (
+              <div className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${t.banner}`}>
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                You have an unfinished shift from a previous day. Check out of it before starting a new one.
+              </div>
+            )}
+
+            {/* ============ HERO ============ */}
+            <section className={`relative overflow-hidden rounded-3xl p-5 sm:rounded-[2rem] sm:p-8 md:p-10 ${h.wrap}`}>
+              <div className={`pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full blur-3xl ${h.glowA}`} />
+              <div className={`pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full blur-3xl ${h.glowB}`} />
+
+              <div className="relative grid items-center gap-8 sm:gap-10 lg:grid-cols-[1.3fr_1fr]">
+                {/* left: clock + actions */}
                 <div>
-                  <p className="text-xs text-green-600 font-medium">Status</p>
-                  <p className={`text-lg font-bold ${getStatusColor()}`}>
+                  <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${h.pill}`}>
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        checkedInNow
+                          ? "animate-pulse bg-emerald-300"
+                          : checkedOut
+                            ? "bg-sky-300"
+                            : "bg-white/40"
+                      }`}
+                    />
                     {getStatusText()}
-                  </p>
-                  {attendanceData?.check_in_time && (
-                    <p className="text-[10px] text-gray-500">
-                      In: {attendanceData.check_in_time}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Working Hours Card */}
-            <div className="bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 rounded-2xl p-5">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                  <Clock className="w-6 h-6 text-blue-600" />
-                </div>
-                <div>
-                  <p className="text-xs text-blue-600 font-medium">
-                    Working Hours
-                  </p>
-                  <p className="text-lg font-bold text-blue-600">
-                    {getWorkingHours()}
-                  </p>
-                  <p className="text-[10px] text-gray-500">Expected: 9h 0m</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Total Breaks Card
-            <div className="bg-gradient-to-br from-purple-50 to-purple-100 border border-purple-200 rounded-2xl p-5">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                  <PauseCircle className="w-6 h-6 text-purple-600" />
-                </div>
-                <div>
-                  <p className="text-xs text-purple-600 font-medium">
-                    Total Breaks
-                  </p>
-                  <p className="text-lg font-bold text-purple-600">
-                    {attendanceData?.total_breaks_taken || 0}
-                  </p>
-                  <p className="text-[10px] text-gray-500">
-                    {formatTimeDisplay(
-                      attendanceData?.total_break_duration_minutes || 0,
-                    )}
-                  </p>
-                </div>
-              </div>
-            </div> */}
-
-            {/* Late By Card */}
-            <div className="bg-gradient-to-br from-amber-50 to-amber-100 border border-amber-200 rounded-2xl p-5">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center">
-                  <AlertCircle className="w-6 h-6 text-amber-600" />
-                </div>
-                <div>
-                  <p className="text-xs text-amber-600 font-medium">Late By</p>
-                  <p className="text-lg font-bold text-amber-600">
-                    {(() => {
-                      if (attendanceData?.check_in_time) {
-                        const [hour, min] = attendanceData.check_in_time
-                          .split(":")
-                          .map(Number);
-                        const checkInMinutes = hour * 60 + min;
-                        const shiftStart = 21 * 60;
-                        const nineAM = 9 * 60;
-                        if (
-                          checkInMinutes >= nineAM &&
-                          checkInMinutes < shiftStart
-                        ) {
-                          return "0m";
-                        }
-                      }
-                      return (attendanceData?.late_by_minutes || 0) + "m";
-                    })()}
-                  </p>
-                  <p className="text-[10px] text-gray-500">Minutes late</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Inactivity Card */}
-            <div className="bg-gradient-to-br from-red-50 to-red-100 border border-red-200 rounded-2xl p-5">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center">
-                  <AlertCircle className="w-6 h-6 text-red-600" />
-                </div>
-                <div>
-                  <p className="text-xs text-red-600 font-medium">Inactivity</p>
-                  <p className="text-lg font-bold text-red-600">
-                    {formatTimeDisplay(
-                      attendanceData?.total_inactivity_minutes || 0,
-                    )}
-                  </p>
-                  <p className="text-[10px] text-gray-500">
-                    {attendanceData?.total_inactivity_minutes > 0
-                      ? "⚠️ Extra time"
-                      : "No inactivity"}
-                  </p>
-                </div>
-              </div>
-              {/* Mini breakdown - only show if there's inactivity */}
-              {(attendanceData?.smoke_inactivity_minutes > 0 ||
-                attendanceData?.dinner_inactivity_minutes > 0 ||
-                attendanceData?.washroom_inactivity_minutes > 0 ||
-                attendanceData?.prayer_inactivity_minutes > 0) && (
-                <div className="mt-3 pt-2 border-t border-red-200">
-                  <div className="flex flex-wrap gap-2 text-[10px]">
-                    {attendanceData?.smoke_inactivity_minutes > 0 && (
-                      <span className="flex items-center gap-1">
-                        <span className="text-red-500">Smoke:</span>
-                        <span className="font-medium">
-                          {formatTimeDisplay(
-                            attendanceData.smoke_inactivity_minutes,
-                          )}
-                        </span>
-                      </span>
-                    )}
-                    {attendanceData?.dinner_inactivity_minutes > 0 && (
-                      <span className="flex items-center gap-1">
-                        <span className="text-red-500">Dinner:</span>
-                        <span className="font-medium">
-                          {formatTimeDisplay(
-                            attendanceData.dinner_inactivity_minutes,
-                          )}
-                        </span>
-                      </span>
-                    )}
-                    {attendanceData?.washroom_inactivity_minutes > 0 && (
-                      <span className="flex items-center gap-1">
-                        <span className="text-red-500">Washroom:</span>
-                        <span className="font-medium">
-                          {formatTimeDisplay(
-                            attendanceData.washroom_inactivity_minutes,
-                          )}
-                        </span>
-                      </span>
-                    )}
-                    {attendanceData?.prayer_inactivity_minutes > 0 && (
-                      <span className="flex items-center gap-1">
-                        <span className="text-red-500">Prayer:</span>
-                        <span className="font-medium">
-                          {formatTimeDisplay(
-                            attendanceData.prayer_inactivity_minutes,
-                          )}
-                        </span>
-                      </span>
+                    {attendanceData?.check_in_time && (
+                      <span className={h.pillSub}>· in at {attendanceData.check_in_time}</span>
                     )}
                   </div>
-                </div>
-              )}
-            </div>
-          </div>
 
-          {/* Main Action Area */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Check In/Out Section */}
-            <div className="bg-white rounded-2xl p-8 shadow-lg border border-gray-200">
-              <div className="text-center">
-                <div className="mb-6">
-                  <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                    Attendance
-                  </h2>
-                  <div className="text-3xl font-mono font-bold text-blue-600">
-                    {currentTime.toLocaleTimeString("en-US", {
-                      hour12: false,
-                      timeZone: "Asia/Karachi",
-                    })}
-                  </div>
-                  <p className="text-gray-500 mt-1">
-                    {currentTime.toLocaleDateString("en-US", {
-                      weekday: "long",
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                      timeZone: "Asia/Karachi",
-                    })}
+                  <p className={`mt-5 text-xs sm:mt-6 sm:text-sm ${h.sub}`}>{tzDate} · Pakistan time</p>
+                  <p className="mt-1 font-mono text-5xl font-light tracking-tight tabular-nums sm:text-6xl md:text-7xl">
+                    {tzTime}
                   </p>
-                </div>
 
-                {!loading && (
-                  <div className="space-y-4">
-                    {isCheckedIn ||
-                    (attendanceData?.check_in_time &&
-                      !attendanceData?.check_out_time) ? (
-                      <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-4">
-                        <CheckCircle className="w-8 h-8 text-green-500 mx-auto mb-2" />
-                        <p className="text-green-700 font-semibold">
-                          You are checked in
-                        </p>
-                        {attendanceData?.check_in_time && (
-                          <p className="text-sm text-green-600">
-                            Checked in at {attendanceData.check_in_time}
-                          </p>
-                        )}
-                      </div>
-                    ) : attendanceData?.check_out_time ? (
-                      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4">
-                        <LogOut className="w-8 h-8 text-blue-500 mx-auto mb-2" />
-                        <p className="text-blue-700 font-semibold">
-                          You have checked out
-                        </p>
-                        <p className="text-sm text-blue-600">
-                          Checked out at {attendanceData.check_out_time}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-4">
-                        <LogIn className="w-8 h-8 text-gray-500 mx-auto mb-2" />
-                        <p className="text-gray-600">Ready to check in</p>
-                      </div>
-                    )}
-
-                    <div className="flex gap-4 mb-4">
+                  {loading ? (
+                    <div className={`mt-8 h-14 w-72 max-w-full animate-pulse rounded-2xl ${h.skeleton}`} />
+                  ) : (
+                    <div className="mt-6 flex flex-wrap gap-3 sm:mt-8">
                       <button
                         onClick={handleCheckIn}
-                        disabled={
-                          attendanceData?.check_in_time ||
-                          attendanceData?.check_out_time
-                        }
-                        className={`flex-1 py-3 px-6 rounded-xl font-semibold transition-all duration-300 ${
-                          attendanceData?.check_in_time ||
-                          attendanceData?.check_out_time
-                            ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                            : "bg-green-500 hover:bg-green-600 text-white shadow-lg hover:shadow-green-500/25"
-                        }`}
+                        disabled={!!attendanceData?.check_in_time || checkedOut}
+                        className={`inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-semibold transition disabled:cursor-not-allowed sm:flex-none ${h.checkIn}`}
                       >
-                        <LogIn className="w-5 h-5 inline mr-2" />
-                        Check In
+                        <LogIn className="h-4 w-4" />
+                        Check in
                       </button>
-
                       <button
                         onClick={handleCheckOut}
-                        disabled={
-                          !attendanceData?.check_in_time ||
-                          !!attendanceData?.check_out_time
-                        }
-                        className={`flex-1 py-3 px-6 rounded-xl font-semibold transition-all duration-300 ${
-                          attendanceData?.check_in_time &&
-                          !attendanceData?.check_out_time
-                            ? "bg-blue-500 hover:bg-blue-600 text-white shadow-lg hover:shadow-blue-500/25"
-                            : "bg-gray-100 text-gray-400 cursor-not-allowed"
-                        }`}
+                        disabled={!attendanceData?.check_in_time || checkedOut}
+                        className={`inline-flex flex-1 items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-semibold transition disabled:cursor-not-allowed sm:flex-none ${h.checkOut}`}
                       >
-                        <LogOut className="w-5 h-5 inline mr-2" />
-                        Check Out
+                        <LogOut className="h-4 w-4" />
+                        Check out
                       </button>
+                      {checkedOut && (
+                        <span className={`self-center text-xs ${h.sub}`}>
+                          Checked out at {attendanceData.check_out_time}
+                        </span>
+                      )}
                     </div>
-
-                    {/* Leave Summary */}
-                    <div className="mt-10 w-full">
-                      <h1 className="text-sm font-semibold text-gray-700 mb-3">
-                        Leave Summary
-                      </h1>
-                      <div className="flex flex-col sm:flex-row gap-4 w-full items-stretch justify-between">
-                        <div className="flex-1 min-w-0 bg-gray-50 border border-gray-100 rounded-lg p-6 flex flex-col items-center justify-center min-h-[86px]">
-                          <p className="text-sm text-gray-600">Casual Leaves</p>
-                          <p className="text-xs text-gray-500 mt-1">
-                            Used/ Total
-                          </p>
-                          <p className="text-2xl font-bold text-gray-900 mt-3">
-                            {leaveSummary.casual.used}/
-                            {leaveSummary.casual.total}
-                          </p>
-                        </div>
-
-                        <div className="flex-1 min-w-0 bg-gray-50 border border-gray-100 rounded-lg p-6 flex flex-col items-center justify-center min-h-[86px]">
-                          <p className="text-sm text-gray-600">Sick Leaves</p>
-                          <p className="text-xs text-gray-500 mt-1">
-                            Used/ Total
-                          </p>
-                          <p className="text-2xl font-bold text-gray-900 mt-3">
-                            {leaveSummary.sick.used}/{leaveSummary.sick.total}
-                          </p>
-                        </div>
-
-                        <div className="flex-1 min-w-0 bg-gray-50 border border-gray-100 rounded-lg p-6 flex flex-col items-center justify-center min-h-[86px]">
-                          <p className="text-sm text-gray-600">Annual Leaves</p>
-                          <p className="text-xs text-gray-500 mt-1">
-                            Used/ Total
-                          </p>
-                          <p className="text-2xl font-bold text-gray-900 mt-3">
-                            {leaveSummary.annual.used}/
-                            {leaveSummary.annual.total}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {loading && (
-                  <div className="animate-pulse">
-                    <div className="h-4 bg-gray-200 rounded w-3/4 mx-auto mb-4"></div>
-                    <div className="h-12 bg-gray-200 rounded mb-4"></div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Break Management */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-              {/* Header */}
-              <div className="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 bg-purple-50 rounded-lg">
-                      <PauseCircle className="w-5 h-5 text-purple-600" />
-                    </div>
-                    <h2 className="text-base font-semibold text-gray-900">
-                      Break Management
-                    </h2>
-                  </div>
-                  {activeBreaks.length > 0 && (
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-xs font-medium">
-                      <div className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse" />
-                      {activeBreaks.length} Active
-                    </span>
                   )}
                 </div>
-              </div>
 
-              <div className="p-6 space-y-6">
-                {/* Today's Summary */}
-                {attendanceData && (
-                  <div className="bg-gradient-to-br from-gray-50 to-white rounded-xl p-4 border border-gray-100">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                        Today's Breaks
-                      </h3>
-                      <span className="text-[10px] text-gray-400">
-                        Last updated: {new Date().toLocaleTimeString()}
-                      </span>
+                {/* right: shift ring */}
+                <div className="flex items-center justify-center gap-6 lg:justify-end">
+                  <Ring
+                    size={isSmall ? 160 : 190}
+                    stroke={isSmall ? 12 : 14}
+                    progress={shiftProgress}
+                    color={h.ringColor}
+                    track={h.ringTrack}
+                  >
+                    <span className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${h.sub}`}>
+                      Worked
+                    </span>
+                    <span className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">{getWorkingHours()}</span>
+                    <span className={`mt-1 text-[11px] ${h.subFaint}`}>of 9h shift</span>
+                  </Ring>
+                  <div className="hidden space-y-4 xl:block">
+                    <div>
+                      <p className={`text-[10px] uppercase tracking-[0.16em] ${h.subFaint}`}>Progress</p>
+                      <p className="text-xl font-semibold tabular-nums">
+                        {Math.min(100, Math.round(shiftProgress * 100))}%
+                      </p>
                     </div>
-
-                    {/* Stats Row */}
-                    <div className="grid grid-cols-3 gap-4 mb-5">
-                      <div className="text-center">
-                        <div className="text-2xl font-bold text-gray-900">
-                          {attendanceData.total_breaks_taken || 0}
-                        </div>
-                        <div className="text-xs text-gray-500 mt-0.5">
-                          Total
-                        </div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-2xl font-bold text-gray-900">
-                          {formatTimeDisplay(
-                            attendanceData.total_break_duration_minutes || 0,
-                          )}
-                        </div>
-                        <div className="text-xs text-gray-500 mt-0.5">
-                          Duration
-                        </div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-2xl font-bold text-gray-900">
-                          {activeBreaks.length}
-                        </div>
-                        <div className="text-xs text-gray-500 mt-0.5">
-                          Active
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Break Type Details with Limits */}
-                    <div className="grid grid-cols-2 gap-2">
-                      {/* Smoke Break - ONLY show count, NO time */}
-                      <div className="bg-white rounded-lg p-3 border border-gray-100">
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <Cigarette className="w-4 h-4 text-gray-500" />
-                            <span className="text-xs font-medium text-gray-700">
-                              Smoke Break
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-purple-600">
-                              {attendanceData?.smoke_break_count || 0}/9
-                            </span>
-                            <span className="text-[10px] text-gray-400">
-                              {formatTimeDisplay(
-                                attendanceData?.smoke_break_duration_minutes ||
-                                  0,
-                              )}{" "}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="w-full bg-gray-200 rounded-full h-1.5">
-                          <div
-                            className="bg-purple-500 h-1.5 rounded-full transition-all"
-                            style={{
-                              width: `${Math.min(((attendanceData?.smoke_break_count || 0) / 9) * 100, 100)}%`,
-                            }}
-                          />
-                        </div>
-                        <p className="text-[10px] text-gray-400 mt-1.5">
-                          {9 - (attendanceData?.smoke_break_count || 0)} breaks
-                          remaining
-                        </p>
-                      </div>
-
-                      {/* Dinner Break - Show remaining time and completion status */}
-                      <div className="bg-white rounded-lg p-3 border border-gray-100">
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <Utensils className="w-4 h-4 text-gray-500" />
-                            <span className="text-xs font-medium text-gray-700">
-                              Dinner Break
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-purple-600">
-                              {attendanceData?.dinner_break_taken ||
-                              (attendanceData?.dinner_break_duration_minutes ||
-                                0) >= 45
-                                ? "1/1"
-                                : "0/1"}
-                            </span>
-                            <span className="text-[10px] text-gray-400">
-                              {formatTimeDisplay(
-                                attendanceData?.dinner_break_duration_minutes ||
-                                  0,
-                              )}{" "}
-                              / 45m
-                            </span>
-                          </div>
-                        </div>
-                        <div className="w-full bg-gray-200 rounded-full h-1.5">
-                          <div
-                            className="bg-orange-500 h-1.5 rounded-full transition-all"
-                            style={{
-                              width: `${Math.min(((attendanceData?.dinner_break_duration_minutes || 0) / 45) * 100, 100)}%`,
-                            }}
-                          />
-                        </div>
-                        {attendanceData?.dinner_break_taken ||
-                        (attendanceData?.dinner_break_duration_minutes || 0) >=
-                          45 ? (
-                          <p className="text-[10px] text-green-600 mt-1.5 flex items-center gap-1">
-                            <CheckCircle className="w-3 h-3" />
-                            Dinner break completed
-                          </p>
-                        ) : (
-                          <p className="text-[10px] text-gray-400 mt-1.5">
-                            {Math.max(
-                              0,
-                              45 -
-                                (attendanceData?.dinner_break_duration_minutes ||
-                                  0),
-                            )}{" "}
-                            minutes remaining
-                          </p>
-                        )}
-                        {/* Show inactivity warning for dinner break */}
-                        {attendanceData?.dinner_inactivity_minutes > 0 && (
-                          <p className="text-[9px] text-red-500 mt-1.5 flex items-center gap-1">
-                            <AlertCircle className="w-2.5 h-2.5" />
-                            {formatTimeDisplay(
-                              attendanceData.dinner_inactivity_minutes,
-                            )}{" "}
-                            inactivity (exceeded limit)
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Washroom Break - No limit */}
-                      <div className="bg-white rounded-lg p-3 border border-gray-100">
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <User className="w-4 h-4 text-gray-500" />
-                            <span className="text-xs font-medium text-gray-700">
-                              Washroom
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-purple-600">
-                              {attendanceData?.washroom_break_count || 0}x
-                            </span>
-                            <span className="text-[10px] text-gray-400">
-                              {formatTimeDisplay(
-                                attendanceData?.washroom_break_duration_minutes ||
-                                  0,
-                              )}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Prayer Break - No limit */}
-                      <div className="bg-white rounded-lg p-3 border border-gray-100">
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <Activity className="w-4 h-4 text-gray-500" />
-                            <span className="text-xs font-medium text-gray-700">
-                              Prayer
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-purple-600">
-                              {attendanceData?.prayer_break_count || 0}x
-                            </span>
-                            <span className="text-[10px] text-gray-400">
-                              {formatTimeDisplay(
-                                attendanceData?.prayer_break_duration_minutes ||
-                                  0,
-                              )}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
+                    <div>
+                      <p className={`text-[10px] uppercase tracking-[0.16em] ${h.subFaint}`}>Remaining</p>
+                      <p className="text-xl font-semibold tabular-nums">
+                        {formatTimeDisplay(Math.max(0, SHIFT_TARGET_MINUTES - workedMinutes))}
+                      </p>
                     </div>
                   </div>
-                )}
+                </div>
+              </div>
+            </section>
 
-                {/* Break Type Cards - With Limit Checks */}
-                <div>
-                  <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-                    Start New Break
-                  </h3>
-                  <div className="grid grid-cols-4 gap-3">
-                    {breakTypes.map((breakType) => {
-                      const Icon = breakType.icon;
-                      const isActive = activeBreaks.some(
-                        (b) => b.break_type === breakType.type,
-                      );
+            {/* ============ KPI STRIP ============ */}
+            <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              <MiniStat t={t} label="Late by" value={getLateText()} sub="Against shift start" tone="amber" icon={Hourglass} />
+              <MiniStat
+                t={t}
+                label="Breaks today"
+                value={attendanceData?.total_breaks_taken || 0}
+                sub={`${formatTimeDisplay(attendanceData?.total_break_duration_minutes || 0)} total`}
+                tone="blue"
+                icon={Coffee}
+              />
+              <MiniStat
+                t={t}
+                label="Inactivity"
+                value={formatTimeDisplay(attendanceData?.total_inactivity_minutes || 0)}
+                sub={
+                  inactivityParts.length > 0
+                    ? inactivityParts.map(([n, v]) => `${n} ${formatTimeDisplay(v)}`).join(" · ")
+                    : "Nothing flagged"
+                }
+                tone={attendanceData?.total_inactivity_minutes > 0 ? "rose" : "emerald"}
+                icon={Flame}
+              />
+              <MiniStat
+                t={t}
+                label="Active breaks"
+                value={activeBreaks.length}
+                sub={hasBreakActive ? "Timer running" : "All clear"}
+                tone={hasBreakActive ? "amber" : "blue"}
+                icon={Activity}
+              />
+            </section>
 
-                      // Check break limits
-                      let isLimitReached = false;
-                      let limitMessage = "";
+            {/* ============ BREAKS + LEAVE ============ */}
+            <section className="grid gap-4 sm:gap-6 lg:grid-cols-[1.4fr_1fr]">
+              {/* breaks */}
+              <Card t={t} className="min-w-0 p-4 sm:p-6">
+                <SectionTitle
+                  t={t}
+                  icon={Coffee}
+                  right={
+                    hasBreakActive && (
+                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${t.runningChip}`}>
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
+                        {activeBreaks.length} running
+                      </span>
+                    )
+                  }
+                >
+                  Break control
+                </SectionTitle>
 
-                      if (breakType.type === "Smoke") {
-                        const smokeCount =
-                          attendanceData?.smoke_break_count || 0;
-                        isLimitReached = smokeCount >= 9;
-                        limitMessage = isLimitReached
-                          ? "Daily limit reached (9/9)"
-                          : "";
-                      } else if (breakType.type === "Dinner") {
-                        // Check if dinner break is already taken OR duration completed 45 minutes
-                        const dinnerDuration =
-                          attendanceData?.dinner_break_duration_minutes || 0;
-                        isLimitReached =
-                          attendanceData?.dinner_break_taken === true ||
-                          dinnerDuration >= 45;
-                        limitMessage = isLimitReached
-                          ? "Dinner break already taken today"
-                          : "";
+                {/* launcher */}
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                  {BREAK_TYPES.map((bt) => {
+                    const Icon = bt.icon;
+                    const activeBreak = activeBreaks.find((b) => b.break_type === bt.type);
+                    const isActive = !!activeBreak;
+
+                    let isLimitReached = false;
+                    let note = `${bt.duration} min`;
+                    let subNote = null;
+                    let remaining = null;
+
+                    if (isActive) {
+                      const elapsed =
+                        breakTimers[activeBreak.id] ??
+                        getBreakElapsedSeconds(activeBreak);
+                      remaining = Math.max(0, bt.duration * 60 - elapsed);
+                      const over = remaining === 0;
+
+                      note = over ? "Time exceeded" : formatRemainingTime(remaining);
+                      subNote = over
+                        ? `+${formatElapsedTime(elapsed - bt.duration * 60)} over`
+                        : `${formatElapsedTime(elapsed)} / ${bt.duration}m`;
+                    } else if (bt.type === "Smoke") {
+                      const cnt = attendanceData?.smoke_break_count || 0;
+                      isLimitReached = cnt >= 9;
+                      note = `${cnt}/9 used`;
+                      subNote = `${bt.duration} min each`;
+                    } else if (bt.type === "Dinner") {
+                      // Accumulated minutes already consumed for dinner (persisted)
+                      const usedMin = attendanceData?.dinner_break_duration_minutes || 0;
+                      const totalMin = bt.duration; // 45
+                      const remainingMin = Math.max(0, totalMin - usedMin);
+
+                      if (remainingMin === 0) {
+                        // 45 min fully consumed -> lock
+                        isLimitReached = true;
+                        note = "Limit reached";
+                        subNote = `${usedMin}m / ${totalMin}m used`;
+                      } else if (usedMin > 0) {
+                        // Partial dinner already taken -> allow re-start, show remaining
+                        note = `${remainingMin}m left`;
+                        subNote = `${usedMin}m / ${totalMin}m used`;
+                      } else {
+                        // Fresh
+                        note = `${totalMin} min`;
+                        subNote = "available";
                       }
+                    } else if (bt.type === "Washroom") {
+                      note = `${attendanceData?.washroom_break_count || 0}× today`;
+                      subNote = `${bt.duration} min each`;
+                    } else if (bt.type === "Prayer") {
+                      note = `${attendanceData?.prayer_break_count || 0}× today`;
+                      subNote = `${bt.duration} min each`;
+                    }
 
-                      // Also disable if currently in an active break
-                      const isDisabled =
-                        !isCheckedIn ||
-                        isActive ||
-                        attendanceData?.check_out_time ||
-                        isLimitReached;
+                    const disabled =
+                      !isCheckedIn ||
+                      isActive ||
+                      !!attendanceData?.check_out_time ||
+                      isLimitReached;
 
-                      return (
-                        <button
-                          key={breakType.type}
-                          onClick={() => handleBreakStart(breakType.type)}
-                          disabled={isDisabled}
-                          className={`group relative overflow-hidden rounded-xl transition-all duration-200 ${
-                            isDisabled
-                              ? "bg-gray-50 cursor-not-allowed opacity-60"
-                              : "bg-white hover:bg-purple-50 cursor-pointer border border-gray-200 hover:border-purple-200"
-                          }`}
-                        >
-                          <div className="p-3 text-center">
-                            <Icon
-                              className={`w-5 h-5 mx-auto mb-1.5 transition-colors ${
-                                isDisabled
-                                  ? "text-gray-400"
-                                  : "text-gray-500 group-hover:text-purple-600"
+                    return (
+                      <button
+                        key={bt.type}
+                        onClick={() => handleBreakStart(bt.type)}
+                        disabled={disabled}
+                        className={`relative flex min-h-[96px] flex-col items-start justify-between rounded-2xl border p-3.5 text-left transition sm:min-h-[112px] sm:p-4 ${
+                          disabled ? t.tileOff : t.tile
+                        }`}
+                      >
+                        {/* top: icon + active dot */}
+                        <div className="flex w-full items-start justify-between">
+                          <Icon className={`h-5 w-5 ${disabled ? t.tileIconOff : t.tileIcon}`} />
+                          {isActive && (
+                            <span
+                              className={`h-2 w-2 animate-pulse rounded-full ${
+                                remaining === 0 ? "bg-rose-500" : "bg-amber-500"
                               }`}
                             />
-                            <div
-                              className={`text-xs font-medium ${
-                                isDisabled
-                                  ? "text-gray-400"
-                                  : "text-gray-700 group-hover:text-purple-700"
+                          )}
+                        </div>
+                        <span className="text-sm font-semibold">{bt.label}</span>
+
+                        {/* bottom: remaining / usage fills the empty space */}
+                        <div className="mt-auto w-full">
+                          <span
+                            className={`block text-sm font-semibold tabular-nums leading-tight ${
+                              isActive
+                                ? remaining === 0
+                                  ? "text-rose-400"
+                                  : "text-cyan-400"
+                                : isLimitReached
+                                  ? "text-rose-400"
+                                  : t.tileNote
+                            }`}
+                          >
+                            {note}
+                          </span>
+                          {subNote && (
+                            <span className={`mt-0.5 block text-[10px] tabular-nums ${t.faint}`}>
+                              {subNote}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* active break */}
+                {hasBreakActive && (
+                  <div className="mt-5 space-y-3">
+                    {activeBreaks.map((b) => {
+                      const elapsed = breakTimers[b.id] || 0;
+                      const maxDuration = b.break_type === "Dinner" ? 45 : b.break_type === "Smoke" ? 5 : 10;
+                      const maxSeconds = maxDuration * 60;
+
+                      // Dinner: cap is cumulative across partial breaks
+                      const priorDinner = attendanceData?.dinner_break_duration_minutes || 0;
+                      const effectiveElapsed =
+                        b.break_type === "Dinner" ? priorDinner * 60 + elapsed : elapsed;
+
+                      const remainingSeconds = Math.max(0, maxSeconds - effectiveElapsed);
+                      const overSeconds = Math.max(0, effectiveElapsed - maxSeconds);
+                      const progress = Math.min(1, effectiveElapsed / maxSeconds);
+                      const over = remainingSeconds === 0;
+
+                      return (
+                        <div
+                          key={b.id}
+                          className={`flex flex-wrap items-center gap-4 rounded-2xl p-4 sm:flex-nowrap sm:gap-5 ${
+                            over ? t.breakOver : t.breakOk
+                          }`}
+                        >
+                          <Ring
+                            size={90}
+                            stroke={8}
+                            progress={progress}
+                            color={over ? "#f43f5e" : "#f59e0b"}
+                            track={t.ringTrack}
+                          >
+                            <span
+                              className={`text-sm font-bold tabular-nums leading-tight ${
+                                over ? "text-rose-500" : t.title
                               }`}
                             >
-                              {breakType.label}
-                            </div>
-                            <div className="text-[10px] text-gray-400 mt-0.5">
-                              {breakType.duration}m
-                            </div>
-                            {limitMessage && (
-                              <div className="text-[9px] text-red-500 mt-1">
-                                {limitMessage}
-                              </div>
+                              {over
+                                ? `+${formatElapsedTime(overSeconds)}`
+                                : formatElapsedTime(remainingSeconds)}
+                            </span>
+                            <span
+                              className={`text-[9px] font-semibold uppercase tracking-wider ${
+                                over ? "text-rose-500" : t.muted
+                              }`}
+                            >
+                              {over ? "Over" : "Left"}
+                            </span>
+                          </Ring>
+
+                          <div className="min-w-0 flex-1">
+                            <p className={`text-sm font-semibold ${t.title}`}>{b.break_type} break</p>
+                            {over ? (
+                              <p className="mt-0.5 flex items-center gap-1 text-xs text-rose-500">
+                                <AlertTriangle className="h-3 w-3" />
+                                Exceeded by {formatElapsedTime(overSeconds)}. Extra time is logged as inactivity.
+                              </p>
+                            ) : (
+                              <p className={`mt-0.5 text-xs ${t.muted}`}>
+                                {formatRemainingTime(remainingSeconds)} left ·{" "}
+                                {formatElapsedTime(effectiveElapsed)} of {maxDuration}m used
+                              </p>
                             )}
                           </div>
-                          {isActive && (
-                            <div className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full animate-pulse" />
-                          )}
-                        </button>
+                          <button
+                            onClick={() => handleBreakEnd(b.id)}
+                            className={`w-full shrink-0 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-sm transition sm:w-auto sm:py-2 ${t.endBtn}`}
+                          >
+                            End break
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
-                  {activeBreaks.length > 0 && (
-                    <p className="text-xs text-amber-600 mt-3 flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5" />
-                      Complete your current break before starting a new one
-                    </p>
-                  )}
-                </div>
-
-                {/* Active Breaks - Show current break if any */}
-                {activeBreaks.length > 0 && (
-                  <div className="bg-amber-50/50 rounded-xl p-4 space-y-3">
-                    <h3 className="text-xs font-semibold text-amber-800 uppercase tracking-wide flex items-center gap-2">
-                      <Timer className="w-3.5 h-3.5" />
-                      Current Break
-                    </h3>
-                    <div className="space-y-2">
-                      {activeBreaks.map((breakItem) => {
-                        const elapsedSeconds = breakTimers[breakItem.id] || 0;
-                        let maxDuration = 10;
-                        let remainingSeconds = 0;
-
-                        if (breakItem.break_type === "Dinner") {
-                          maxDuration = 45;
-                          const elapsedMinutes = elapsedSeconds / 60;
-                          remainingSeconds = Math.max(
-                            0,
-                            (maxDuration - elapsedMinutes) * 60,
-                          );
-                        } else if (breakItem.break_type === "Smoke") {
-                          maxDuration = 5;
-                          const elapsedMinutes = elapsedSeconds / 60;
-                          remainingSeconds = Math.max(
-                            0,
-                            (maxDuration - elapsedMinutes) * 60,
-                          );
-                        } else {
-                          maxDuration = 10;
-                          const elapsedMinutes = elapsedSeconds / 60;
-                          remainingSeconds = Math.max(
-                            0,
-                            (maxDuration - elapsedMinutes) * 60,
-                          );
-                        }
-
-                        const progress = Math.min(
-                          100,
-                          (elapsedSeconds / 60 / maxDuration) * 100,
-                        );
-                        const remainingMinutes = Math.floor(
-                          remainingSeconds / 60,
-                        );
-                        const remainingSecs = Math.floor(remainingSeconds % 60);
-
-                        return (
-                          <div
-                            key={breakItem.id}
-                            className="flex items-center gap-3 bg-white rounded-lg p-3 shadow-sm"
-                          >
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between mb-1.5">
-                                <span className="text-sm font-medium text-gray-800">
-                                  {breakItem.break_type
-                                    .charAt(0)
-                                    .toUpperCase() +
-                                    breakItem.break_type.slice(1)}{" "}
-                                  Break
-                                </span>
-                                <div className="flex items-center gap-3">
-                                  <span className="text-sm font-mono font-semibold text-amber-600">
-                                    {formatElapsedTime(elapsedSeconds)}
-                                  </span>
-                                  {/* Only show remaining time for Dinner break */}
-                                  {breakItem.break_type === "Dinner" &&
-                                    remainingSeconds > 0 && (
-                                      <span className="text-xs font-mono text-gray-400">
-                                        {remainingMinutes > 0
-                                          ? `${remainingMinutes}m `
-                                          : ""}
-                                        {remainingSecs}s left
-                                      </span>
-                                    )}
-                                </div>
-                              </div>
-                              <div className="w-full bg-gray-100 rounded-full h-1.5">
-                                <div
-                                  className={`h-full rounded-full transition-all duration-300 ${
-                                    progress >= 100
-                                      ? "bg-red-500"
-                                      : "bg-gradient-to-r from-amber-400 to-amber-500"
-                                  }`}
-                                  style={{
-                                    width: `${Math.min(progress, 100)}%`,
-                                  }}
-                                />
-                              </div>
-                              {progress >= 100 && (
-                                <p className="text-xs text-red-500 mt-1.5 flex items-center gap-1">
-                                  <AlertCircle className="w-3 h-3" />
-                                  Break time exceeded! Extra time will be marked
-                                  as inactivity.
-                                </p>
-                              )}
-                            </div>
-                            <button
-                              onClick={() => handleBreakEnd(breakItem.id)}
-                              className="shrink-0 px-3 py-1.5 text-xs font-medium text-white bg-red-500 rounded-lg hover:bg-red-600 transition-colors"
-                            >
-                              End Break
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
                 )}
-              </div>
-            </div>
-          </div>
 
-          {/* Charts Section */}
-          <div className="space-y-6 mt-8">
-            {/* Chart View Filter */}
-            <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-bold text-gray-900">
-                  Working Hours Trend
-                </h3>
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setChartView("monthly")}
-                    className={`px-4 py-2 rounded-lg font-semibold transition-all text-sm ${
-                      chartView === "monthly"
-                        ? "bg-blue-500 text-white shadow-lg"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
-                  >
-                    Monthly
-                  </button>
+                {/* dinner inactivity warning */}
+                {attendanceData?.dinner_inactivity_minutes > 0 && (
+                  <p className="mt-4 flex items-center gap-1.5 text-xs text-rose-500">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    {formatTimeDisplay(attendanceData.dinner_inactivity_minutes)} of dinner overrun was marked as
+                    inactivity.
+                  </p>
+                )}
+              </Card>
+
+              {/* leave */}
+              <Card t={t} className="min-w-0 p-4 sm:p-6">
+                <SectionTitle t={t} icon={CalendarDays}>
+                  Leave balance
+                </SectionTitle>
+                <div className="space-y-5">
+                  {leaveRows.map(({ key, label, color }) => {
+                    const { used, total } = leaveSummary[key];
+                    const pct = total ? (used / total) * 100 : 0;
+                    return (
+                      <div key={key}>
+                        <div className="flex items-baseline justify-between">
+                          <span className={`text-sm font-medium ${t.text}`}>{label}</span>
+                          <span className={`text-sm tabular-nums ${t.faint}`}>
+                            <span className={`text-lg font-semibold ${t.title}`}>{used}</span> / {total}
+                          </span>
+                        </div>
+                        <div className={`mt-2 h-2 overflow-hidden rounded-full ${t.track}`}>
+                          <div
+                            className="h-full rounded-full transition-all duration-700"
+                            style={{ width: `${Math.min(100, pct)}%`, background: color }}
+                          />
+                        </div>
+                        <p className={`mt-1 text-[11px] ${t.faint}`}>{Math.max(0, total - used)} remaining</p>
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
+              </Card>
+            </section>
 
-              {/* Working Hours Chart */}
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart
-                  data={
-                    chartView === "monthly"
-                      ? getMonthlyChartData()
-                      : getWeeklyData()
+            {/* ============ CHARTS ============ */}
+            <section className="grid gap-4 sm:gap-6 lg:grid-cols-[1.6fr_1fr]">
+              <Card t={t} className="min-w-0 p-4 sm:p-6">
+                <SectionTitle
+                  t={t}
+                  icon={ArrowUpRight}
+                  right={
+                    <div className={`flex rounded-xl p-1 ${t.seg}`}>
+                      {["weekly", "monthly"].map((v) => (
+                        <button
+                          key={v}
+                          onClick={() => setChartView(v)}
+                          className={`rounded-lg px-3 py-1 text-xs font-semibold capitalize transition ${
+                            chartView === v ? t.segOn : t.segOff
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
                   }
                 >
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis
-                    label={{
-                      value: "Hours",
-                      angle: -90,
-                      position: "insideLeft",
-                    }}
-                  />
-                  <Tooltip
-                    formatter={(value) => `${value}h`}
-                    labelFormatter={(label) => `${label}`}
-                  />
-                  <Bar dataKey="hours" fill="#3b82f6" name="Working Hours" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+                  Working hours
+                </SectionTitle>
+                <ResponsiveContainer width="100%" height={isSmall ? 220 : 280}>
+                  {chartView === "monthly" ? (
+                    <AreaChart data={chartData} margin={{ left: -16, right: 8, top: 8 }}>
+                      <defs>
+                        <linearGradient id="hoursFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={c.areaTop} stopOpacity={0.4} />
+                          <stop offset="100%" stopColor={c.areaTop} stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="2 4" stroke={c.grid} vertical={false} />
+                      <XAxis dataKey="date" tick={axisTick} axisLine={false} tickLine={false} minTickGap={isSmall ? 24 : 12} />
+                      <YAxis tick={axisTick} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        formatter={(v) => [`${v}h`, "Worked"]}
+                        contentStyle={tipStyle}
+                        labelStyle={{ color: c.tipText }}
+                        itemStyle={{ color: c.tipText }}
+                      />
+                      <Area type="monotone" dataKey="hours" stroke={c.area} strokeWidth={2} fill="url(#hoursFill)" />
+                    </AreaChart>
+                  ) : (
+                    <BarChart data={chartData} margin={{ left: -16, right: 8, top: 8 }}>
+                      <CartesianGrid strokeDasharray="2 4" stroke={c.grid} vertical={false} />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ ...axisTick, fontSize: isSmall ? 9 : 11 }}
+                        axisLine={false}
+                        tickLine={false}
+                        interval={0}
+                      />
+                      <YAxis tick={axisTick} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        formatter={(v) => [`${v}h`, "Worked"]}
+                        contentStyle={tipStyle}
+                        labelStyle={{ color: c.tipText }}
+                        itemStyle={{ color: c.tipText }}
+                        cursor={{ fill: c.cursor }}
+                      />
+                      <Bar dataKey="hours" fill={c.bar} radius={[8, 8, 0, 0]} />
+                    </BarChart>
+                  )}
+                </ResponsiveContainer>
+              </Card>
 
-            {/* Status Distribution Chart */}
-            <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200">
-              <h3 className="text-lg font-bold text-gray-900 mb-6">
-                Attendance Status Distribution
-              </h3>
-              <ResponsiveContainer width="100%" height={300}>
-                <PieChart>
-                  <Pie
-                    data={getStatusDistribution()}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={(entry) => `${entry.name}: ${entry.value}`}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {getStatusDistribution().map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
+              <Card t={t} className="min-w-0 p-4 sm:p-6">
+                <SectionTitle t={t} icon={Activity}>
+                  This month
+                </SectionTitle>
+                {statusDistribution.length === 0 ? (
+                  <div className={`flex h-[240px] items-center justify-center text-sm ${t.faint}`}>
+                    No attendance recorded yet
+                  </div>
+                ) : (
+                  <>
+                    <ResponsiveContainer width="100%" height={190}>
+                      <PieChart>
+                        <Pie
+                          data={statusDistribution}
+                          dataKey="value"
+                          innerRadius={55}
+                          outerRadius={80}
+                          paddingAngle={3}
+                          stroke="none"
+                        >
+                          {statusDistribution.map((e, i) => (
+                            <Cell key={i} fill={e.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={tipStyle}
+                          labelStyle={{ color: c.tipText }}
+                          itemStyle={{ color: c.tipText }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <ul className="mt-2 space-y-2">
+                      {statusDistribution.map((e) => (
+                        <li key={e.name} className="flex items-center justify-between text-sm">
+                          <span className={`flex items-center gap-2 ${t.muted}`}>
+                            <span className="h-2.5 w-2.5 rounded-full" style={{ background: e.color }} />
+                            {e.name}
+                          </span>
+                          <span className={`font-semibold tabular-nums ${t.title}`}>{e.value}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </Card>
+            </section>
           </div>
         </main>
       </div>
 
-      {/* Attendance Correction Modal */}
       <AttendanceCorrectionModal
         isOpen={correctionModalOpen}
         onClose={() => {

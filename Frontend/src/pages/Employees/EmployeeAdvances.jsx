@@ -9,8 +9,15 @@ import {
   Calendar,
   Loader2,
   AlertCircle,
+  Sun,
+  Moon,
+  Menu,
+  Wallet,
+  CheckCircle2,
+  Layers,
 } from "lucide-react";
 import { config } from "../../config/api";
+import { useTheme, tokens } from "../../utils/theme";
 
 const API_BASE = `${config.FULL_API_URL}/advances`;
 
@@ -56,17 +63,19 @@ const TYPE_LABELS = {
   short_term_loan: "Short-Term Loan",
   long_term_loan: "Long-Term Loan",
 };
+
+/* Badge colours work in both themes via Tailwind `dark:` (html.dark is set by theme.js) */
 const TYPE_COLORS = {
-  advance: "bg-blue-100 text-blue-700",
-  short_term_loan: "bg-amber-100 text-amber-700",
-  long_term_loan: "bg-purple-100 text-purple-700",
+  advance: "bg-sky-100 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300",
+  short_term_loan: "bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
+  long_term_loan: "bg-violet-100 text-violet-700 dark:bg-violet-400/10 dark:text-violet-300",
 };
 const STATUS_COLORS = {
-  active: "bg-emerald-100 text-emerald-700",
-  completed: "bg-slate-100 text-slate-600",
-  cancelled: "bg-rose-100 text-rose-700",
-  on_hold: "bg-amber-100 text-amber-700",
-  pending_approval: "bg-sky-100 text-sky-700",
+  active: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+  completed: "bg-slate-100 text-slate-600 dark:bg-white/[0.07] dark:text-slate-300",
+  cancelled: "bg-rose-100 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300",
+  on_hold: "bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
+  pending_approval: "bg-sky-100 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300",
 };
 const STATUS_LABELS = {
   active: "Active",
@@ -74,6 +83,11 @@ const STATUS_LABELS = {
   cancelled: "Cancelled",
   on_hold: "On Hold",
   pending_approval: "Pending Approval",
+};
+const INSTALLMENT_COLORS = {
+  deducted: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+  skipped: "bg-slate-100 text-slate-500 dark:bg-white/[0.07] dark:text-slate-400",
+  pending: "bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
 };
 const MONTH_NAMES = [
   "",
@@ -91,12 +105,62 @@ const MONTH_NAMES = [
   "Dec",
 ];
 
-const ViewModal = ({ advance, onClose }) => {
+const FILTERS = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "on_hold", label: "On Hold" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "pending_approval", label: "Pending" },
+];
+
+const ThemeToggle = ({ t, isDark, toggle }) => (
+  <button
+    onClick={toggle}
+    aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+    title={isDark ? "Light mode" : "Dark mode"}
+    className={`p-2.5 rounded-xl ${t.iconBtn}`}
+  >
+    {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+  </button>
+);
+
+const ViewModal = ({ advance, onClose, t, isDark }) => {
   if (!advance) return null;
   const progress =
     advance.amount > 0
       ? Math.round((Number(advance.total_repaid || 0) / Number(advance.amount)) * 100)
       : 0;
+
+  const divider = isDark ? "divide-white/[0.06] border-white/[0.08]" : "divide-[#E6EEF7] border-[#DCE7F3]";
+  const subtle = isDark ? "bg-white/[0.03] border border-white/[0.06]" : "bg-[#F5F9FE] border border-[#E0EAF5]";
+
+  const barColor =
+    advance.status === "completed"
+      ? "bg-emerald-500"
+      : advance.status === "cancelled"
+        ? "bg-rose-400"
+        : advance.status === "on_hold"
+          ? "bg-amber-400"
+          : isDark
+            ? "bg-sky-400"
+            : "bg-[#1670C9]";
+
+  const Stat = ({ label, value, tone }) => (
+    <div className={`p-3 rounded-xl ${subtle}`}>
+      <p className={`text-xs ${t.faint}`}>{label}</p>
+      <p className={`text-lg font-bold tabular-nums ${tone || (isDark ? "text-slate-50" : "text-[#10243C]")}`}>
+        {value}
+      </p>
+    </div>
+  );
+
+  const Field = ({ label, children }) => (
+    <div>
+      <p className={`text-xs mb-1 ${t.faint}`}>{label}</p>
+      {children}
+    </div>
+  );
 
   return (
     <div
@@ -106,176 +170,142 @@ const ViewModal = ({ advance, onClose }) => {
       }}
     >
       <div
-        className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto"
+        className={`${t.card} rounded-2xl max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="bg-gradient-to-r from-blue-600 to-cyan-600 text-white px-6 py-5 rounded-t-2xl flex items-center justify-between sticky top-0 z-10">
+        <div
+          className={`${t.hero.wrap} px-6 py-5 rounded-t-2xl flex items-center justify-between sticky top-0 z-10`}
+        >
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-white/20 rounded-lg">
+            <div className="p-2 bg-white/15 rounded-lg">
               <Banknote className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-xl font-bold">
                 {TYPE_LABELS[advance.type] || "Advance / Loan"}
               </h2>
-              <p className="text-blue-100 text-sm">View only — repayment details</p>
+              <p className={`${t.hero.sub} text-sm`}>View only — repayment details</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg">
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="p-6 space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-xs text-slate-500">Total Amount</p>
-              <p className="text-lg font-bold text-slate-800">
-                {formatCurrency(advance.amount)}
-              </p>
-            </div>
-            <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-xs text-slate-500">Monthly Deduction</p>
-              <p className="text-lg font-bold text-blue-600">
-                {formatCurrency(advance.monthly_deduction)}
-              </p>
-            </div>
-            <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-xs text-slate-500">Repaid</p>
-              <p className="text-lg font-bold text-emerald-600">
-                {formatCurrency(advance.total_repaid)}
-              </p>
-            </div>
-            <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-xs text-slate-500">Remaining</p>
-              <p className="text-lg font-bold text-amber-600">
-                {formatCurrency(advance.remaining_balance)}
-              </p>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Stat label="Total Amount" value={formatCurrency(advance.amount)} />
+            <Stat
+              label="Monthly Deduction"
+              value={formatCurrency(advance.monthly_deduction)}
+              tone={t.tones.blue}
+            />
+            <Stat label="Repaid" value={formatCurrency(advance.total_repaid)} tone={t.tones.emerald} />
+            <Stat
+              label="Remaining"
+              value={formatCurrency(advance.remaining_balance)}
+              tone={t.tones.amber}
+            />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-slate-600">
-                Repayment Progress
-              </span>
-              <span className="text-sm font-bold text-blue-600">{progress}%</span>
+              <span className={`text-sm font-medium ${t.muted}`}>Repayment Progress</span>
+              <span className={`text-sm font-bold tabular-nums ${t.tones.blue}`}>{progress}%</span>
             </div>
-            <div className="h-3 bg-slate-200 rounded-full overflow-hidden">
+            <div className={`h-3 rounded-full overflow-hidden ${t.track}`}>
               <div
-                className={`h-full rounded-full transition-all ${
-                  advance.status === "completed"
-                    ? "bg-emerald-500"
-                    : advance.status === "cancelled"
-                      ? "bg-rose-400"
-                      : advance.status === "on_hold"
-                        ? "bg-amber-400"
-                        : "bg-blue-500"
-                }`}
+                className={`h-full rounded-full transition-all ${barColor}`}
                 style={{ width: `${Math.min(progress, 100)}%` }}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl">
-            <div>
-              <p className="text-xs text-slate-500">Status</p>
+          <div className={`grid grid-cols-2 gap-4 p-4 rounded-xl ${subtle}`}>
+            <Field label="Status">
               <span
                 className={`px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLORS[advance.status]}`}
               >
                 {STATUS_LABELS[advance.status] || advance.status}
               </span>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Type</p>
+            </Field>
+            <Field label="Type">
               <span
                 className={`px-2.5 py-1 rounded-full text-xs font-semibold ${TYPE_COLORS[advance.type]}`}
               >
                 {TYPE_LABELS[advance.type]}
               </span>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Disbursement Date</p>
-              <p className="font-semibold text-slate-800 text-sm">
+            </Field>
+            <Field label="Disbursement Date">
+              <p className={`font-semibold text-sm ${t.text}`}>
                 {formatDate(advance.disbursement_date || advance.start_date)}
               </p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">1st Deduction Date</p>
-              <p className="font-semibold text-slate-800 text-sm">
+            </Field>
+            <Field label="1st Deduction Date">
+              <p className={`font-semibold text-sm ${t.text}`}>
                 {formatDate(advance.repayment_start_date || advance.start_date)}
               </p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">End Date</p>
-              <p className="font-semibold text-slate-800 text-sm">
-                {formatDate(advance.end_date)}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-slate-500">Repayment Period</p>
-              <p className="font-semibold text-slate-800 text-sm">
-                {advance.repayment_months} months
-              </p>
-            </div>
+            </Field>
+            <Field label="End Date">
+              <p className={`font-semibold text-sm ${t.text}`}>{formatDate(advance.end_date)}</p>
+            </Field>
+            <Field label="Repayment Period">
+              <p className={`font-semibold text-sm ${t.text}`}>{advance.repayment_months} months</p>
+            </Field>
           </div>
 
           {advance.reason && (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
-              <p className="text-xs text-amber-600 font-semibold mb-1">Reason</p>
-              <p className="text-sm text-slate-700">{advance.reason}</p>
+            <div className={`p-4 rounded-xl border ${t.banner}`}>
+              <p className="text-xs font-semibold mb-1 opacity-80">Reason</p>
+              <p className="text-sm">{advance.reason}</p>
             </div>
           )}
 
           {advance.installments?.length > 0 && (
             <div>
-              <h3 className="font-bold text-slate-800 mb-3 flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-blue-600" />
+              <h3 className={`mb-3 flex items-center gap-2 ${t.title}`}>
+                <Calendar className={`h-4 w-4 ${t.tones.blue}`} />
                 Installment Schedule ({advance.installments.length} months)
               </h3>
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className={`border rounded-xl overflow-hidden ${divider.split(" ")[1]} ${divider.split(" ")[2]}`}>
                 <table className="w-full">
-                  <thead className="bg-slate-100">
+                  <thead className={isDark ? "bg-white/[0.04]" : "bg-[#F1F6FC]"}>
                     <tr>
                       {["#", "Month", "Amount", "Status"].map((h) => (
                         <th
                           key={h}
-                          className="px-4 py-2.5 text-left text-xs font-bold text-slate-700 uppercase"
+                          className={`px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide ${t.muted}`}
                         >
                           {h}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className={`divide-y ${divider.split(" ")[0]}`}>
                     {advance.installments.map((inst) => (
                       <tr
                         key={inst.id}
-                        className={`hover:bg-slate-50 ${
-                          inst.status === "deducted"
-                            ? "bg-emerald-50/50"
-                            : inst.status === "skipped"
-                              ? "bg-slate-50 opacity-50"
-                              : ""
+                        className={`transition-colors ${
+                          isDark ? "hover:bg-white/[0.03]" : "hover:bg-[#F7FBFF]"
+                        } ${inst.status === "deducted" ? (isDark ? "bg-emerald-400/[0.04]" : "bg-emerald-50/60") : ""} ${
+                          inst.status === "skipped" ? "opacity-50" : ""
                         }`}
                       >
-                        <td className="px-4 py-3 text-sm text-slate-600">
-                          {inst.installment_no}
-                        </td>
-                        <td className="px-4 py-3 text-sm font-medium text-slate-800">
+                        <td className={`px-4 py-3 text-sm ${t.muted}`}>{inst.installment_no}</td>
+                        <td className={`px-4 py-3 text-sm font-medium ${t.text}`}>
                           {MONTH_NAMES[inst.month]} {inst.year}
                         </td>
-                        <td className="px-4 py-3 text-sm font-semibold text-slate-700">
+                        <td className={`px-4 py-3 text-sm font-semibold tabular-nums ${t.text}`}>
                           {formatCurrency(inst.amount)}
                         </td>
                         <td className="px-4 py-3">
                           <span
                             className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
-                              inst.status === "deducted"
-                                ? "bg-emerald-100 text-emerald-700"
-                                : inst.status === "skipped"
-                                  ? "bg-slate-100 text-slate-500"
-                                  : "bg-amber-100 text-amber-700"
+                              INSTALLMENT_COLORS[inst.status] || INSTALLMENT_COLORS.pending
                             }`}
                           >
                             {inst.status}
@@ -289,11 +319,8 @@ const ViewModal = ({ advance, onClose }) => {
             </div>
           )}
 
-          <div className="flex justify-end pt-2 border-t border-slate-100">
-            <button
-              onClick={onClose}
-              className="px-6 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition"
-            >
+          <div className={`flex justify-end pt-3 border-t ${isDark ? "border-white/[0.08]" : "border-[#E6EEF7]"}`}>
+            <button onClick={onClose} className={`px-6 py-2 rounded-lg text-sm font-semibold ${t.iconBtn}`}>
               Close
             </button>
           </div>
@@ -304,6 +331,9 @@ const ViewModal = ({ advance, onClose }) => {
 };
 
 const EmployeeAdvances = () => {
+  const { theme, isDark, toggle } = useTheme();
+  const t = tokens[theme];
+
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState("advances");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -346,9 +376,23 @@ const EmployeeAdvances = () => {
     .reduce((sum, a) => sum + (parseFloat(a.remaining_balance) || 0), 0);
 
   const activeCount = advances.filter((a) => a.status === "active").length;
+  const completedCount = advances.filter((a) => a.status === "completed").length;
+
+  const rowDivider = isDark ? "divide-white/[0.06]" : "divide-[#E6EEF7]";
+  const sectionBorder = isDark ? "border-white/[0.08]" : "border-[#E6EEF7]";
+
+  const StatCard = ({ icon: Icon, label, value, tone }) => (
+    <div className={`${t.card} rounded-2xl p-5`}>
+      <div className="flex items-center justify-between">
+        <p className={`text-xs font-semibold uppercase tracking-wide ${t.faint}`}>{label}</p>
+        <Icon className={`h-4 w-4 ${tone}`} />
+      </div>
+      <p className={`text-2xl font-bold mt-2 tabular-nums ${tone}`}>{value}</p>
+    </div>
+  );
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className={`flex h-screen ${t.page}`}>
       <EmployeeSidebar
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
@@ -362,106 +406,115 @@ const EmployeeAdvances = () => {
           subtitle="View your advance and loan repayment status"
         />
 
-        <header className="lg:hidden bg-white border-b border-gray-200 p-4">
+        <header className={`lg:hidden p-4 ${t.topbar}`}>
           <div className="flex items-center justify-between">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-2 rounded-lg bg-gray-100"
+              aria-label="Open menu"
+              className={`p-2 rounded-lg ${t.iconBtn}`}
             >
-              <svg
-                className="w-5 h-5 text-gray-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
+              <Menu className="w-5 h-5" />
             </button>
-            <h1 className="text-lg font-bold text-gray-800">Advances & Loans</h1>
-            <div className="w-8" />
+            <h1 className={`text-lg ${t.title}`}>Advances & Loans</h1>
+            <ThemeToggle t={t} isDark={isDark} toggle={toggle} />
           </div>
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
+          {/* Hero */}
+          <section className={`relative overflow-hidden rounded-2xl p-6 md:p-7 ${t.hero.wrap}`}>
+            <div className={`pointer-events-none absolute -top-16 -right-10 h-56 w-56 rounded-full ${t.hero.glowA}`} />
+            <div className={`pointer-events-none absolute -bottom-20 left-10 h-48 w-48 rounded-full ${t.hero.glowB}`} />
+            <div className="relative flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${t.hero.pill}`}>
+                  <Wallet className="h-3.5 w-3.5" /> Outstanding balance
+                </span>
+                {loading ? (
+                  <div className={`mt-3 h-10 w-56 rounded-lg ${t.hero.skeleton}`} />
+                ) : (
+                  <p className="mt-3 text-3xl md:text-4xl font-extrabold tracking-tight tabular-nums">
+                    {formatCurrency(activeBalance)}
+                  </p>
+                )}
+                <p className={`mt-1 text-sm ${t.hero.sub}`}>
+                  Across {activeCount} active {activeCount === 1 ? "record" : "records"}
+                </p>
+              </div>
+              <div className="hidden lg:block">
+                <ThemeToggle t={t} isDark={isDark} toggle={toggle} />
+              </div>
+            </div>
+          </section>
+
+          {/* Stats */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                Total Records
-              </p>
-              <p className="text-2xl font-bold text-slate-800 mt-1">{advances.length}</p>
-            </div>
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                Active Loans
-              </p>
-              <p className="text-2xl font-bold text-emerald-600 mt-1">{activeCount}</p>
-            </div>
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                Remaining Balance
-              </p>
-              <p className="text-2xl font-bold text-amber-600 mt-1">
-                {formatCurrency(activeBalance)}
-              </p>
-            </div>
+            <StatCard icon={Layers} label="Total Records" value={advances.length} tone={t.tones.blue} />
+            <StatCard icon={Banknote} label="Active Loans" value={activeCount} tone={t.tones.emerald} />
+            <StatCard icon={CheckCircle2} label="Completed" value={completedCount} tone={t.tones.amber} />
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          {/* List */}
+          <div className={`${t.card} rounded-2xl overflow-hidden`}>
+            <div className={`px-5 py-4 border-b flex flex-wrap items-center justify-between gap-3 ${sectionBorder}`}>
               <div className="flex items-center gap-2">
-                <Banknote className="h-5 w-5 text-blue-600" />
-                <h2 className="font-bold text-slate-800">Your Advances & Loans</h2>
+                <Banknote className={`h-5 w-5 ${t.tones.blue}`} />
+                <h2 className={t.title}>Your Advances & Loans</h2>
               </div>
-              <div className="flex items-center gap-2">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white"
-                >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="on_hold">On Hold</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                  <option value="pending_approval">Pending Approval</option>
-                </select>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className={`flex flex-wrap rounded-xl ${t.seg}`} role="tablist">
+                  {FILTERS.map((f) => (
+                    <button
+                      key={f.value}
+                      role="tab"
+                      aria-selected={statusFilter === f.value}
+                      onClick={() => setStatusFilter(f.value)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        statusFilter === f.value ? t.segOn : t.segOff
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
                 <button
                   onClick={fetchAdvances}
-                  className="flex items-center gap-2 px-3 py-2 border border-blue-200 rounded-lg text-blue-600 hover:bg-blue-50 text-sm font-semibold"
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold ${t.iconBtn}`}
                 >
-                  <RefreshCw className="h-4 w-4" /> Refresh
+                  <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
                 </button>
               </div>
             </div>
 
             {error && (
-              <div className="mx-5 mt-4 flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm">
+              <div
+                className={`mx-5 mt-4 flex items-center gap-2 p-3 rounded-xl text-sm border ${
+                  isDark
+                    ? "bg-rose-400/10 border-rose-400/20 text-rose-300"
+                    : "bg-[#FFF1F3] border-[#FBCBD3] text-[#D11F45]"
+                }`}
+              >
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 {error}
               </div>
             )}
 
             {loading ? (
-              <div className="flex items-center justify-center py-16 text-slate-500 gap-2">
+              <div className={`flex items-center justify-center py-16 gap-2 ${t.muted}`}>
                 <Loader2 className="h-5 w-5 animate-spin" /> Loading…
               </div>
             ) : filtered.length === 0 ? (
               <div className="text-center py-16 px-4">
-                <Banknote className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                <p className="text-slate-500 font-medium">No advances or loans found</p>
-                <p className="text-sm text-slate-400 mt-1">
+                <Banknote className={`h-10 w-10 mx-auto mb-3 ${t.faint} opacity-50`} />
+                <p className={`font-medium ${t.muted}`}>No advances or loans found</p>
+                <p className={`text-sm mt-1 ${t.faint}`}>
                   When admin assigns you an advance or loan, it will appear here.
                 </p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full">
-                  <thead className="bg-slate-50">
+                  <thead className={isDark ? "bg-white/[0.03]" : "bg-[#F5F9FE]"}>
                     <tr>
                       {[
                         "Type",
@@ -475,16 +528,21 @@ const EmployeeAdvances = () => {
                       ].map((h) => (
                         <th
                           key={h || "actions"}
-                          className="px-4 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wide"
+                          className={`px-4 py-3 text-left text-xs font-bold uppercase tracking-wide ${t.muted}`}
                         >
                           {h}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className={`divide-y ${rowDivider}`}>
                     {filtered.map((adv) => (
-                      <tr key={adv.id} className="hover:bg-slate-50/80">
+                      <tr
+                        key={adv.id}
+                        className={`transition-colors ${
+                          isDark ? "hover:bg-white/[0.03]" : "hover:bg-[#F7FBFF]"
+                        }`}
+                      >
                         <td className="px-4 py-3">
                           <span
                             className={`px-2.5 py-1 rounded-full text-xs font-semibold ${TYPE_COLORS[adv.type]}`}
@@ -492,21 +550,21 @@ const EmployeeAdvances = () => {
                             {TYPE_LABELS[adv.type] || adv.type}
                           </span>
                           {adv.reason && (
-                            <p className="text-xs text-slate-400 mt-1 truncate max-w-[140px]">
+                            <p className={`text-xs mt-1 truncate max-w-[140px] ${t.faint}`}>
                               {adv.reason}
                             </p>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-sm font-semibold text-slate-800">
+                        <td className={`px-4 py-3 text-sm font-semibold tabular-nums ${isDark ? "text-slate-100" : "text-[#10243C]"}`}>
                           {formatCurrency(adv.amount)}
                         </td>
-                        <td className="px-4 py-3 text-sm text-blue-600 font-medium">
+                        <td className={`px-4 py-3 text-sm font-medium tabular-nums ${t.tones.blue}`}>
                           {formatCurrency(adv.monthly_deduction)}
                         </td>
-                        <td className="px-4 py-3 text-sm text-emerald-600 font-medium">
+                        <td className={`px-4 py-3 text-sm font-medium tabular-nums ${t.tones.emerald}`}>
                           {formatCurrency(adv.total_repaid)}
                         </td>
-                        <td className="px-4 py-3 text-sm text-amber-600 font-medium">
+                        <td className={`px-4 py-3 text-sm font-medium tabular-nums ${t.tones.amber}`}>
                           {formatCurrency(adv.remaining_balance)}
                         </td>
                         <td className="px-4 py-3">
@@ -516,13 +574,15 @@ const EmployeeAdvances = () => {
                             {STATUS_LABELS[adv.status] || adv.status}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-sm text-slate-600">
+                        <td className={`px-4 py-3 text-sm ${t.muted}`}>
                           {formatDate(adv.disbursement_date || adv.start_date)}
                         </td>
                         <td className="px-4 py-3">
                           <button
                             onClick={() => openView(adv)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors ${t.tones.blue} ${
+                              isDark ? "hover:bg-white/[0.06]" : "hover:bg-[#EAF4FF]"
+                            }`}
                           >
                             <Eye className="h-4 w-4" /> View
                           </button>
@@ -543,7 +603,7 @@ const EmployeeAdvances = () => {
             className="absolute inset-0 bg-black/50"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl">
+          <div className={`absolute inset-y-0 left-0 w-64 shadow-xl ${isDark ? "bg-[#11151D]" : "bg-white"}`}>
             <EmployeeSidebar
               isCollapsed={false}
               setIsCollapsed={() => setIsMobileMenuOpen(false)}
@@ -555,7 +615,7 @@ const EmployeeAdvances = () => {
       )}
 
       {selected && (
-        <ViewModal advance={selected} onClose={() => setSelected(null)} />
+        <ViewModal advance={selected} onClose={() => setSelected(null)} t={t} isDark={isDark} />
       )}
     </div>
   );

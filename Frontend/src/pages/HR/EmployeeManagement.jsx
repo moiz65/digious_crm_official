@@ -16,8 +16,52 @@ import {
 } from 'lucide-react';
 import { generateTablePDF, exportToCSV } from '../../utils/pdfExport';
 import toast from 'react-hot-toast';
+import { useTheme, tokens } from '../../utils/theme';
 
 const API_URL = config.FULL_API_URL;
+
+// Page-level classes on top of theme.js tokens
+const pageExt = {
+  light: {
+    surface: "bg-white",
+    soft: "bg-[#F5F9FE]",
+    line: "border-[#DCE7F3]",
+    rowHover: "hover:bg-[#F3F8FE]",
+    accentSoft: "bg-[#EAF4FF] text-[#0F5FAE]",
+    accentRing: "ring-2 ring-[#1670C9]",
+    input:
+      "bg-white border border-[#CBDAEA] text-[#10243C] placeholder:text-[#5D718A] outline-none focus:border-[#1670C9] focus:ring-2 focus:ring-[#1670C9]/20",
+    danger: "border border-rose-200 bg-white text-rose-700 hover:bg-rose-50",
+    status: {
+      Active: "bg-emerald-50 text-emerald-700",
+      Inactive: "bg-rose-50 text-rose-700",
+      "On Leave": "bg-amber-50 text-amber-700",
+      Terminated: "bg-slate-100 text-slate-700",
+    },
+  },
+  dark: {
+    surface: "bg-[#11151D]",
+    soft: "bg-white/[0.03]",
+    line: "border-white/[0.08]",
+    rowHover: "hover:bg-white/[0.04]",
+    accentSoft: "bg-sky-400/10 text-sky-300",
+    accentRing: "ring-2 ring-sky-400",
+    input:
+      "bg-[#11151D] border border-white/10 text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20",
+    danger: "border border-rose-400/30 text-rose-300 hover:bg-rose-400/10",
+    status: {
+      Active: "bg-emerald-400/10 text-emerald-300",
+      Inactive: "bg-rose-400/10 text-rose-300",
+      "On Leave": "bg-amber-400/10 text-amber-300",
+      Terminated: "bg-white/5 text-slate-300",
+    },
+  },
+};
+
+const usePageTheme = () => {
+  const { theme } = useTheme();
+  return { ...tokens[theme], ...pageExt[theme] };
+};
 
 const DEPARTMENT_OPTIONS = [
   "HR",
@@ -100,6 +144,7 @@ const formatDateOnly = (value) => {
 
 const EmployeeManagement = () => {
   const { role } = useAuth();
+  const T = usePageTheme();
   const navigate = useNavigate();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState("employees");
@@ -464,26 +509,68 @@ const EmployeeManagement = () => {
   };
 
   // Get status badge color
-  const getStatusBadge = (status) => {
-    const statusMap = {
-      'Active': 'bg-green-100 text-green-700',
-      'Inactive': 'bg-red-100 text-red-700',
-      'On Leave': 'bg-yellow-100 text-yellow-700',
-      'Terminated': 'bg-gray-100 text-gray-700',
-    };
-    return statusMap[status] || 'bg-gray-100 text-gray-700';
-  };
+  const getStatusBadge = (status) =>
+    T.status[status || "Active"] || T.status.Terminated;
 
   // Get status icon
   const getStatusIcon = (status) => {
-    if (status === 'Active') {
+    if ((status || "Active") === 'Active') {
       return <UserCheck className="w-3 h-3 mr-1" />;
     }
     return <UserX className="w-3 h-3 mr-1" />;
   };
 
+  // Escape closes the profile panel, but never while editing
+  useEffect(() => {
+    if (!showDetailsModal || isEditMode) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setShowDetailsModal(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [showDetailsModal, isEditMode]);
+
+  // Summary tiles; the first three also set the status filter
+  const summary = [
+    { label: "Total Employees", value: employees.length, icon: Users, filter: "All" },
+    { label: "Active Staff", value: employees.filter((e) => e.status === "Active").length, icon: UserCheck, filter: "Active" },
+    { label: "Inactive Staff", value: employees.filter((e) => e.status === "Inactive").length, icon: UserX, filter: "Inactive" },
+    { label: "Departments", value: new Set(employees.map((e) => e.department)).size, icon: Briefcase },
+  ];
+
+  // Shared props for an editable profile field
+  const field = (key, extra = {}) => ({
+    value: selectedEmployee?.[key],
+    isEditMode,
+    editValue: editFormData?.[key],
+    onChange: (val) => handleEditFormChange(key, val),
+    ...extra,
+  });
+  const dateField = (key) =>
+    field(key, {
+      type: "date",
+      value: formatDateOnly(selectedEmployee?.[key]),
+      editValue: toDateInputValue(editFormData?.[key]),
+    });
+  const selectField = (key, baseOptions, placeholder) =>
+    field(key, {
+      type: "select",
+      placeholder,
+      options: withCurrentOption(baseOptions, editFormData?.[key] || selectedEmployee?.[key]),
+    });
+
+  const th = `px-5 py-3 text-left text-xs font-semibold ${T.muted}`;
+  const addButton = `rounded-lg px-3 py-2 text-sm font-semibold ${T.endBtn}`;
+  const smallInput = `rounded-lg px-3 py-2 text-sm ${T.input}`;
+  const allowanceList = isEditMode
+    ? editFormData?.allowances || []
+    : selectedEmployee?.allowances || [];
+  const resourceList = isEditMode
+    ? editFormData?.dynamic_resources || editFormData?.dynamicResources || []
+    : selectedEmployee?.dynamicResources || [];
+
   return (
-    <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className={`flex h-screen ${T.page}`}>
       <HrSidebar
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
@@ -491,7 +578,7 @@ const EmployeeManagement = () => {
         setActiveItem={setActiveItem}
       />
 
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header */}
         <DashboardHeader
           title="Employee Management"
@@ -500,782 +587,389 @@ const EmployeeManagement = () => {
         <RoleBasedNav role={role} />
 
         {/* Main Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-10 md:px-8">
-          <div className="w-full max-w-full mx-auto">
-            {/* Stats Cards */}
-            <div className="mb-12">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div className="bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 rounded-2xl p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-blue-800">
-                        Total Employees
-                      </p>
-                      <p className="text-3xl font-bold text-blue-900 mt-4">
-                        {employees.length}
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg">
-                      <Users className="w-7 h-7 text-white" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-gradient-to-br from-green-50 to-green-100 border border-green-200 rounded-2xl p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-green-800">
-                        Active Staff
-                      </p>
-                      <p className="text-3xl font-bold text-green-900 mt-4">
-                        {employees.filter((e) => e.status === "Active").length}
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-gradient-to-br from-green-500 to-green-600 shadow-lg">
-                      <UserCheck className="w-7 h-7 text-white" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-gradient-to-br from-red-50 to-red-100 border border-red-200 rounded-2xl p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-red-800">
-                        Inactive Staff
-                      </p>
-                      <p className="text-3xl font-bold text-red-900 mt-4">
-                        {employees.filter((e) => e.status === "Inactive").length}
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-gradient-to-br from-red-500 to-red-600 shadow-lg">
-                      <UserX className="w-7 h-7 text-white" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-gradient-to-br from-purple-50 to-purple-100 border border-purple-200 rounded-2xl p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-purple-800">
-                        Departments
-                      </p>
-                      <p className="text-4xl font-bold text-purple-900 mt-4">
-                        {new Set(employees.map((e) => e.department)).size}
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 shadow-lg">
-                      <Briefcase className="w-7 h-7 text-white" />
-                    </div>
-                  </div>
-                </div>
-              </div>
+        <div className="flex-1 overflow-y-auto px-4 py-6 md:px-8">
+          <div className="w-full space-y-5">
+            {/* Page actions */}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button onClick={handleExportPDF} title="Export to PDF"
+                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${T.iconBtn}`}>
+                <Download className="h-4 w-4" /> PDF
+              </button>
+              <button onClick={handleExportCSV} title="Export to CSV"
+                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${T.iconBtn}`}>
+                <Download className="h-4 w-4" /> CSV
+              </button>
+              <button onClick={() => navigate("/hr/onboarding")}
+                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${T.endBtn}`}>
+                <Plus className="h-4 w-4" /> Onboard Employee
+              </button>
             </div>
 
-            {/* Search and Filter */}
-            <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm mb-8">
-              <div className="flex flex-col lg:flex-row gap-4">
-                <div className="flex-1 relative">
-                  <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+            {/* Summary tiles */}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {summary.map(({ label, value, icon: Icon, filter }) => {
+                const Tile = filter ? "button" : "div";
+                const active = filter && filterStatus === filter;
+                return (
+                  <Tile
+                    key={label}
+                    {...(filter ? { type: "button", onClick: () => setFilterStatus(filter), "aria-pressed": active } : {})}
+                    className={`flex items-center gap-4 rounded-2xl p-4 text-left ${T.card} ${active ? T.accentRing : ""}`}
+                  >
+                    <span className={`rounded-xl p-3 ${T.accentSoft}`}><Icon className="h-5 w-5" /></span>
+                    <span>
+                      <span className={`block text-2xl tabular-nums ${T.title}`}>{value}</span>
+                      <span className={`block text-xs font-medium ${T.muted}`}>{label}</span>
+                    </span>
+                  </Tile>
+                );
+              })}
+            </div>
+
+            {/* Directory */}
+            <section className={`overflow-hidden rounded-2xl ${T.card}`}>
+              <div className={`flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center ${T.line}`}>
+                <div className="relative flex-1">
+                  <Search className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${T.faint}`} />
                   <input
-                    type="text"
+                    type="search"
+                    aria-label="Search employees"
                     placeholder="Search employees by name, email or ID..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-900"
+                    className={`w-full rounded-lg py-2 pl-9 pr-3 text-sm ${T.input}`}
                   />
                 </div>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className={`flex gap-1 rounded-xl ${T.seg}`}>
+                    {statuses.map((status) => (
+                      <button key={status} type="button" onClick={() => setFilterStatus(status)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${filterStatus === status ? T.segOn : T.segOff}`}>
+                        {status}
+                      </button>
+                    ))}
+                  </div>
                   <select
+                    aria-label="Department"
                     value={filterDept}
                     onChange={(e) => setFilterDept(e.target.value)}
-                    className="px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-900 font-medium"
+                    className={smallInput}
                   >
                     {departments.map((dept) => (
                       <option key={dept} value={dept}>
-                        {dept}
+                        {dept === "All" ? "All departments" : dept}
                       </option>
                     ))}
                   </select>
-                  
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-900 font-medium"
-                  >
-                    {statuses.map((status) => (
-                      <option key={status} value={status}>
-                        {status}
-                      </option>
-                    ))}
-                  </select>
-
-                  <div className="flex gap-2">
-                    <button
-                      onClick={handleExportPDF}
-                      className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl hover:shadow-lg transition-all font-semibold text-sm"
-                      title="Export to PDF"
-                    >
-                      <Download className="w-5 h-5" />
-                      PDF
-                    </button>
-                    <button
-                      onClick={handleExportCSV}
-                      className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl hover:shadow-lg transition-all font-semibold text-sm"
-                      title="Export to CSV"
-                    >
-                      <Download className="w-5 h-5" />
-                      CSV
-                    </button>
-                    <button
-                      onClick={() => navigate("/hr/onboarding")}
-                      className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl hover:from-green-600 hover:to-green-700 transition-all duration-200 shadow-md hover:shadow-lg font-semibold text-sm"
-                    >
-                      <Plus className="w-5 h-5" />
-                      Onboard Employee
-                    </button>
-                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Employee Table - No Pagination */}
-            <div className="bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100 hover:shadow-md transition-shadow duration-300">
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200">
-                    <tr>
-                      <th className="text-left py-5 px-7 text-xs font-bold text-gray-700 capitalize tracking-wider">
-                        Employee ID
-                      </th>
-                      <th className="text-left py-5 px-7 text-xs font-bold text-gray-700 capitalize tracking-wider">
-                        Employee
-                      </th>
-                      <th className="text-left py-5 px-7 text-xs font-bold text-gray-700 capitalize tracking-wider">
-                        Contact
-                      </th>
-                      <th className="text-left py-5 px-7 text-xs font-bold text-gray-700 capitalize tracking-wider">
-                        Department
-                      </th>
-                      <th className="text-left py-5 px-7 text-xs font-bold text-gray-700 capitalize tracking-wider">
-                        Sub-Department
-                      </th>
-                      <th className="text-left py-5 px-7 text-xs font-bold text-gray-700 capitalize tracking-wider">
-                        Join Date
-                      </th>
-                      <th className="text-left py-5 px-7 text-xs font-bold text-gray-700 capitalize tracking-wider">
-                        Status
-                      </th>
-                      <th className="text-center py-5 px-7 text-xs font-bold text-gray-700 capitalize tracking-wider">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {loading ? (
-                      <tr>
-                        <td colSpan="8" className="py-12 px-7 text-center">
-                          <div className="flex items-center justify-center gap-2">
-                            <Loader className="w-5 h-5 animate-spin text-blue-500" />
-                            <span className="text-gray-600 font-medium">
-                              Loading employees...
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : filteredEmployees.length === 0 ? (
-                      <tr>
-                        <td colSpan="8" className="py-12 px-7 text-center">
-                          <span className="text-gray-500">
-                            No employees found
-                          </span>
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredEmployees.map((employee) => (
-                        <tr
-                          key={employee.id}
-                          className="hover:bg-blue-50 transition-colors duration-150 group"
-                        >
-                          <td className="py-5 px-7">
-                            <span className="font-bold text-blue-600 text-sm bg-blue-50 px-4 py-2 rounded-lg group-hover:bg-blue-100">
-                              {employee.employee_id}
-                            </span>
-                          </td>
-                          <td className="py-5 px-7">
-                            <div className="flex items-center gap-4">
-                              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md">
-                                {employee.name?.charAt(0) || "U"}
-                              </div>
-                              <div>
-                                <p className="font-semibold text-gray-900 text-sm">
-                                  {employee.name}
-                                </p>
-                                <p className="text-xs text-gray-500">
-                                  {employee.email}
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-5 px-7">
-                            <div className="flex items-center gap-2 text-gray-700 text-sm">
-                              <Phone className="w-4 h-4 text-gray-400" />
-                              <span className="font-medium">
-                                {employee.phone || "N/A"}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="py-5 px-7">
-                            <span className="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg text-xs font-bold uppercase tracking-wide">
-                              {employee.department || "N/A"}
-                            </span>
-                          </td>
-                          <td className="py-5 px-7">
-                            <p className="text-gray-900 font-medium text-sm">
-                              {employee.sub_department || "N/A"}
-                            </p>
-                          </td>
-                          <td className="py-5 px-7">
-                            <p className="text-gray-700 text-sm font-medium">
-                              {employee.join_date
-                                ? formatDateOnly(employee.join_date)
-                                : "N/A"}
-                            </p>
-                          </td>
-                          <td className="py-5 px-7">
-                            <span className={`inline-flex items-center px-4 py-2 rounded-lg text-xs font-bold capitalize tracking-wide ${getStatusBadge(employee.status)}`}>
-                              {getStatusIcon(employee.status)}
-                              {employee.status || "Active"}
-                            </span>
-                          </td>
-                          <td className="py-5 px-7">
-                            <div className="flex items-center justify-center gap-2">
-                              <button
-                                onClick={() => handleViewDetails(employee)}
-                                className="p-2 text-blue-600 hover:bg-blue-100 rounded-lg transition-all font-medium"
-                                title="View Details"
-                              >
-                                <Eye className="w-5 h-5" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteEmployee(employee.id)}
-                                className="p-2 text-red-600 hover:bg-red-100 rounded-lg transition-all font-medium"
-                                title="Delete"
-                              >
-                                <Trash2 className="w-5 h-5" />
-                              </button>
-                            </div>
-                          </td>
+              {loading ? (
+                <div className="flex items-center justify-center gap-2 py-16">
+                  <Loader className={`h-5 w-5 animate-spin ${T.tones.blue}`} />
+                  <span className={`font-medium ${T.muted}`}>Loading employees...</span>
+                </div>
+              ) : filteredEmployees.length === 0 ? (
+                <div className="px-6 py-16 text-center">
+                  <Users className={`mx-auto mb-3 h-12 w-12 ${T.faint}`} />
+                  <h3 className={`text-base ${T.title}`}>{error || "No employees found"}</h3>
+                  <p className={`mt-1 text-sm ${T.muted}`}>
+                    {error ? "Refresh the page to try again" : "Try adjusting your search or filters"}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead className={`border-b ${T.soft} ${T.line}`}>
+                        <tr>
+                          <th className={th}>Employee</th>
+                          <th className={`hidden md:table-cell ${th}`}>Employee ID</th>
+                          <th className={`hidden xl:table-cell ${th}`}>Contact</th>
+                          <th className={`hidden lg:table-cell ${th}`}>Department</th>
+                          <th className={`hidden xl:table-cell ${th}`}>Join Date</th>
+                          <th className={`hidden sm:table-cell ${th}`}>Status</th>
+                          <th className={`${th} !text-right`}>Actions</th>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Show total count instead of pagination */}
-              {filteredEmployees.length > 0 && (
-                <div className="flex items-center justify-between px-7 py-6 bg-gray-50 border-t border-gray-100">
-                  <div className="text-sm text-gray-600 font-medium">
-                    Showing <span className="font-bold text-gray-900">{filteredEmployees.length}</span> employees
+                      </thead>
+                      <tbody>
+                        {filteredEmployees.map((employee) => (
+                          <tr key={employee.id} className={`border-b last:border-b-0 ${T.line} ${T.rowHover}`}>
+                            <td className="w-full max-w-0 px-5 py-3 sm:w-auto sm:max-w-none">
+                              <button type="button" onClick={() => handleViewDetails(employee)} className="flex w-full items-center gap-3 text-left">
+                                <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full font-semibold ${T.accentSoft}`}>
+                                  {employee.name?.charAt(0) || "U"}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className={`block truncate text-sm ${T.title}`}>{employee.name}</span>
+                                  <span className={`block truncate text-xs ${T.muted}`}>{employee.email}</span>
+                                </span>
+                              </button>
+                            </td>
+                            <td className={`hidden whitespace-nowrap px-5 py-3 text-sm font-semibold tabular-nums md:table-cell ${T.text}`}>
+                              {employee.employee_id}
+                            </td>
+                            <td className={`hidden whitespace-nowrap px-5 py-3 text-sm tabular-nums xl:table-cell ${T.text}`}>
+                              {employee.phone || "N/A"}
+                            </td>
+                            <td className="hidden px-5 py-3 lg:table-cell">
+                              <span className={`block text-sm font-medium ${T.text}`}>{employee.department || "N/A"}</span>
+                              <span className={`block text-xs ${T.muted}`}>{employee.sub_department || "N/A"}</span>
+                            </td>
+                            <td className={`hidden whitespace-nowrap px-5 py-3 text-sm xl:table-cell ${T.text}`}>
+                              {employee.join_date ? formatDateOnly(employee.join_date) : "N/A"}
+                            </td>
+                            <td className="hidden px-5 py-3 sm:table-cell">
+                              <span className={`inline-flex items-center whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold ${getStatusBadge(employee.status)}`}>
+                                {getStatusIcon(employee.status)}
+                                {employee.status || "Active"}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3">
+                              <div className="flex justify-end gap-2">
+                                <button onClick={() => handleViewDetails(employee)} title="View Details"
+                                  aria-label={`View ${employee.name}`} className={`rounded-lg p-2 ${T.iconBtn}`}>
+                                  <Eye className="h-4 w-4" />
+                                </button>
+                                <button onClick={() => handleDeleteEmployee(employee.id)} title="Delete"
+                                  aria-label={`Delete ${employee.name}`} className={`rounded-lg p-2 ${T.danger}`}>
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                  <div className="text-sm text-gray-500">
-                    Total: <span className="font-bold text-gray-900">{employees.length}</span> employees
+                  <div className={`flex justify-between border-t px-5 py-3 text-xs ${T.line} ${T.muted}`}>
+                    <span>Showing {filteredEmployees.length} employees</span>
+                    <span>Total: {employees.length} employees</span>
                   </div>
-                </div>
+                </>
               )}
-            </div>
-
-            {/* Empty State */}
-            {filteredEmployees.length === 0 && (
-              <div className="bg-white rounded-2xl p-16 text-center border border-gray-100">
-                <Users className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                  No employees found
-                </h3>
-                <p className="text-gray-500">
-                  Try adjusting your search or filters
-                </p>
-              </div>
-            )}
+            </section>
           </div>
         </div>
       </div>
 
-      {/* Employee Details Modal - Same as before */}
+      {/* Employee profile panel */}
       {showDetailsModal && selectedEmployee && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-2 sm:p-4">
-          <div className="bg-white rounded-2xl w-full max-w-5xl shadow-2xl max-h-[95vh] overflow-y-auto">
-            {/* Header - Sticky */}
-            <div className="sticky top-0 flex justify-between items-start p-4 sm:p-6 border-b border-gray-200 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-t-2xl gap-4">
-              <div className="flex-1">
-                <h2 className="text-xl sm:text-2xl font-bold">
-                  Employee Details
-                </h2>
-                <p className="text-xs sm:text-sm text-blue-100 mt-1">
-                  ID: {selectedEmployee.employee_id}
-                </p>
-              </div>
-              <button
-                onClick={() => setShowDetailsModal(false)}
-                className="p-2 hover:bg-white/20 rounded-lg shrink-0"
-              >
-                <X className="w-5 h-5 sm:w-6 sm:h-6" />
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
-              {/* Top Summary */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-r from-blue-500 to-cyan-600 rounded-2xl flex items-center justify-center text-white text-3xl sm:text-4xl font-bold shadow-lg shrink-0">
-                  {(isEditMode
-                    ? editFormData?.name
-                    : selectedEmployee.name
-                  )?.charAt(0) || "U"}
-                </div>
-                <div className="flex-1">
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            className="absolute inset-0 bg-slate-900/50"
+            onClick={isEditMode ? undefined : () => setShowDetailsModal(false)}
+          />
+          <div role="dialog" aria-modal="true" aria-label="Employee details"
+            className={`relative flex h-full w-full max-w-2xl flex-col shadow-2xl ${T.surface} ${T.text}`}>
+            {/* Profile header */}
+            <header className={`border-b p-5 sm:px-7 ${T.line} ${T.soft}`}>
+              <div className="flex items-start gap-4">
+                <span className={`flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl text-2xl font-bold ${T.accentSoft}`}>
+                  {(isEditMode ? editFormData?.name : selectedEmployee.name)?.charAt(0) || "U"}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-xs font-medium ${T.muted}`}>ID: {selectedEmployee.employee_id}</p>
                   {isEditMode ? (
                     <input
                       type="text"
                       aria-label="Employee name"
                       value={editFormData?.name || ""}
-                      onChange={(e) =>
-                        handleEditFormChange("name", e.target.value)
-                      }
-                      className="w-full bg-white text-slate-800 text-2xl sm:text-3xl font-bold border border-blue-300 rounded px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500"
+                      onChange={(e) => handleEditFormChange("name", e.target.value)}
+                      className={`mt-1 w-full rounded-lg px-2 py-1 text-xl font-bold ${T.input}`}
                     />
                   ) : (
-                    <h3 className="text-2xl sm:text-3xl font-bold text-slate-800">
-                      {selectedEmployee.name}
-                    </h3>
+                    <h2 className={`truncate text-2xl ${T.title}`}>{selectedEmployee.name}</h2>
                   )}
-                  <p className="text-sm sm:text-lg text-slate-600 mt-1">
-                    {selectedEmployee.sub_department || ""}
-                  </p>
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs sm:text-sm font-semibold ${getStatusBadge(selectedEmployee.status)}`}>
-                      {getStatusIcon(selectedEmployee.status)}
-                      {isEditMode ? (
-                        <select
-                          value={editFormData.status || "Active"}
-                          onChange={(e) =>
-                            handleEditFormChange("status", e.target.value)
-                          }
-                          className={`bg-transparent border-0 outline-none cursor-pointer font-semibold ${getStatusBadge(editFormData.status || "Active")}`}
-                        >
-                          <option value="Active">Active</option>
-                          <option value="Inactive">Inactive</option>
-                          <option value="On Leave">On Leave</option>
-                          <option value="Terminated">Terminated</option>
-                        </select>
-                      ) : (
-                        selectedEmployee.status || "Active"
-                      )}
-                    </span>
-                    <span className="inline-block px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs sm:text-sm font-semibold">
-                      {selectedEmployee.department}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Compact Grid - Same as before */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                <CompactField
-                  icon={Mail}
-                  label="Email"
-                  value={selectedEmployee.email}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.email}
-                  onChange={(val) => handleEditFormChange("email", val)}
-                  readOnly={true}
-                />
-                <CompactField
-                  icon={Phone}
-                  label="Phone"
-                  value={selectedEmployee.phone}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.phone}
-                  onChange={(val) => handleEditFormChange("phone", val)}
-                />
-                <CompactField
-                  icon={Calendar}
-                  label="Join Date"
-                  value={formatDateOnly(selectedEmployee.join_date)}
-                  isEditMode={isEditMode}
-                  editValue={toDateInputValue(editFormData?.join_date)}
-                  onChange={(val) => handleEditFormChange("join_date", val)}
-                  type="date"
-                />
-                <CompactField
-                  icon={Briefcase}
-                  label="Department"
-                  value={selectedEmployee.department}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.department}
-                  onChange={(val) => handleEditFormChange("department", val)}
-                  type="select"
-                  options={withCurrentOption(
-                    DEPARTMENT_OPTIONS,
-                    editFormData?.department || selectedEmployee.department,
-                  )}
-                  placeholder="Select Department"
-                />
-                <CompactField
-                  label="Sub-Department"
-                  value={selectedEmployee.sub_department}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.sub_department}
-                  onChange={(val) =>
-                    handleEditFormChange("sub_department", val)
-                  }
-                  type="select"
-                  options={withCurrentOption(
-                    SUB_DEPARTMENT_OPTIONS,
-                    editFormData?.sub_department ||
-                      selectedEmployee.sub_department,
-                  )}
-                  placeholder="Select Sub-Department"
-                />
-                <CompactField
-                  label="Designation"
-                  value={selectedEmployee.designation}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.designation}
-                  onChange={(val) => handleEditFormChange("designation", val)}
-                  type="select"
-                  options={withCurrentOption(
-                    DESIGNATION_OPTIONS,
-                    editFormData?.designation || selectedEmployee.designation,
-                  )}
-                  placeholder="Select Designation"
-                />
-                <CompactField
-                  label="CNIC"
-                  value={selectedEmployee.cnic}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.cnic}
-                  onChange={(val) => handleEditFormChange("cnic", val)}
-                />
-                <CompactField
-                  icon={Calendar}
-                  label="Date of Birth"
-                  value={formatDateOnly(selectedEmployee.dob)}
-                  isEditMode={isEditMode}
-                  editValue={toDateInputValue(editFormData?.dob)}
-                  onChange={(val) => handleEditFormChange("dob", val)}
-                  type="date"
-                />
-                <CompactField
-                  label="CNIC Issue"
-                  value={formatDateOnly(selectedEmployee.cnic_issue_date)}
-                  isEditMode={isEditMode}
-                  editValue={toDateInputValue(editFormData?.cnic_issue_date)}
-                  onChange={(val) =>
-                    handleEditFormChange("cnic_issue_date", val)
-                  }
-                  type="date"
-                />
-                <CompactField
-                  label="CNIC Expiry"
-                  value={formatDateOnly(selectedEmployee.cnic_expiry_date)}
-                  isEditMode={isEditMode}
-                  editValue={toDateInputValue(editFormData?.cnic_expiry_date)}
-                  onChange={(val) =>
-                    handleEditFormChange("cnic_expiry_date", val)
-                  }
-                  type="date"
-                />
-                <CompactField
-                  label="CNIC Status"
-                  value={selectedEmployee.cnic_document_status || "N/A"}
-                  isEditMode={false}
-                />
-                <CompactField
-                  label="Emergency Contact"
-                  value={selectedEmployee.emergency_contact}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.emergency_contact}
-                  onChange={(val) =>
-                    handleEditFormChange("emergency_contact", val)
-                  }
-                />
-                <CompactField
-                  icon={MapPin}
-                  label="Address"
-                  value={selectedEmployee.address}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.address}
-                  onChange={(val) => handleEditFormChange("address", val)}
-                />
-                <CompactField
-                  label="Account Title"
-                  value={selectedEmployee.account_title_name}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.account_title_name}
-                  onChange={(val) =>
-                    handleEditFormChange("account_title_name", val)
-                  }
-                />
-                <CompactField
-                  label="Bank Name"
-                  value={selectedEmployee.bank_name}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.bank_name}
-                  onChange={(val) => handleEditFormChange("bank_name", val)}
-                />
-                <CompactField
-                  label="Bank Account"
-                  value={selectedEmployee.bank_account}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.bank_account}
-                  onChange={(val) => handleEditFormChange("bank_account", val)}
-                />
-                <CompactField
-                  label="Tax ID"
-                  value={selectedEmployee.tax_id}
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.tax_id}
-                  onChange={(val) => handleEditFormChange("tax_id", val)}
-                />
-                <CompactField
-                  label="Base Salary"
-                  value={
-                    selectedEmployee.base_salary
-                      ? `PKR ${Number(selectedEmployee.base_salary).toLocaleString()}`
-                      : "—"
-                  }
-                  isEditMode={isEditMode}
-                  editValue={editFormData?.base_salary ?? ""}
-                  onChange={(val) => handleEditFormChange("base_salary", val)}
-                  type="number"
-                />
-              </div>
-
-              {/* Allowances Section */}
-              <div className="col-span-1 sm:col-span-2 lg:col-span-3">
-                <div className="p-4 bg-white rounded-lg border border-gray-100">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-semibold text-gray-900">Allowances</h4>
-                    {isEditMode && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <input
-                          type="text"
-                          placeholder="Name"
-                          value={editFormData?.newAllowanceName || ""}
-                          onChange={(e) =>
-                            handleEditFormChange(
-                              "newAllowanceName",
-                              e.target.value,
-                            )
-                          }
-                          className="px-3 py-2 border rounded text-sm"
-                        />
-                        <input
-                          type="number"
-                          placeholder="Amount"
-                          value={editFormData?.newAllowanceAmount || ""}
-                          onChange={(e) =>
-                            handleEditFormChange(
-                              "newAllowanceAmount",
-                              e.target.value,
-                            )
-                          }
-                          className="px-3 py-2 border rounded w-36 text-sm"
-                        />
-                        <button
-                          type="button"
-                          onClick={addAllowance}
-                          className="px-3 py-2 bg-green-500 text-white rounded text-sm hover:bg-green-600"
-                        >
-                          Add
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    {(isEditMode
-                      ? editFormData?.allowances || []
-                      : selectedEmployee.allowances || []
-                    ).map((a, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between p-3 bg-gray-50 rounded"
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {isEditMode ? (
+                      <select
+                        aria-label="Status"
+                        value={editFormData.status || "Active"}
+                        onChange={(e) => handleEditFormChange("status", e.target.value)}
+                        className={`rounded-lg px-2 py-1 text-xs font-semibold ${T.input}`}
                       >
-                        <div>
-                          <p className="font-semibold">
-                            {a.allowance_name || a.name}
-                          </p>
-                          <p className="text-sm text-gray-500">
-                            PKR{" "}
-                            {Number(
-                              a.allowance_amount || a.amount,
-                            ).toLocaleString()}
-                          </p>
-                        </div>
-                        {isEditMode && (
-                          <button
-                            type="button"
-                            onClick={() => removeAllowance(idx)}
-                            className="text-red-500 hover:text-red-700 text-sm"
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    ))}
-
-                    {(isEditMode
-                      ? !editFormData?.allowances?.length
-                      : !selectedEmployee.allowances?.length) && (
-                        <p className="text-sm text-gray-500">
-                          No allowances assigned.
-                        </p>
-                      )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Dynamic Resources Section */}
-              <div className="col-span-1 sm:col-span-2 lg:col-span-3">
-                <div className="p-4 bg-white rounded-lg border border-gray-100">
-                  <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-semibold text-gray-900">
-                      Resources (Dynamic)
-                    </h4>
-                    {isEditMode && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <input
-                          type="text"
-                          placeholder="Resource Name"
-                          value={editFormData?.newResourceName || ""}
-                          onChange={(e) =>
-                            handleEditFormChange(
-                              "newResourceName",
-                              e.target.value,
-                            )
-                          }
-                          className="px-3 py-2 border rounded text-sm"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Serial (optional)"
-                          value={editFormData?.newResourceSerial || ""}
-                          onChange={(e) =>
-                            handleEditFormChange(
-                              "newResourceSerial",
-                              e.target.value,
-                            )
-                          }
-                          className="px-3 py-2 border rounded w-36 text-sm"
-                        />
-                        <button
-                          type="button"
-                          onClick={addDynamicResource}
-                          className="px-3 py-2 bg-green-500 text-white rounded text-sm hover:bg-green-600"
-                        >
-                          Allocate
-                        </button>
-                      </div>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                        <option value="On Leave">On Leave</option>
+                        <option value="Terminated">Terminated</option>
+                      </select>
+                    ) : (
+                      <span className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-semibold ${getStatusBadge(selectedEmployee.status)}`}>
+                        {getStatusIcon(selectedEmployee.status)}
+                        {selectedEmployee.status || "Active"}
+                      </span>
                     )}
-                  </div>
-
-                  <div className="space-y-2">
-                    {(isEditMode
-                      ? editFormData?.dynamic_resources ||
-                        editFormData?.dynamicResources ||
-                        []
-                      : selectedEmployee.dynamicResources || []
-                    ).map((r, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between p-3 bg-gray-50 rounded"
-                      >
-                        <div>
-                          <p className="font-semibold">
-                            {r.resource_name || r.name}
-                          </p>
-                          {r.resource_serial && (
-                            <p className="text-sm text-gray-500">
-                              SN: {r.resource_serial || r.serial}
-                            </p>
-                          )}
-                        </div>
-                        {isEditMode && (
-                          <button
-                            type="button"
-                            onClick={() => removeDynamicResource(idx)}
-                            className="text-red-500 hover:text-red-700 text-sm"
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    ))}
-
-                    {(isEditMode
-                      ? !(
-                          editFormData?.dynamic_resources ||
-                          editFormData?.dynamicResources
-                        )?.length
-                      : !selectedEmployee.dynamicResources?.length) && (
-                        <p className="text-sm text-gray-500">
-                          No dynamic resources allocated.
-                        </p>
-                      )}
+                    {selectedEmployee.department && (
+                      <span className={`rounded-md px-2.5 py-1 text-xs font-semibold ${T.accentSoft}`}>
+                        {selectedEmployee.department}
+                      </span>
+                    )}
+                    <span className={`text-xs ${T.muted}`}>{selectedEmployee.designation}</span>
                   </div>
                 </div>
+                <button onClick={() => setShowDetailsModal(false)} aria-label="Close"
+                  className={`rounded-lg p-2 ${T.iconBtn}`}>
+                  <X className="h-4 w-4" />
+                </button>
               </div>
+            </header>
 
-              {/* Action Buttons */}
-              <div className="sticky bottom-0 flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 mt-6 pt-4 border-t border-gray-200 bg-white">
-                {!isEditMode ? (
-                  <>
-                    <button
-                      onClick={() => setShowDetailsModal(false)}
-                      className="w-full sm:w-auto px-4 sm:px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-all font-medium text-sm sm:text-base"
-                    >
-                      Close
-                    </button>
-                    <button
-                      onClick={() => handleEditEmployee(selectedEmployee)}
-                      className="w-full sm:w-auto px-4 sm:px-6 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:shadow-lg transition-all font-medium flex items-center justify-center gap-2 text-sm sm:text-base"
-                    >
-                      <Edit className="w-4 h-4" />
-                      Edit
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => setIsEditMode(false)}
-                      disabled={isSaving}
-                      className="w-full sm:w-auto px-4 sm:px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-all font-medium disabled:opacity-50 text-sm sm:text-base"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleSaveEmployee}
-                      disabled={isSaving}
-                      className="w-full sm:w-auto px-4 sm:px-6 py-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:shadow-lg transition-all font-medium disabled:opacity-50 flex items-center justify-center gap-2 text-sm sm:text-base"
-                    >
-                      {isSaving ? (
-                        <>
-                          <Loader className="w-4 h-4 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        "Save"
-                      )}
-                    </button>
-                  </>
+            <div className="min-h-0 flex-1 space-y-7 overflow-y-auto p-5 sm:px-7">
+              <FieldGroup title="Employment">
+                <CompactField icon={Briefcase} label="Department" {...selectField("department", DEPARTMENT_OPTIONS, "Select Department")} />
+                <CompactField label="Sub-Department" {...selectField("sub_department", SUB_DEPARTMENT_OPTIONS, "Select Sub-Department")} />
+                <CompactField label="Designation" {...selectField("designation", DESIGNATION_OPTIONS, "Select Designation")} />
+                <CompactField icon={Calendar} label="Join Date" {...dateField("join_date")} />
+              </FieldGroup>
+
+              <FieldGroup title="Contact">
+                <CompactField icon={Mail} label="Email" {...field("email", { readOnly: true })} />
+                <CompactField icon={Phone} label="Phone" {...field("phone")} />
+                <CompactField label="Emergency Contact" {...field("emergency_contact")} />
+                <CompactField icon={MapPin} label="Address" {...field("address")} />
+              </FieldGroup>
+
+              <FieldGroup title="Identity">
+                <CompactField label="CNIC" {...field("cnic")} />
+                <CompactField icon={Calendar} label="Date of Birth" {...dateField("dob")} />
+                <CompactField label="CNIC Issue" {...dateField("cnic_issue_date")} />
+                <CompactField label="CNIC Expiry" {...dateField("cnic_expiry_date")} />
+                <CompactField label="CNIC Status" value={selectedEmployee.cnic_document_status || "N/A"} isEditMode={false} />
+              </FieldGroup>
+
+              <FieldGroup title="Salary and bank">
+                <CompactField label="Base Salary" {...field("base_salary", {
+                  type: "number",
+                  value: selectedEmployee.base_salary
+                    ? `PKR ${Number(selectedEmployee.base_salary).toLocaleString()}`
+                    : "—",
+                  editValue: editFormData?.base_salary ?? "",
+                })} />
+                <CompactField label="Account Title" {...field("account_title_name")} />
+                <CompactField label="Bank Name" {...field("bank_name")} />
+                <CompactField label="Bank Account" {...field("bank_account")} />
+                <CompactField label="Tax ID" {...field("tax_id")} />
+              </FieldGroup>
+
+              {/* Allowances */}
+              <section>
+                <h3 className={`mb-3 border-b pb-2 text-sm ${T.title} ${T.line}`}>Allowances</h3>
+                {isEditMode && (
+                  <div className="mb-3 flex flex-wrap gap-2">
+                    <input type="text" placeholder="Name" aria-label="Allowance name"
+                      value={editFormData?.newAllowanceName || ""}
+                      onChange={(e) => handleEditFormChange("newAllowanceName", e.target.value)}
+                      className={`min-w-0 flex-1 ${smallInput}`} />
+                    <input type="number" placeholder="Amount" aria-label="Allowance amount"
+                      value={editFormData?.newAllowanceAmount || ""}
+                      onChange={(e) => handleEditFormChange("newAllowanceAmount", e.target.value)}
+                      className={`w-32 ${smallInput}`} />
+                    <button type="button" onClick={addAllowance} className={addButton}>Add</button>
+                  </div>
                 )}
-              </div>
+                <ul className="space-y-2">
+                  {allowanceList.map((a, idx) => (
+                    <li key={idx} className={`flex items-center justify-between gap-3 rounded-lg p-3 ${T.soft}`}>
+                      <div>
+                        <p className={`text-sm ${T.title}`}>{a.allowance_name || a.name}</p>
+                        <p className={`text-xs tabular-nums ${T.muted}`}>
+                          PKR {Number(a.allowance_amount || a.amount).toLocaleString()}
+                        </p>
+                      </div>
+                      {isEditMode && (
+                        <button type="button" onClick={() => removeAllowance(idx)}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${T.danger}`}>
+                          Remove
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {!allowanceList.length && <p className={`text-sm ${T.muted}`}>No allowances assigned.</p>}
+              </section>
+
+              {/* Dynamic resources */}
+              <section>
+                <h3 className={`mb-3 border-b pb-2 text-sm ${T.title} ${T.line}`}>Resources (Dynamic)</h3>
+                {isEditMode && (
+                  <div className="mb-3 flex flex-wrap gap-2">
+                    <input type="text" placeholder="Resource Name" aria-label="Resource name"
+                      value={editFormData?.newResourceName || ""}
+                      onChange={(e) => handleEditFormChange("newResourceName", e.target.value)}
+                      className={`min-w-0 flex-1 ${smallInput}`} />
+                    <input type="text" placeholder="Serial (optional)" aria-label="Resource serial"
+                      value={editFormData?.newResourceSerial || ""}
+                      onChange={(e) => handleEditFormChange("newResourceSerial", e.target.value)}
+                      className={`w-40 ${smallInput}`} />
+                    <button type="button" onClick={addDynamicResource} className={addButton}>Allocate</button>
+                  </div>
+                )}
+                <ul className="space-y-2">
+                  {resourceList.map((r, idx) => (
+                    <li key={idx} className={`flex items-center justify-between gap-3 rounded-lg p-3 ${T.soft}`}>
+                      <div>
+                        <p className={`text-sm ${T.title}`}>{r.resource_name || r.name}</p>
+                        {r.resource_serial && (
+                          <p className={`text-xs ${T.muted}`}>SN: {r.resource_serial || r.serial}</p>
+                        )}
+                      </div>
+                      {isEditMode && (
+                        <button type="button" onClick={() => removeDynamicResource(idx)}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${T.danger}`}>
+                          Remove
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {!resourceList.length && <p className={`text-sm ${T.muted}`}>No dynamic resources allocated.</p>}
+              </section>
             </div>
+
+            {/* Actions */}
+            <footer className={`flex justify-end gap-2 border-t px-5 py-4 sm:px-7 ${T.line}`}>
+              {!isEditMode ? (
+                <>
+                  <button onClick={() => setShowDetailsModal(false)}
+                    className={`rounded-lg px-5 py-2 text-sm font-semibold ${T.iconBtn}`}>
+                    Close
+                  </button>
+                  <button onClick={() => handleEditEmployee(selectedEmployee)}
+                    className={`flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold ${T.endBtn}`}>
+                    <Edit className="h-4 w-4" /> Edit
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => setIsEditMode(false)} disabled={isSaving}
+                    className={`rounded-lg px-5 py-2 text-sm font-semibold disabled:opacity-50 ${T.iconBtn}`}>
+                    Cancel
+                  </button>
+                  <button onClick={handleSaveEmployee} disabled={isSaving}
+                    className={`flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold disabled:opacity-50 ${T.endBtn}`}>
+                    {isSaving ? (
+                      <><Loader className="h-4 w-4 animate-spin" /> Saving...</>
+                    ) : "Save"}
+                  </button>
+                </>
+              )}
+            </footer>
           </div>
         </div>
       )}
     </div>
+  );
+};
+
+// Helper Component: titled group of profile fields
+const FieldGroup = ({ title, children }) => {
+  const T = usePageTheme();
+  return (
+    <section>
+      <h3 className={`mb-3 border-b pb-2 text-sm ${T.title} ${T.line}`}>{title}</h3>
+      <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">{children}</div>
+    </section>
   );
 };
 
@@ -1292,38 +986,32 @@ const CompactField = ({
   options = null,
   placeholder = "Select…",
 }) => {
+  const T = usePageTheme();
+  const editing = isEditMode && !readOnly;
+  const Wrapper = editing ? "label" : "div";
+  const inputClass = `w-full rounded-lg px-3 py-2 text-sm font-medium ${T.input}`;
+
   return (
-    <div className="p-3 sm:p-4 bg-gradient-to-br from-blue-50 to-cyan-50 rounded-lg border border-blue-100 hover:border-blue-300 transition">
-      <p className="text-xs font-semibold text-slate-600 capitalize tracking-wide flex items-center gap-1 mb-1">
-        {Icon && <Icon className="w-3 h-3" />}
+    <Wrapper className="block min-w-0">
+      <span className={`mb-1 flex items-center gap-1.5 text-xs font-medium ${T.muted}`}>
+        {Icon && <Icon className="h-3.5 w-3.5" />}
         {label}
-      </p>
-      {isEditMode && !readOnly ? (
+      </span>
+      {editing ? (
         type === "select" && Array.isArray(options) ? (
-          <select
-            value={editValue || ""}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full bg-white text-slate-800 font-semibold border border-blue-300 rounded px-2 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-          >
+          <select value={editValue || ""} onChange={(e) => onChange(e.target.value)} className={inputClass}>
             <option value="">{placeholder}</option>
             {options.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
+              <option key={opt} value={opt}>{opt}</option>
             ))}
           </select>
         ) : (
-          <input
-            type={type}
-            value={editValue || ""}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full bg-white text-slate-800 font-semibold border border-blue-300 rounded px-2 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-          />
+          <input type={type} value={editValue || ""} onChange={(e) => onChange(e.target.value)} className={inputClass} />
         )
       ) : (
-        <p className="text-slate-800 font-semibold text-sm">{value || "—"}</p>
+        <span className={`block break-words text-sm ${T.title}`}>{value || "—"}</span>
       )}
-    </div>
+    </Wrapper>
   );
 };
 
