@@ -1,3 +1,4 @@
+import { NotificationBell } from './Notifications';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -9,8 +10,8 @@ import {
   FileText,
   TrendingUp,
   Activity,
-  Bell,
-  LogOut
+  LogOut,
+  Megaphone
 } from 'lucide-react';
 
 const AdminSidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem = () => {} }) => {
@@ -24,6 +25,7 @@ const AdminSidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem =
     { id: 'employees', icon: Users, label: 'Employees', path: '/admin/employees' },
     { id: 'applications', icon: FileText, label: 'Applications', path: '/admin/applications' },
     { id: 'memos', icon: FileText, label: 'Memos', path: '/admin/memos' },
+    { id: 'announcements', icon: Megaphone, label: 'Announcements', path: '/announcements' },
     { id: 'activity', icon: Activity, label: 'Activity', path: '/admin/activity' }
   ];
 
@@ -81,18 +83,14 @@ const AdminSidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem =
                 <p className="text-sm font-semibold text-slate-800 truncate">{user?.name || user?.email || 'Admin'}</p>
                 <p className="text-xs text-slate-500 truncate">Administrator</p>
               </div>
-              <button className="p-2 rounded-lg bg-white/70 backdrop-blur-sm border border-blue-200/40 hover:bg-white/90 transition-all duration-300 shadow-sm">
-                <Bell className="h-4 w-4 text-slate-500" />
-              </button>
+              <NotificationBell />
             </div>
           ) : (
             <div className="flex flex-col items-center space-y-3">
               <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-red-500/30">
                 {String(user?.name || user?.username || user?.email || 'Admin').charAt(0).toUpperCase()}
               </div>
-              <button className="p-2 rounded-lg bg-white/70 backdrop-blur-sm border border-blue-200/40 hover:bg-white/90 transition-all duration-300 shadow-sm">
-                <Bell className="h-4 w-4 text-slate-500" />
-              </button>
+              <NotificationBell />
             </div>
           )}
         </div>

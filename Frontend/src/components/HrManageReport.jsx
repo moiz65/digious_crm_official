@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
+import { useOrgNames } from '../hooks/useOrgNames';
 
 const HrManageReport = () => {
   const [activeTab, setActiveTab] = useState('applications');
@@ -27,7 +28,7 @@ const HrManageReport = () => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // Departments
-  const departments = ['all', 'HR', 'IT', 'Sales', 'Marketing', 'Operations', 'Production', 'Finance'];
+  const departments = ['all', ...useOrgNames('departments', ['HR', 'IT', 'Sales', 'Marketing', 'Operations', 'Production', 'Finance'])];
   
   // Employees
   const employees = [

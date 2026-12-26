@@ -9,6 +9,17 @@ const ChatDashboard = () => {
     const { conversations, currentChat, selectChat, unreadCount, clearCurrentChat } = useChat();
     const [isOpen, setIsOpen] = useState(false);
     
+    // Opened from a chat notification.
+    useEffect(() => {
+        const open = ({ detail }) => {
+            setIsOpen(true);
+            const conversation = conversations.find((c) => c.other_user?.id === detail);
+            if (conversation) selectChat(conversation);
+        };
+        window.addEventListener('open-chat', open);
+        return () => window.removeEventListener('open-chat', open);
+    }, [conversations, selectChat]);
+
     const handleClose = () => {
         setIsOpen(false);
         clearCurrentChat();

@@ -86,6 +86,7 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import { endpoints } from "../config/api";
 import toast from "react-hot-toast";
+import BirthdayCard from "./BirthdayCard";
 
 export function SuperAdminDashboard() {
   const location = useLocation();
@@ -522,7 +523,7 @@ export function SuperAdminDashboard() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-8 py-6">
+      <div className="w-full px-8 py-6">
         <div className="mb-8">
           <div className="rounded-3xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 p-6 text-white shadow-xl border border-indigo-500/30">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -550,6 +551,8 @@ export function SuperAdminDashboard() {
         <div className="relative">
           {/* Toggle Button for Values */}
           {/* Cards Grid */}
+          <BirthdayCard />
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
             {/* Active Employees Card */}
             <div className="group bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden">

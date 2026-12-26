@@ -418,7 +418,7 @@ const MemosPage = () => {
   if (loading && view === 'list') return <PagePreloader />;
 
   return (
-    <div className="max-w-7xl mx-auto">
+    <div className="w-full ">
           {/* ── Detail View ─────────────── */}
           {view === 'detail' && selectedMemo && (
             <MemoDetailView

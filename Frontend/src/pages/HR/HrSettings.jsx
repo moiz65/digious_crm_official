@@ -119,9 +119,10 @@ export default function HrSettings() {
   };
 
   const handleSave = (section) => {
-    // Static UI only - just toggle edit mode off and show alert
     setEditMode((prev) => ({ ...prev, [section]: false }));
-    toast.success(`${section.charAt(0).toUpperCase() + section.slice(1)} settings saved! (Static UI - not connected to backend)`);
+    toast.error(
+      "This HR Settings page is a preview only. Use Super Admin → Settings to save real changes.",
+    );
   };
 
   const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -194,10 +195,31 @@ export default function HrSettings() {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-700 rounded-lg text-xs font-medium border border-amber-200">
               <AlertCircle className="h-3.5 w-3.5" />
-              Static UI Preview
+              Preview only — does not save
             </span>
           </div>
         </div>
+      </div>
+
+      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-2">
+          <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
+          <div>
+            <p className="text-sm font-semibold text-amber-900">
+              Real settings live under Super Admin
+            </p>
+            <p className="text-xs text-amber-800 mt-0.5">
+              Company profile and attendance rules are saved from Super Admin → Settings.
+              This page will not write to the database.
+            </p>
+          </div>
+        </div>
+        <a
+          href="/admin/settings/company"
+          className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700 whitespace-nowrap"
+        >
+          Open Super Admin Settings
+        </a>
       </div>
 
       {/* Attendance Settings */}

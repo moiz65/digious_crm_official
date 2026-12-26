@@ -232,8 +232,17 @@ const chatRoutes = require('./routes/chatRoutes');
 const paymentTypes = require('./routes/paymentTypeRoutes');
 const salesTiersRoutes = require('./routes/salesTiers');
 const desktopMonitorRoutes = require('./routes/desktopMonitor');
+const settingsRoutes = require('./routes/settingsRoutes');
+const roleRoutes = require('./routes/roleRoutes');
+const announcementRoutes = require('./routes/announcementRoutes');
+const { notificationMiddleware, startBirthdayNotifications } = require('./services/notificationRules');
 const { cleanupExpiredDesktopScreenshots } = require('./services/desktopMonitorRetention');
+const { getAttendancePolicy } = require('./utils/attendancePolicy');
+const { getCompanySettings } = require('./utils/companySettings');
 
+// Watches successful changes and notifies the people affected; must stay above the routes.
+app.use(notificationMiddleware(`/api/${process.env.API_VERSION}`));
+app.use(`/api/${process.env.API_VERSION}/notifications`, require('./routes/notificationRoutes'));
 app.use(`/api/${process.env.API_VERSION}`, onboardingRoutes);
 app.use(`/api/${process.env.API_VERSION}/auth`, authRoutes);
 app.use(`/api/${process.env.API_VERSION}/system-info`, userSystemInfoRoutes);
@@ -275,7 +284,18 @@ app.use(`/api/${process.env.API_VERSION}/zkTime`, zkTimeRoutes);
 app.use(`/api/${process.env.API_VERSION}/passcode`, passcodeRoutes);
 app.use(`/api/${process.env.API_VERSION}/chat`, chatRoutes);
 app.use(`/api/${process.env.API_VERSION}/types`, paymentTypes);
-app.use('/api/v1/sales-tiers', salesTiersRoutes);
+app.use(`/api/${process.env.API_VERSION}/sales-tiers`, salesTiersRoutes);
+app.use(`/api/${process.env.API_VERSION}/settings`, settingsRoutes);
+app.use(`/api/${process.env.API_VERSION}/roles`, roleRoutes);
+app.use(`/api/${process.env.API_VERSION}/announcements`, announcementRoutes);
+
+// Warm settings caches (Phase 0 + 1)
+getCompanySettings().catch((err) => {
+  console.warn('⚠️ company settings warm-up skipped:', err.message);
+});
+getAttendancePolicy().catch((err) => {
+  console.warn('⚠️ attendance policy warm-up skipped:', err.message);
+});
 
 
 // 404 handler
@@ -532,8 +552,8 @@ dailyAbsentRule.minute = 59;
 dailyAbsentRule.tz = 'Asia/Karachi';
 
 console.log('📅 Scheduled Jobs initialized (Asia/Karachi timezone):');
-console.log('   • Auto-checkout: 09:00 AM PKT every day');
-console.log('   • Checkout missing detection: 09:01 AM PKT every day');
+console.log('   • Auto-checkout DISABLED (jobs commented)');
+console.log('   • Checkout missing detection DISABLED (jobs commented)');
 
 const os = require("os");
 
@@ -564,6 +584,8 @@ server.listen(PORT, "0.0.0.0", async () => {
 ║   📡 Socket.IO: Ready for connections  ║
 ╚════════════════════════════════════════╝
   `);
+
+  startBirthdayNotifications();
 
   // Run auto-mark absent on startup (with a small delay to ensure DB is ready)
   setTimeout(() => {

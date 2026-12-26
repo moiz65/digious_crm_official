@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { config } from "../config/api";
-import Sidebar from "../components/Sidebar";
-import HrSidebar from "../components/HrSidebar";
-import EmployeeSidebar from "../components/EmployeeSidebar";
 import { getCurrentAttendanceDate } from "../utils/timezone";
+import PageLayout from "../components/PageLayout";
 
 const API_URL = `${config.FULL_API_URL}/desktop-monitor`;
 
@@ -42,9 +40,8 @@ const getMonitoringStatus = (employee) => {
 };
 
 const DesktopMonitoring = () => {
-  const { role, token } = useAuth();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [activeItem, setActiveItem] = useState("desktop-monitor");
+  const { token } = useAuth();
+  const activeItem = "desktop-monitor";
   const [employees, setEmployees] = useState([]);
   const [employeeId, setEmployeeId] = useState("");
   const [employeeSearch, setEmployeeSearch] = useState("");
@@ -59,12 +56,6 @@ const DesktopMonitoring = () => {
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
 
-  const normalizedRole = String(role || "").toLowerCase();
-  const SidebarComponent = normalizedRole === "hr"
-    ? HrSidebar
-    : normalizedRole === "employee"
-      ? EmployeeSidebar
-      : Sidebar;
   const activeEmployees = employees.filter(
     (employee) => String(employee.status || "").trim().toLowerCase() === "active",
   );
@@ -186,26 +177,12 @@ const DesktopMonitoring = () => {
   const screenshots = activity?.screenshots || [];
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      <SidebarComponent
-        isCollapsed={sidebarCollapsed}
-        setIsCollapsed={setSidebarCollapsed}
-        activeItem={activeItem}
-        setActiveItem={setActiveItem}
-      />
-      <main className="min-w-0 h-[100vh] flex-1 overflow-y-auto p-4 md:p-8">
-        <div className="mx-auto max-w-7xl space-y-6">
-          <header>
-            <p className="text-sm font-semibold uppercase tracking-wide text-blue-600">
-              Employee monitoring
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">Desktop activity</h1>
-            <p className="mt-2 text-sm text-slate-600">
-              View recorded idle periods and primary display screenshots after an employee has
-              provided consent.
-            </p>
-          </header>
-
+    <PageLayout
+      title="Desktop Activity"
+      subtitle="Idle periods and primary display screenshots, recorded after the employee consents"
+      activeItem={activeItem}
+    >
+        <div className="space-y-6">
           {error && (
             <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
@@ -521,7 +498,6 @@ const DesktopMonitoring = () => {
           </section>
 
         </div>
-      </main>
 
       {previewUrl && preview && (
         <div
@@ -549,7 +525,7 @@ const DesktopMonitoring = () => {
           </div>
         </div>
       )}
-    </div>
+    </PageLayout>
   );
 };
 

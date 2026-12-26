@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Award, DollarSign, Target, Loader, X, Users } from 'lucide-react';
 import { tierService, salesEmployeeService } from '../../services/salesTierService';
 import toast from 'react-hot-toast';
+import PageLayout from '../../components/PageLayout';
 
 const AdminSalesTiers = () => {
   const [tiers, setTiers] = useState([]);
@@ -112,26 +113,19 @@ const AdminSalesTiers = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader className="w-8 h-8 animate-spin text-blue-500" />
-      </div>
+      <PageLayout title="Sales Tiers" subtitle="Configure salary tiers and sales targets" activeItem="sales-tiers">
+        <div className="flex items-center justify-center h-64"><Loader className="w-8 h-8 animate-spin text-blue-500" /></div>
+      </PageLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent flex items-center gap-3">
-              <Award className="w-8 h-8 text-blue-600" />
-              Sales Tiers Management
-            </h1>
-            <p className="text-slate-600 mt-1">
-              Configure salary tiers and sales targets dynamically
-            </p>
-          </div>
+    <PageLayout
+      title="Sales Tiers"
+      subtitle="Configure salary tiers and sales targets"
+      activeItem="sales-tiers"
+      actions={
+        <>
           <button
             onClick={handleOpenCreate}
             className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all hover:scale-105"
@@ -139,7 +133,9 @@ const AdminSalesTiers = () => {
             <Plus className="w-5 h-5" />
             Create New Tier
           </button>
-        </div>
+        </>
+      }
+    >
 
         {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
@@ -255,8 +251,7 @@ const AdminSalesTiers = () => {
             onClose={() => setShowModal(false)}
           />
         )}
-      </div>
-    </div>
+    </PageLayout>
   );
 };
 

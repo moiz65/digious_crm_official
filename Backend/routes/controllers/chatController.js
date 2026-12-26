@@ -4,6 +4,7 @@ const path = require("path");
 const fs = require("fs");
 const jwt = require("jsonwebtoken");
 const { resolveChatUserId } = require("../../utils/adminChatIdentity");
+const recordSession = require("../../utils/recordSession");
 
 /**
  * Resolve chat identity for the current JWT (works without re-login).
@@ -37,6 +38,12 @@ exports.getChatIdentity = async (req, res) => {
         },
         process.env.JWT_SECRET,
         { expiresIn: process.env.JWT_EXPIRY || "24h" },
+      );
+      await recordSession(
+        pool,
+        req,
+        { employee_id: chatUserId, email: req.user.email, name: req.user.name || req.user.email },
+        token,
       );
     }
 

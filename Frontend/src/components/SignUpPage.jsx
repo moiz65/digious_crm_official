@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { endpoints } from '../config/api';
+
+const DEFAULT_ALLOWED_DOMAINS = ['digioussolutions.com', 'digious.com'];
 
 const SignUpPage = () => {
   const { login } = useAuth();
@@ -19,7 +22,26 @@ const SignUpPage = () => {
 
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [allowedDomains, setAllowedDomains] = useState(DEFAULT_ALLOWED_DOMAINS);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(endpoints.settings.companyPublic)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (cancelled || !payload?.success) return;
+        const domains = String(payload.data?.allowed_email_domains || '')
+          .split(',')
+          .map((domain) => domain.trim().toLowerCase().replace(/^@/, ''))
+          .filter(Boolean);
+        if (domains.length) setAllowedDomains(domains);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -57,8 +79,14 @@ const SignUpPage = () => {
         newErrors.email = 'Email is required';
       } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
         newErrors.email = 'Please enter a valid email address';
-      } else if (!formData.email.endsWith('@digious.com')) {
-        newErrors.email = 'Please use your Digious Solutions email';
+      } else if (
+        !allowedDomains.some((domain) =>
+          formData.email.trim().toLowerCase().endsWith(`@${domain}`)
+        )
+      ) {
+        newErrors.email = `Use an allowed company email (${allowedDomains
+          .map((domain) => `@${domain}`)
+          .join(', ')})`;
       }
     }
 
@@ -302,14 +330,14 @@ const SignUpPage = () => {
                     ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
                     : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
                 }`}
-                placeholder="your.name@digious.com"
+                placeholder={`your.name@${allowedDomains[0] || 'digious.com'}`}
               />
               {errors.email ? (
                 <p className="text-sm text-red-600 animate-shake">{errors.email}</p>
               ) : (
                 <p className="text-xs text-gray-500 flex items-center">
                   <span className="w-2 h-2 bg-green-400 rounded-full mr-2"></span>
-                  Use your official Digious Solutions email address
+                  Use an allowed company email ({allowedDomains.map((domain) => `@${domain}`).join(', ')})
                 </p>
               )}
             </div>

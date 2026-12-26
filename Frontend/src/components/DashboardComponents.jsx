@@ -51,18 +51,18 @@ export const DashboardHeader = ({ title, subtitle }) => {
               setProfileImage(data.data.profile_photo);
             } else {
               // No profile photo, use placeholder
-              setProfileImage(PLACEHOLDER_IMAGE);
+              setProfileImage(null);
             }
           }
         } else {
           console.error('Failed to fetch employee data:', response.status);
           // Use placeholder if API fails
-          setProfileImage(PLACEHOLDER_IMAGE);
+          setProfileImage(null);
         }
       } catch (error) {
         console.error('Error fetching employee data:', error);
         // Use placeholder on error
-        setProfileImage(PLACEHOLDER_IMAGE);
+        setProfileImage(null);
       } finally {
         setLoading(false);
       }
@@ -114,7 +114,7 @@ export const DashboardHeader = ({ title, subtitle }) => {
       setImageError(true);
       // If the current image is not the placeholder, try placeholder
       if (profileImage !== PLACEHOLDER_IMAGE) {
-        setProfileImage(PLACEHOLDER_IMAGE);
+        setProfileImage(null);
       } else {
         // If even placeholder fails, we'll show initials
         setProfileImage(null);
@@ -123,7 +123,7 @@ export const DashboardHeader = ({ title, subtitle }) => {
   };
 
   return (
-    <div className="bg-white border-b border-gray-200 px-8 py-6 shadow-sm">
+    <div className="bg-gradient-to-r from-white via-white to-blue-50 border-b border-blue-100 px-4 py-4 md:px-8 shadow-sm">
       <div className="max-w-8xl mx-auto">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
@@ -148,14 +148,14 @@ export const DashboardHeader = ({ title, subtitle }) => {
             </div>
             
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 tracking-tight">{title}</h1>
+              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{title}</h1>
               {subtitle && <p className="text-gray-500 mt-1 text-sm font-medium">{subtitle}</p>}
             </div>
           </div>
 
-          <div className="flex items-center space-x-6">
+          <div className="hidden md:flex items-center space-x-6">
             {/* User Info Card */}
-            <div className="flex items-center space-x-4 bg-gray-50 rounded-2xl px-5 py-2">
+            <div className="flex items-center space-x-4 bg-white border border-blue-100 shadow-sm rounded-2xl px-5 py-2">
               <div className="text-right">
                 <p className="text-sm font-semibold text-gray-900">{getUserName()}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{getUserEmail()}</p>

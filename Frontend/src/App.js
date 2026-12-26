@@ -18,6 +18,8 @@ import ChangePasswordPage from "./components/ChangePasswordPage";
 import ForgotPasswordPage from "./components/ForgotPasswordPage";
 import VerifyOTPPage from "./components/VerifyOTPPage";
 import UnauthorizedPage from "./pages/UnauthorizedPage";
+import Announcements from "./pages/Announcements";
+import CelebrationPopup from "./components/CelebrationPopup";
 
 // Admin Pages
 import Dashboard from "./pages/SuperAdmin/Dashboard";
@@ -32,6 +34,15 @@ import AdminMemos from "./pages/Admin/AdminMemos";
 import Customer from "./pages/SuperAdmin/Customer";
 import Invoice from "./pages/SuperAdmin/Invoice";
 import RolesManagement from "./pages/Admin/RolesManagement";
+import AttendanceSettings from "./pages/SuperAdmin/AttendanceSettings";
+import CompanySettings from "./pages/SuperAdmin/CompanySettings";
+import BreakSettings from "./pages/SuperAdmin/BreakSettings";
+import ZkDeviceSettings from "./pages/SuperAdmin/ZkDeviceSettings";
+import LeavePolicySettings from "./pages/SuperAdmin/LeavePolicySettings";
+import PayrollSettings from "./pages/SuperAdmin/PayrollSettings";
+import PoliciesSettings from "./pages/SuperAdmin/PoliciesSettings";
+import OrgStructureSettings from "./pages/SuperAdmin/OrgStructureSettings";
+import HolidayCalendarSettings from "./pages/SuperAdmin/HolidayCalendarSettings";
 import AdminSalesTiers from "./pages/SuperAdmin/AdminSalesTiers";
 import AdminSalesQuarters from "./pages/SuperAdmin/AdminSalesQuarters";
 import AdminSalesPerformance from "./pages/SuperAdmin/AdminSalesPerformance";
@@ -43,12 +54,9 @@ import HrAttendance from "./pages/HR/HrAttendance";
 import HRMyAttendance from "./pages/HR/HRMyAttendance";
 import EmployeeManagement from "./pages/HR/EmployeeManagement";
 import EmployeeOnboarding from "./pages/HR/EmployeeOnboarding";
-import UserRoles_and_Permissions from "./pages/HR/UserRoles_and_Permissions";
-import RoleTemplates from "./pages/HR/RoleTemplates";
 import Applications_and_Memos from "./pages/HR/Applications_and_Memos";
 import HrMemos from "./pages/HR/HrMemos";
 import HrReportsManagement from "./pages/HR/HrReportsManagement";
-import HrSettings from "./pages/HR/HrSettings";
 import AttendanceAdjustment from "./pages/HR/AttendanceAdjustment";
 import DesktopMonitoring from "./pages/DesktopMonitoring";
 
@@ -60,7 +68,6 @@ import EmployeeAttendance from "./pages/Employees/EmployeeAtt";
 import EmployeeDetails from "./pages/Employees/EmployeeDetails";
 import ApplicationandMemoEmployees from "./pages/Employees/ApplicationandMemoEmployees";
 import EmployeeMemos from "./pages/Employees/EmployeeMemos";
-import EmployeesSettings from "./pages/Employees/EmployeeSettings";
 import EmployeePayroll from "./pages/Employees/EmployeePayroll";
 import EmployeeAdvances from "./pages/Employees/EmployeeAdvances";
 import Sales from "./pages/Employees/Sales";
@@ -69,6 +76,7 @@ import AttendanceCorrectionPage from "./components/AttendanceCorrectionPage";
 import { PasscodeProvider } from "../src/context/PasscodeContext";
 import { ChatProvider } from "../src/context/ChatContext";
 import DesktopNotificationManager from "./components/DesktopNotificationManager";
+import { NotificationProvider } from "./components/Notifications";
 import ChatDashboard from "./components/ChatDashboard";
 import DesktopMonitor from "./components/DesktopMonitor";
 
@@ -100,6 +108,7 @@ const ChatDashboardWrapper = () => {
 function AppContent() {
   return (
     <ChatProvider>
+      <NotificationProvider>
       <div className="App">
         <Routes>
           {/* ✅ Public routes - FIRST */}
@@ -109,6 +118,15 @@ function AppContent() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify-otp" element={<VerifyOTPPage />} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+          <Route
+            path="/announcements"
+            element={
+              <ProtectedRoute>
+                <Announcements />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Admin Routes */}
           <Route
@@ -251,6 +269,86 @@ function AppContent() {
             }
           />
           <Route path="/admin/invoice" element={<Invoice />} />
+          <Route
+            path="/admin/settings"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <Navigate to="/admin/settings/company" replace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings/company"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <CompanySettings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings/attendance"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <AttendanceSettings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings/breaks"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <BreakSettings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings/zk-devices"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <ZkDeviceSettings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings/leave-policy"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <LeavePolicySettings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings/payroll"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <PayrollSettings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings/policies"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <PoliciesSettings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings/org"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <OrgStructureSettings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settings/holidays"
+            element={
+              <ProtectedRoute requiredRole={["admin", "superadmin", "super admin"]}>
+                <HolidayCalendarSettings />
+              </ProtectedRoute>
+            }
+          />
 
           {/* HR Routes */}
           <Route
@@ -379,27 +477,15 @@ function AppContent() {
           />
           <Route
             path="/hr/user-roles"
-            element={
-              <ProtectedRoute requiredRole="hr">
-                <UserRoles_and_Permissions />
-              </ProtectedRoute>
-            }
+            element={<Navigate to="/admin/roles" replace />}
           />
           <Route
             path="/hr/role-management"
-            element={
-              <ProtectedRoute requiredRole="hr">
-                <RoleTemplates />
-              </ProtectedRoute>
-            }
+            element={<Navigate to="/admin/roles" replace />}
           />
           <Route
             path="/hr/settings"
-            element={
-              <ProtectedRoute requiredRole="hr">
-                <HrSettings />
-              </ProtectedRoute>
-            }
+            element={<Navigate to="/admin/settings/company" replace />}
           />
           <Route
             path="/hr/attendance-corrections"
@@ -508,11 +594,7 @@ function AppContent() {
           />
           <Route
             path="/employee/settings"
-            element={
-              <ProtectedRoute requiredRole="employee">
-                <EmployeesSettings />
-              </ProtectedRoute>
-            }
+            element={<Navigate to="/employee/dashboard" replace />}
           />
           <Route
             path="/employee/attendance-corrections"
@@ -566,7 +648,9 @@ function AppContent() {
         <ChatDashboardWrapper />
         <DesktopMonitor />
         <DesktopNotificationManager />
+        <CelebrationPopup />
       </div>
+      </NotificationProvider>
     </ChatProvider>
   );
 }

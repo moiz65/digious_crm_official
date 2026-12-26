@@ -93,8 +93,55 @@ export const endpoints = {
 
   // Rules endpoints
   rules: {
+    base: `${config.FULL_API_URL}/rules`,
+    byId: (id) => `${config.FULL_API_URL}/rules/${id}`,
     breakRules: `${config.FULL_API_URL}/rules/break-rules`,
     workingHours: `${config.FULL_API_URL}/rules/working-hours`,
+  },
+
+  // Super Admin system settings (Phase 0+)
+  settings: {
+    company: `${config.FULL_API_URL}/settings/company`,
+    companyPublic: `${config.FULL_API_URL}/settings/company/public`,
+    attendance: `${config.FULL_API_URL}/settings/attendance`,
+    zkDevices: `${config.FULL_API_URL}/settings/zk-devices`,
+    zkDeviceActive: `${config.FULL_API_URL}/settings/zk-devices/active`,
+    zkDeviceTest: `${config.FULL_API_URL}/settings/zk-devices/test-connection`,
+    zkDeviceById: (id) => `${config.FULL_API_URL}/settings/zk-devices/${id}`,
+    leavePolicy: `${config.FULL_API_URL}/settings/leave-policy`,
+    leaveAllotments: `${config.FULL_API_URL}/settings/leave-allotments`,
+    leaveAllotmentById: (employeeId) =>
+      `${config.FULL_API_URL}/settings/leave-allotments/${employeeId}`,
+    payroll: `${config.FULL_API_URL}/settings/payroll`,
+    policies: `${config.FULL_API_URL}/settings/policies`,
+    policyById: (id) => `${config.FULL_API_URL}/settings/policies/${id}`,
+    departments: `${config.FULL_API_URL}/settings/departments`,
+    departmentById: (id) => `${config.FULL_API_URL}/settings/departments/${id}`,
+    designations: `${config.FULL_API_URL}/settings/designations`,
+    designationById: (id) => `${config.FULL_API_URL}/settings/designations/${id}`,
+    subDepartments: `${config.FULL_API_URL}/settings/sub-departments`,
+    subDepartmentById: (id) =>
+      `${config.FULL_API_URL}/settings/sub-departments/${id}`,
+  },
+
+  // Employee announcements (birthdays, Employee of the Month)
+  announcements: {
+    base: `${config.FULL_API_URL}/announcements`,
+    birthdays: (month) => `${config.FULL_API_URL}/announcements/birthdays?month=${month}`,
+    employees: `${config.FULL_API_URL}/announcements/employees`,
+    winners: `${config.FULL_API_URL}/announcements/employee-of-month`,
+    winnerById: (id) => `${config.FULL_API_URL}/announcements/employee-of-month/${id}`,
+  },
+
+  // Roles & permissions (Phase 3)
+  roles: {
+    base: `${config.FULL_API_URL}/roles`,
+    byId: (id) => `${config.FULL_API_URL}/roles/${id}`,
+    permissions: `${config.FULL_API_URL}/roles/permissions`,
+    rolePermissions: (id) => `${config.FULL_API_URL}/roles/${id}/permissions`,
+    usersWithRoles: `${config.FULL_API_URL}/roles/users/with-roles`,
+    assignUserRoles: (userId) =>
+      `${config.FULL_API_URL}/roles/users/${userId}/roles`,
   },
 
   // System Info endpoints

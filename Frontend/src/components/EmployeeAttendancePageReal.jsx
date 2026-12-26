@@ -213,7 +213,7 @@ export function EmployeeAttendancePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-8">
-      <div className="max-w-7xl mx-auto">
+      <div className="w-full ">
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-gray-900 flex items-center gap-3 mb-2">

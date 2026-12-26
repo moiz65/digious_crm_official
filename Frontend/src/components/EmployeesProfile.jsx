@@ -86,6 +86,7 @@ import Employee_onboarding_compo from "../components/Employee_onboarding_compo";
 //   X,
 // } from "lucide-react";
 import { useCallback } from "react";
+import { useOrgNames } from '../hooks/useOrgNames';
 
 // Utility function to format sales amounts (thousands/millions)
 const formatSalesAmount = (val) => {
@@ -2159,7 +2160,7 @@ const EditEmployeeModal = ({ employee, onClose, onSave, onUpdateEmployee }) => {
         `${endpoints.employees.base}/${employee.id}`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` },
           body: JSON.stringify(updatedEmployee),
         }
       );
@@ -2283,16 +2284,16 @@ const EditEmployeeModal = ({ employee, onClose, onSave, onUpdateEmployee }) => {
   // ═══════════════════════════════════════════════════════════
   // CONSTANTS
   // ═══════════════════════════════════════════════════════════
-  const departments = [
+  const departments = useOrgNames('departments', [
     "HR",
     "Sales",
     "Supporting Staff",
     "Production",
     "Digital Marketing",
     "Operations",
-  ];
+  ]);
 
-  const designations = [
+  const designations = useOrgNames('designations', [
     "Internee",
     "Operations Manager",
     "Sr. Sales Executive",
@@ -2314,7 +2315,7 @@ const EditEmployeeModal = ({ employee, onClose, onSave, onUpdateEmployee }) => {
     "Support Staff",
     "Sr. Developer",
     "Jr.Developer",
-  ];
+  ]);
 
   const subDepartments = [
     "Design - Sales",

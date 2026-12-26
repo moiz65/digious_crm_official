@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import HrSidebar from '../../components/HrSidebar';
 import { useAuth } from '../../context/AuthContext';
 import { confirmDialog } from '../../utils/confirm';
-import { config } from '../../config/api';
+import { config, endpoints } from '../../config/api';
 import {
   DashboardHeader,
   RoleBasedNav,
@@ -19,7 +19,7 @@ import toast from 'react-hot-toast';
 
 const API_URL = config.FULL_API_URL;
 
-const DEPARTMENT_OPTIONS = [
+const FALLBACK_DEPARTMENTS = [
   "HR",
   "Sales",
   "Supporting Staff",
@@ -28,7 +28,7 @@ const DEPARTMENT_OPTIONS = [
   "Operations",
 ];
 
-const DESIGNATION_OPTIONS = [
+const FALLBACK_DESIGNATIONS = [
   "Internee",
   "Operations Manager",
   "Sr. Sales Executive",
@@ -52,7 +52,7 @@ const DESIGNATION_OPTIONS = [
   "Jr.Developer",
 ];
 
-const SUB_DEPARTMENT_OPTIONS = [
+const FALLBACK_SUB_DEPARTMENTS = [
   "Design - Sales",
   "Sales Team",
   "Bidding",
@@ -115,10 +115,39 @@ const EmployeeManagement = () => {
   const [isSaving, setIsSaving] = useState(false);
 
   const [employees, setEmployees] = useState([]);
+  const [DEPARTMENT_OPTIONS, setDepartmentOptions] = useState(FALLBACK_DEPARTMENTS);
+  const [DESIGNATION_OPTIONS, setDesignationOptions] = useState(FALLBACK_DESIGNATIONS);
+  const [SUB_DEPARTMENT_OPTIONS, setSubDepartmentOptions] = useState(FALLBACK_SUB_DEPARTMENTS);
 
   // Fetch employees from API
   useEffect(() => {
     fetchEmployees();
+  }, []);
+
+  useEffect(() => {
+    const token =
+      localStorage.getItem("token") || localStorage.getItem("authToken") || "";
+    const headers = { Authorization: `Bearer ${token}` };
+    const loadNames = async (url, fallback, setter) => {
+      try {
+        const res = await fetch(url, { headers });
+        const data = await res.json();
+        if (!res.ok || !data.success || !Array.isArray(data.data)) return;
+        const names = data.data
+          .map((row) => row.name)
+          .filter(Boolean);
+        if (names.length) setter(names);
+      } catch {
+        setter(fallback);
+      }
+    };
+    loadNames(endpoints.settings.departments, FALLBACK_DEPARTMENTS, setDepartmentOptions);
+    loadNames(endpoints.settings.designations, FALLBACK_DESIGNATIONS, setDesignationOptions);
+    loadNames(
+      endpoints.settings.subDepartments,
+      FALLBACK_SUB_DEPARTMENTS,
+      setSubDepartmentOptions,
+    );
   }, []);
 
   const fetchEmployees = async () => {
@@ -169,6 +198,7 @@ const EmployeeManagement = () => {
       try {
         const response = await fetch(`${API_URL}/employees/${id}`, {
           method: "DELETE",
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
         });
 
         if (response.ok) {

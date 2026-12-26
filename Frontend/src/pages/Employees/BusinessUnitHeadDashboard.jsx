@@ -155,7 +155,7 @@ const BusinessUnitHeadDashboard = () => {
       />
 
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
           <header className="mb-8 flex flex-col gap-4 rounded-3xl bg-gradient-to-r from-indigo-700 via-indigo-600 to-violet-600 p-6 text-white shadow-lg sm:flex-row sm:items-center sm:justify-between sm:p-8">
             <div>
               <p className="mb-2 text-sm font-medium text-indigo-100">Operations Manager</p>

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Trophy, Loader, TrendingUp, Award, Users } from 'lucide-react';
 import { quarterService, performanceService } from '../../services/salesTierService';
 import toast from 'react-hot-toast';
+import PageLayout from '../../components/PageLayout';
 
 const AdminSalesPerformance = () => {
   const [quarters, setQuarters] = useState([]);
@@ -46,20 +47,12 @@ const AdminSalesPerformance = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent flex items-center gap-3">
-              <Trophy className="w-8 h-8 text-blue-600" />
-              Sales Performance
-            </h1>
-            <p className="text-slate-600 mt-1">
-              Track quarterly performance and tier changes
-            </p>
-          </div>
-
+    <PageLayout
+      title="Sales Performance"
+      subtitle="Track quarterly performance and tier changes"
+      activeItem="sales-performance"
+      actions={
+        <>
           <select
             value={selectedQuarter}
             onChange={(e) => setSelectedQuarter(e.target.value)}
@@ -72,7 +65,9 @@ const AdminSalesPerformance = () => {
               </option>
             ))}
           </select>
-        </div>
+        </>
+      }
+    >
 
         {loading ? (
           <div className="flex items-center justify-center h-64">
@@ -164,8 +159,7 @@ const AdminSalesPerformance = () => {
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </PageLayout>
   );
 };
 

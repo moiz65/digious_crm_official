@@ -1,4 +1,5 @@
 const pool = require("../config/database");
+const { isWeeklyOffDate } = require("./attendancePolicy");
 
 let tableReady;
 
@@ -50,10 +51,7 @@ const getCompanyCalendarEntries = async (startDate, endDate, connection = pool) 
   }));
 };
 
-const isWeekendDate = (date) => {
-  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return day === 0 || day === 6;
-};
+const isWeekendDate = (date) => isWeeklyOffDate(date);
 
 module.exports = {
   ensureCompanyCalendarTable,

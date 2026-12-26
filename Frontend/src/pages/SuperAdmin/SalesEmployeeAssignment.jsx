@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { tierService, salesEmployeeService } from '../../services/salesTierService';
 import toast from 'react-hot-toast';
+import PageLayout from '../../components/PageLayout';
 
 const SalesEmployeeAssignment = () => {
   const [salesEmployees, setSalesEmployees] = useState([]);
@@ -105,26 +106,19 @@ const SalesEmployeeAssignment = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader className="w-8 h-8 animate-spin text-blue-500" />
-      </div>
+      <PageLayout title="Sales Employee Assignments" subtitle="Assign tiers to Sales department employees" activeItem="sales-employees">
+        <div className="flex items-center justify-center h-64"><Loader className="w-8 h-8 animate-spin text-blue-500" /></div>
+      </PageLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent flex items-center gap-3">
-              <Users className="w-8 h-8 text-blue-600" />
-              Sales Employee Assignments
-            </h1>
-            <p className="text-slate-600 mt-1">
-              Assign tiers to Sales department employees
-            </p>
-          </div>
+    <PageLayout
+      title="Sales Employee Assignments"
+      subtitle="Assign tiers to Sales department employees"
+      activeItem="sales-employees"
+      actions={
+        <>
           <button
             onClick={handleBulkAssign}
             disabled={selectedEmployees.length === 0}
@@ -133,7 +127,9 @@ const SalesEmployeeAssignment = () => {
             <UserPlus className="w-5 h-5" />
             Assign Tier ({selectedEmployees.length})
           </button>
-        </div>
+        </>
+      }
+    >
 
         {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
@@ -319,8 +315,7 @@ const SalesEmployeeAssignment = () => {
             }}
           />
         )}
-      </div>
-    </div>
+    </PageLayout>
   );
 };
 

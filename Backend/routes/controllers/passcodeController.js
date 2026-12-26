@@ -96,9 +96,12 @@ const getUserInfo = async (userId) => {
 exports.getPasscodeStatus = async (req, res) => {
   try {
     const employeeId = req.user.employeeId; // ✅ Use employeeId, not userId
+    const role = String(req.user?.role || "").toLowerCase();
     const isAdmin =
-      req.user.role === "admin" ||
-      req.user.email === "shameel@digioussolutions.com";
+      role === "admin" ||
+      role === "super_admin" ||
+      role === "superadmin" ||
+      role.includes("super admin");
 
     console.log("🔍 Employee ID from token:", employeeId);
     console.log("Is Admin:", isAdmin);
@@ -242,9 +245,12 @@ exports.verifyPasscode = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     const employeeId = req.user.employeeId; // ✅ Use employeeId
+    const role = String(req.user?.role || "").toLowerCase();
     const isAdmin =
-      req.user.role === "admin" ||
-      req.user.email === "shameel@digioussolutions.com";
+      role === "admin" ||
+      role === "super_admin" ||
+      role === "superadmin" ||
+      role.includes("super admin");
     const { passcode, moduleName } = req.body;
 
     console.log("🔐 VERIFY PASSCODE REQUEST");
@@ -359,8 +365,12 @@ exports.verifyPasscode = async (req, res) => {
 };
 
 const getPasscodeResetIdentity = async (user) => {
+  const role = String(user?.role || "").toLowerCase();
   const isAdmin =
-    user.role === "admin" || user.email === "shameel@digioussolutions.com";
+    role === "admin" ||
+    role === "super_admin" ||
+    role === "superadmin" ||
+    role.includes("super admin");
 
   if (isAdmin) {
     const [users] = await pool.query(

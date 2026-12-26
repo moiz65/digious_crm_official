@@ -1,6 +1,18 @@
 const nodemailer = require("nodemailer");
 const puppeteer = require("puppeteer");
+const { getCompanySettings } = require("../utils/companySettings");
 require("dotenv").config();
+
+const companyBrand = (company = {}) => ({
+  name: company.company_name || "Digious Solutions",
+  phone: company.phone || "(+92) 33 127 38475",
+  email: company.email || process.env.COMPANY_EMAIL || "",
+  address: company.address || "B-71 Block D, North Nazimabad, Karachi",
+  bankName: company.bank_name || "Meezan Bank",
+  accountTitle: company.bank_account_title || "DIGIOUS SOLUTIONS",
+  accountNumber: company.bank_account_number || "99060107878756",
+  iban: company.bank_iban || "PK49MEZN0099060107878756",
+});
 
 // SMTP Transporter
 const smtpPort = parseInt(process.env.SMTP_PORT, 10) || 587;
@@ -22,7 +34,7 @@ const transporter = nodemailer.createTransport({
 });
 
 // Invoice HTML generate karne ka function (frontend ke B&W template jaisa)
-function buildInvoiceHtml(invoice) {
+function buildInvoiceHtml(invoice, brand) {
   const itemsHtml = (invoice.items || [])
     .map(
       (item, idx) => `
@@ -73,10 +85,10 @@ function buildInvoiceHtml(invoice) {
   <body>
     <div class="header">
       <div class="company">
-        <h1>Digious Solutions</h1>
-        <p>B-71 Block D, North Nazimabad, Karachi</p>
-        <p>Phone: (+92) 33 127 38475</p>
-        <p>Email: ${process.env.COMPANY_EMAIL}</p>
+        <h1>${brand.name}</h1>
+        <p>${brand.address}</p>
+        <p>Phone: ${brand.phone}</p>
+        <p>Email: ${brand.email}</p>
       </div>
       <div class="title">
         <h2>INVOICE</h2>
@@ -135,10 +147,10 @@ function buildInvoiceHtml(invoice) {
 
     <div class="bank">
       <h3>Payment / Bank Details</h3>
-      <p><strong>Bank:</strong> Meezan Bank</p>
-      <p><strong>Account Title:</strong> DIGIOUS SOLUTIONS</p>
-      <p><strong>Account Number:</strong> 99060107878756</p>
-      <p><strong>IBAN:</strong> PK49MEZN0099060107878756</p>
+      <p><strong>Bank:</strong> ${brand.bankName}</p>
+      <p><strong>Account Title:</strong> ${brand.accountTitle}</p>
+      <p><strong>Account Number:</strong> ${brand.accountNumber}</p>
+      <p><strong>IBAN:</strong> ${brand.iban}</p>
     </div>
 
     <div class="notice">
@@ -147,17 +159,17 @@ function buildInvoiceHtml(invoice) {
 
     <div class="footer">
       <div class="thanks">Thank you for your business!</div>
-      <p>For queries, contact ${process.env.COMPANY_EMAIL} | (+92) 33 127 38475</p>
+      <p>For queries, contact ${brand.email} | ${brand.phone}</p>
       <p>Please quote invoice #${invoice.invoice_number} in your payment reference.</p>
-      <p>&copy; ${new Date().getFullYear()} Digious Solutions. All rights reserved.</p>
+      <p>&copy; ${new Date().getFullYear()} ${brand.name}. All rights reserved.</p>
     </div>
   </body>
   </html>`;
 }
 
 // Invoice ko PDF Buffer mein convert karein
-async function generateInvoicePdf(invoice) {
-  const html = buildInvoiceHtml(invoice);
+async function generateInvoicePdf(invoice, brand) {
+  const html = buildInvoiceHtml(invoice, brand);
   const browser = await puppeteer.launch({
     args: ["--no-sandbox", "--disable-setuid-sandbox"],
     headless: "new",
@@ -175,15 +187,16 @@ async function generateInvoicePdf(invoice) {
 
 // Main function: Invoice email bhejein
 async function sendInvoiceEmail(invoice) {
+  const brand = companyBrand(await getCompanySettings());
   // 1. PDF generate karein (Buffer milta hai)
-  const pdfBuffer = await generateInvoicePdf(invoice);
+  const pdfBuffer = await generateInvoicePdf(invoice, brand);
 
   // 2. Email bhejein (PDF attachment ke saath)
   // Nodemailer Buffer content ko directly accept karta hai [citation:1]
   const mailOptions = {
-    from: `"Digious Solutions" <${process.env.SMTP_EMAIL}>`,
+    from: `"${brand.name}" <${process.env.SMTP_EMAIL}>`,
     to: invoice.client_email,
-    subject: `Invoice #${invoice.invoice_number} from Digious Solutions`,
+    subject: `Invoice #${invoice.invoice_number} from ${brand.name}`,
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #2563eb;">Invoice #${invoice.invoice_number}</h2>
@@ -196,13 +209,13 @@ async function sendInvoiceEmail(invoice) {
         </table>
         <div style="background: #f1f5f9; padding: 12px; border-radius: 8px; margin: 16px 0; font-size: 13px;">
           <p style="margin: 0 0 8px 0;"><strong>Bank Details:</strong></p>
-          <p style="margin: 2px 0;">Meezan Bank</p>
-          <p style="margin: 2px 0;">Account Title: DIGIOUS SOLUTIONS</p>
-          <p style="margin: 2px 0;">Account #: 99060107878756</p>
-          <p style="margin: 2px 0;">IBAN: PK49MEZN0099060107878756</p>
+          <p style="margin: 2px 0;">${brand.bankName}</p>
+          <p style="margin: 2px 0;">Account Title: ${brand.accountTitle}</p>
+          <p style="margin: 2px 0;">Account #: ${brand.accountNumber}</p>
+          <p style="margin: 2px 0;">IBAN: ${brand.iban}</p>
         </div>
         <p style="font-size: 12px; color: #64748b;">This is a computer generated invoice and does not require a signature.</p>
-        <p>Regards,<br/><strong>Digious Solutions</strong></p>
+        <p>Regards,<br/><strong>${brand.name}</strong></p>
       </div>
     `,
     attachments: [

@@ -1,3 +1,4 @@
+import { NotificationBell } from './Notifications';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -8,7 +9,6 @@ import {
   User,
   FileText,
   Wallet,
-  Bell,
   LogOut,
   Menu,
   X,
@@ -17,7 +17,8 @@ import {
   DollarSign,
   ClipboardCheck,
   Banknote,
-  Monitor
+  Monitor,
+  Megaphone
 } from 'lucide-react';
 
 const EmployeeSidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem = () => {} }) => {
@@ -52,6 +53,7 @@ const EmployeeSidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveIte
     { id: 'corrections', icon: ClipboardCheck, label: 'Corrections', path: '/employee/attendance-corrections' },
     { id: 'applications', icon: FileText, label: 'Applications', path: '/employee/applications' },
     { id: 'memos', icon: FileText, label: 'Memos', path: '/employee/memos' },
+    { id: 'announcements', icon: Megaphone, label: 'Announcements', path: '/announcements' },
     { id: 'payroll', icon: Wallet, label: 'My Payroll', path: '/employee/payroll' },
     { id: 'advances', icon: Banknote, label: 'Advances & Loans', path: '/employee/advances' },
     // { id: 'settings', icon: FileText, label: 'Settings', path: '/employee/settings' }
@@ -228,20 +230,14 @@ const EmployeeSidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveIte
                 <p className="text-sm font-semibold text-slate-800 truncate">{user?.name || user?.email || 'Employee'}</p>
                 <p className="text-xs text-slate-500 truncate">Employee</p>
               </div>
-              <button className="p-2 rounded-lg bg-white/70 backdrop-blur-sm border border-blue-200/40 hover:bg-white/90 transition-all duration-300 shadow-sm relative">
-                <Bell className="h-4 w-4 text-slate-600" />
-                <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-              </button>
+              <NotificationBell />
             </div>
           ) : (
             <div className="flex flex-col items-center space-y-3">
               <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-blue-500/30">
                 {String(user?.name || user?.username || user?.email || 'Employee').charAt(0).toUpperCase()}
               </div>
-              <button className="p-2 rounded-lg bg-white/70 backdrop-blur-sm border border-blue-200/40 hover:bg-white/90 transition-all duration-300 shadow-sm relative">
-                <Bell className="h-4 w-4 text-slate-600" />
-                <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-              </button>
+              <NotificationBell />
               {/* Desktop Expand Button (only visible when collapsed) */}
               <button
                 onClick={() => setIsCollapsed(false)}
