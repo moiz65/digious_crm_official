@@ -350,6 +350,11 @@ const Modal = ({ T, title, subtitle, onClose, children, footer, wide, initialFoc
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
+import React, { useState, useEffect } from 'react';
+import { Plus, Calendar, Edit, Trash2, Play, Eye, Loader, X, CheckCircle } from 'lucide-react';
+import { quarterService } from '../../services/salesTierService';
+import toast from 'react-hot-toast';
+import PageLayout from '../../components/PageLayout';
 
 const AdminSalesQuarters = () => {
   const T = useT();
@@ -527,6 +532,21 @@ const AdminSalesQuarters = () => {
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
           </button>
+  if (loading) {
+    return (
+      <PageLayout title="Sales Quarters" subtitle="Manage quarterly evaluation periods" activeItem="sales-quarters">
+        <div className="flex items-center justify-center h-64"><Loader className="w-8 h-8 animate-spin text-blue-500" /></div>
+      </PageLayout>
+    );
+  }
+
+  return (
+    <PageLayout
+      title="Sales Quarters"
+      subtitle="Manage quarterly evaluation periods"
+      activeItem="sales-quarters"
+      actions={
+        <>
           <button
             type="button"
             onClick={() => openForm(null)}
@@ -535,7 +555,9 @@ const AdminSalesQuarters = () => {
           >
             <Plus className="h-4 w-4" /> Create Quarter
           </button>
-        </div>
+        </>
+      }
+    >
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto space-y-5 px-4 pb-10 pt-4 sm:space-y-6 sm:px-6 md:pt-6 lg:px-8">
@@ -619,6 +641,17 @@ const AdminSalesQuarters = () => {
       {form && <QuarterModal T={T} quarter={form.quarter} trigger={form.trigger} quarters={quarters} onClose={closeForm} onSaved={handleSaved} />}
       {report && <ReportModal T={T} {...report} onClose={() => setReport(null)} />}
     </div>
+        {/* Preview/Result Modal */}
+        {showPreview && previewData && (
+          <PreviewModal
+            data={previewData}
+            onClose={() => {
+              setShowPreview(false);
+              setPreviewData(null);
+            }}
+          />
+        )}
+    </PageLayout>
   );
 };
 

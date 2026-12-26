@@ -7,6 +7,7 @@ import Sidebar from '../../components/Sidebar';
 import { useTheme } from '../../utils/theme';
 import { DashboardHeader } from '../../components/DashboardComponents';
 import toast from 'react-hot-toast';
+import PageLayout from '../../components/PageLayout';
 
 const HEADINGS = [
   ['Employee', 'text-left'],
@@ -112,6 +113,12 @@ const AdminSalesPerformance = () => {
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
 
+    <PageLayout
+      title="Sales Performance"
+      subtitle="Track quarterly performance and tier changes"
+      activeItem="sales-performance"
+      actions={
+        <>
           <select
             value={selectedQuarter}
             onChange={(e) => setSelectedQuarter(e.target.value)}
@@ -125,7 +132,9 @@ const AdminSalesPerformance = () => {
               </option>
             ))}
           </select>
-        </div>
+        </>
+      }
+    >
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto px-4 pb-10 pt-4 sm:px-6 md:pt-6 lg:px-8">
@@ -230,6 +239,8 @@ const AdminSalesPerformance = () => {
         </main>
       </div>
     </div>
+        )}
+    </PageLayout>
   );
 };
 

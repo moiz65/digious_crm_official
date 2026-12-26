@@ -1,4 +1,5 @@
 const pool = require('../../config/database');
+const { invalidateBreakRulesCache } = require('../../utils/breakRules');
 
 // Get all rules
 exports.getAllRules = async (req, res) => {
@@ -222,6 +223,7 @@ exports.addRule = async (req, res) => {
       );
 
       console.log(`✅ New rule added: ${rule_name}`);
+      invalidateBreakRulesCache();
 
       res.status(201).json({
         success: true,
@@ -360,6 +362,7 @@ exports.updateRule = async (req, res) => {
       await connection.query(query, values);
 
       console.log(`✅ Rule updated: ID ${id}`);
+      invalidateBreakRulesCache();
 
       res.status(200).json({
         success: true,
@@ -406,6 +409,7 @@ exports.deleteRule = async (req, res) => {
       );
 
       console.log(`✅ Rule deleted: ${existingRule[0].rule_name}`);
+      invalidateBreakRulesCache();
 
       res.status(200).json({
         success: true,

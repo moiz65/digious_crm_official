@@ -463,6 +463,27 @@ const MemosPage = () => {
   ];
   // Shared column template for the list header and rows
   const columns = 'md:grid md:grid-cols-[minmax(0,1fr)_8rem_9rem_6.5rem] md:items-center md:gap-4';
+  return (
+    <div className="w-full ">
+          {/* ── Detail View ─────────────── */}
+          {view === 'detail' && selectedMemo && (
+            <MemoDetailView
+              memo={selectedMemo}
+              onBack={() => { setSelectedMemo(null); setView('list'); }}
+              isHR={isHR}
+              onEdit={openEdit}
+              onDelete={handleDelete}
+            />
+          )}
+
+          {/* ── Create Form ─────────────── */}
+          {view === 'create' && isHR && (
+            <MemoForm
+              onSubmit={handleCreate}
+              onCancel={() => setView('list')}
+              departments={departments}
+            />
+          )}
 
   return (
     <div className={`w-full space-y-5 p-4 sm:p-6 ${T.text}`}>

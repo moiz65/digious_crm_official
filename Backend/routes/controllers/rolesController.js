@@ -30,7 +30,7 @@ exports.getRoles = async (req, res) => {
 exports.createRole = async (req, res) => {
     try {
         const { name, description, permissions = [] } = req.body;
-        const userId = req.user.userId;
+        const userId = req.user?.userId || req.user?.id || null;
 
         if (!name || !name.trim()) {
             return res.status(400).json({ success: false, message: 'Role name is required' });
@@ -271,7 +271,7 @@ exports.assignUserRoles = async (req, res) => {
     try {
         const { userId } = req.params;
         const { roleIds } = req.body;
-        const assignedBy = req.user.userId;
+        const assignedBy = req.user?.userId || req.user?.id || null;
 
         if (!roleIds || !Array.isArray(roleIds)) {
             return res.status(400).json({ success: false, message: 'Role IDs array required' });

@@ -7,6 +7,7 @@ import { endpoints } from "../config/api";
 import { getPakistanDate } from "../utils/timezone";
 import { getBreakElapsedSeconds } from "../utils/breakTimer";
 import { useTheme, tokens } from "../utils/theme";
+import { emitDesktopMonitorEvent, DESKTOP_MONITOR_EVENTS } from "../utils/desktopMonitoringEvents";
 import {
   CheckCircle,
   Clock,
@@ -417,6 +418,28 @@ const HRMyAttendance = () => {
       if (data.success) { setIsCheckedIn(true); await fetchTodayAttendance(); await fetchPendingCheckout(); await fetchMonthlyAttendance(); }
       else toast.error(data.message || "Check-in failed");
     } catch (error) { toast.error("Failed to check in"); }
+      if (data.success) {
+        console.log("[SUCCESS] Check-in successful:", data);
+        setIsCheckedIn(true);
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_IN);
+        await fetchTodayAttendance();
+        await fetchPendingCheckout();
+        await fetchMonthlyAttendance();
+      } else {
+        console.error("[ERROR] Check-in failed:", data.message);
+        if (
+          data.data?.reason === "PENDING_CHECKOUT_EXISTS" &&
+          data.data?.pendingRecord
+        ) {
+          setPendingCheckout(data.data.pendingRecord);
+          setIsOverlapWindow(isInOverlapWindow());
+        }
+        toast.error(data.message || "Check-in failed");
+      }
+    } catch (error) {
+      console.error("Check-in error:", error);
+      toast.error("Failed to check in");
+    }
   };
 
   const handleCheckOut = async () => {
@@ -430,6 +453,22 @@ const HRMyAttendance = () => {
       if (data.success) { toast.success("Checked out"); setIsCheckedIn(false); await fetchTodayAttendance(); await fetchPendingCheckout(); await fetchMonthlyAttendance(); }
       else toast.error(data.message || "Check-out failed");
     } catch (error) { toast.error("Failed to check out"); }
+      if (data.success) {
+        console.log("[SUCCESS] Check-out successful:", data);
+        toast.success("Checked out successfully");
+        setIsCheckedIn(false);
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_OUT);
+        await fetchTodayAttendance();
+        await fetchPendingCheckout();
+        await fetchMonthlyAttendance();
+      } else {
+        console.error("[ERROR] Check-out failed:", data.message);
+        toast.error(data.message || "Check-out failed");
+      }
+    } catch (error) {
+      console.error("Check-out error:", error);
+      toast.error("Failed to check out");
+    }
   };
 
   const handleBreakStart = async (breakType) => {
@@ -443,6 +482,16 @@ const HRMyAttendance = () => {
       if (data.success) fetchActiveBreaks();
       else toast.error(data.message || "Failed to start break");
     } catch (error) { toast.error("Failed to start break"); }
+      if (data.success) {
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_STARTED);
+        fetchActiveBreaks();
+      } else {
+        toast.error(data.message || "Failed to start break");
+      }
+    } catch (error) {
+      console.error("Start break error:", error);
+      toast.error("Failed to start break");
+    }
   };
 
   const handleBreakEnd = async (breakId) => {
@@ -461,6 +510,301 @@ const HRMyAttendance = () => {
       if (data.success) { fetchActiveBreaks(); fetchTodayAttendance(); }
       else toast.error(data.message || "Failed to end break");
     } catch (error) { toast.error("Failed to end break"); }
+      if (data.success) {
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_ENDED);
+        fetchActiveBreaks();
+        fetchTodayAttendance();
+      } else {
+        toast.error(data.message || "Failed to end break");
+      }
+    } catch (error) {
+      console.error("End break error:", error);
+      toast.error("Failed to end break");
+    }
+  };
+
+  const getWorkingHours = () => {
+    if (!attendanceData?.check_in_time) return "0h 0m";
+
+    const [checkInHour, checkInMin] = attendanceData.check_in_time
+      .split(":")
+      .map(Number);
+    const checkInTotalMinutes = checkInHour * 60 + checkInMin;
+
+    let checkOutTotalMinutes = 0;
+
+    if (attendanceData.check_out_time) {
+      const [checkOutHour, checkOutMin] = attendanceData.check_out_time
+        .split(":")
+        .map(Number);
+      checkOutTotalMinutes = checkOutHour * 60 + checkOutMin;
+    } else {
+      const now = getPakistanDate ? getPakistanDate() : new Date();
+      checkOutTotalMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+    }
+
+    let grossMinutes = 0;
+    const isNightShift = checkInTotalMinutes >= 21 * 60;
+
+    if (isNightShift) {
+      if (checkOutTotalMinutes >= checkInTotalMinutes) {
+        grossMinutes = checkOutTotalMinutes - checkInTotalMinutes;
+      } else {
+        const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
+        const minutesAfterMidnight = checkOutTotalMinutes;
+        grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
+      }
+    } else if (checkOutTotalMinutes < checkInTotalMinutes) {
+      const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
+      const minutesAfterMidnight = checkOutTotalMinutes;
+      grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
+    } else {
+      grossMinutes = checkOutTotalMinutes - checkInTotalMinutes;
+    }
+
+    const hours = Math.floor(grossMinutes / 60);
+    const minutes = grossMinutes % 60;
+
+    return `${hours}h ${minutes}m`;
+  };
+
+  const getStatusColor = () => {
+    if (!attendanceData?.check_in_time) return "text-[#009336]";
+    if (attendanceData?.check_out_time) return "text-[#009336]";
+    return attendanceData?.status === "Present"
+      ? "text-green-500"
+      : attendanceData?.status === "Late"
+        ? "text-orange-500"
+        : "text-orange-500";
+  };
+
+  const getStatusText = () => {
+    if (!attendanceData?.check_in_time) return "Not Checked In";
+    if (attendanceData?.check_out_time) return "Checked Out";
+
+    if (attendanceData?.check_in_time) {
+      const [hour, min] = attendanceData.check_in_time.split(":").map(Number);
+      const checkInMinutes = hour * 60 + min;
+      const shiftStart = 21 * 60;
+      const nineAM = 9 * 60;
+
+      if (checkInMinutes >= nineAM && checkInMinutes < shiftStart) {
+        return "Present";
+      }
+    }
+
+    return attendanceData?.status || "Present";
+  };
+
+  const getWeeklyData = () => {
+    const today = new Date();
+    const dayOfWeek = today.getDay();
+    const diff = today.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+    const startOfWeek = new Date(today.setDate(diff));
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(endOfWeek.getDate() + 6);
+    endOfWeek.setHours(23, 59, 59, 999);
+
+    const weekDays = {};
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(startOfWeek);
+      date.setDate(date.getDate() + i);
+      const dateStr = date.toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "numeric",
+        day: "numeric",
+      });
+      weekDays[dateStr] = { hours: 0, status: "Absent", raw_minutes: 0 };
+    }
+
+    monthlyAttendance
+      .filter((r) => {
+        const recordDate = parseAttendanceDate(r.attendance_date);
+        return recordDate >= startOfWeek && recordDate <= endOfWeek;
+      })
+      .forEach((record) => {
+        const dateStr = parseAttendanceDate(
+          record.attendance_date,
+        ).toLocaleDateString("en-US", {
+          weekday: "short",
+          month: "numeric",
+          day: "numeric",
+        });
+        let hours = record.net_working_time_minutes
+          ? Math.floor(record.net_working_time_minutes / 60)
+          : 0;
+        let rawMinutes = record.net_working_time_minutes || 0;
+
+        const recordDate = parseAttendanceDate(record.attendance_date);
+        const isToday = recordDate.toDateString() === today.toDateString();
+        if (isToday && record.check_in_time && !record.check_out_time) {
+          const [checkInHour, checkInMin] = record.check_in_time
+            .split(":")
+            .map(Number);
+          const checkInTotalMinutes = checkInHour * 60 + checkInMin;
+
+          const now = new Date();
+          const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
+
+          let grossMinutes = 0;
+          const isNightShift = checkInTotalMinutes >= 21 * 60;
+
+          if (isNightShift) {
+            const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
+            const minutesAfterMidnight = currentTotalMinutes;
+            grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
+          } else {
+            const timeDifferenceMinutes =
+              currentTotalMinutes - checkInTotalMinutes;
+            if (timeDifferenceMinutes >= 0) {
+              grossMinutes = timeDifferenceMinutes;
+            } else {
+              const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
+              const minutesAfterMidnight = currentTotalMinutes;
+              grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
+            }
+          }
+
+          const breakMinutes = record.total_break_duration_minutes || 0;
+          const netMinutes = Math.max(0, grossMinutes - breakMinutes);
+
+          hours = Math.floor(netMinutes / 60);
+          rawMinutes = netMinutes;
+        }
+
+        weekDays[dateStr] = {
+          hours: hours,
+          status: record.status === "ML" ? "Late" : record.status,
+          raw_minutes: rawMinutes,
+        };
+      });
+
+    return Object.entries(weekDays).map(([date, data]) => ({
+      date: date,
+      hours: data.hours,
+      status: data.status,
+      raw_minutes: data.raw_minutes,
+    }));
+  };
+
+  const getMonthlyChartData = () => {
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth() + 1;
+
+    const monthDays = {};
+    for (let i = 1; i <= today.getDate(); i++) {
+      const date = new Date(currentYear, today.getMonth(), i);
+      const dateStr = date.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      });
+      monthDays[dateStr] = { hours: 0, status: "Absent", raw_minutes: 0 };
+    }
+
+    monthlyAttendance
+      .filter((r) => {
+        const recordDate = new Date(r.attendance_date);
+        return (
+          recordDate.getFullYear() === currentYear &&
+          recordDate.getMonth() === today.getMonth() &&
+          recordDate.getDate() <= today.getDate()
+        );
+      })
+      .forEach((record) => {
+        const dateStr = parseAttendanceDate(
+          record.attendance_date,
+        ).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        let hours = record.net_working_time_minutes
+          ? Math.floor(record.net_working_time_minutes / 60)
+          : 0;
+        let rawMinutes = record.net_working_time_minutes || 0;
+
+        const recordDate = parseAttendanceDate(record.attendance_date);
+        const isToday = recordDate.toDateString() === today.toDateString();
+        if (isToday && record.check_in_time && !record.check_out_time) {
+          const [checkInHour, checkInMin] = record.check_in_time
+            .split(":")
+            .map(Number);
+          const checkInTotalMinutes = checkInHour * 60 + checkInMin;
+
+          const now = new Date();
+          const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
+
+          let grossMinutes = 0;
+          const isNightShift = checkInTotalMinutes >= 21 * 60;
+
+          if (isNightShift) {
+            const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
+            const minutesAfterMidnight = currentTotalMinutes;
+            grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
+          } else {
+            const timeDifferenceMinutes =
+              currentTotalMinutes - checkInTotalMinutes;
+            if (timeDifferenceMinutes >= 0) {
+              grossMinutes = timeDifferenceMinutes;
+            } else {
+              const minutesUntilMidnight = 24 * 60 - checkInTotalMinutes;
+              const minutesAfterMidnight = currentTotalMinutes;
+              grossMinutes = minutesUntilMidnight + minutesAfterMidnight;
+            }
+          }
+
+          const breakMinutes = record.total_break_duration_minutes || 0;
+          const netMinutes = Math.max(0, grossMinutes - breakMinutes);
+
+          hours = Math.floor(netMinutes / 60);
+          rawMinutes = netMinutes;
+        }
+
+        monthDays[dateStr] = {
+          hours: hours,
+          status: record.status === "ML" ? "Late" : record.status,
+          raw_minutes: rawMinutes,
+        };
+      });
+
+    const chartData = Object.entries(monthDays).map(([date, data]) => ({
+      date: date,
+      hours: data.hours,
+      status: data.status,
+      total: data.raw_minutes,
+      days_worked: data.hours > 0 ? 1 : 0,
+    }));
+
+    return chartData.length > 0
+      ? chartData
+      : [
+        {
+          date: "No Data",
+          hours: 0,
+          status: "N/A",
+          total: 0,
+          days_worked: 0,
+        },
+      ];
+  };
+
+  const getStatusDistribution = () => {
+    const statusCount = monthlyAttendance.reduce((acc, record) => {
+      acc[record.status] = (acc[record.status] || 0) + 1;
+      return acc;
+    }, {});
+
+    const COLORS = {
+      Present: "#10b981",
+      Late: "#f59e0b",
+      Absent: "#ef4444",
+      Leave: "#8b5cf6",
+    };
+
+    return Object.entries(statusCount).map(([status, count]) => ({
+      name: status,
+      value: count,
+      color: COLORS[status] || "#6b7280",
+    }));
   };
 
   const getMonthlyStats = () => {

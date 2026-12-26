@@ -4,6 +4,8 @@ import AttendanceCorrectionModal from "./AttendanceCorrectionModal";
 import { endpoints } from "../config/api";
 import { getBreakElapsedSeconds } from "../utils/breakTimer";
 import { useTheme, tokens } from "../utils/theme";
+import { calculateProductivityMinutes } from "../utils/productivity";
+import { emitDesktopMonitorEvent, DESKTOP_MONITOR_EVENTS } from "../utils/desktopMonitoringEvents";
 import EmployeeSidebar from "./EmployeeSidebar";
 import { DashboardHeader, RoleBasedNav } from "./DashboardComponents";
 import { useAuth } from "../context/AuthContext";
@@ -21,6 +23,23 @@ import {
 /* ------------------------------------------------------------------ */
 /* helpers                                                            */
 /* ------------------------------------------------------------------ */
+  BarChart,
+  LineChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  DefaultTooltipContent,
+  ResponsiveContainer,
+} from "recharts";
+
+const productivitySeries = [
+  { key: "workingMinutes", label: "Working Hours", color: "#2563eb" },
+  { key: "productiveMinutes", label: "Productive", color: "#16a34a" },
+  { key: "unproductiveMinutes", label: "Unproductive", color: "#e11d48" },
+];
 
 const parseAttendanceDate = (dateStr) => {
   if (typeof dateStr === "string" && dateStr.includes("-")) {
@@ -134,16 +153,25 @@ const EmployeeAttendanceDashboard = () => {
   const h = t.hero;
   const c = t.chart;
 
+  const employeeId = user?.employeeId || user?.employee_id || user?.id;
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState("dashboard");
   const [currentTime, setCurrentTime] = useState(new Date());
   const [attendanceData, setAttendanceData] = useState(null);
   const [monthlyAttendance, setMonthlyAttendance] = useState([]);
+  const [productivityAttendance, setProductivityAttendance] = useState([]);
+  const [productivityMonth, setProductivityMonth] = useState(() => {
+    const date = getPakistanDate();
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [isProductivityLoading, setIsProductivityLoading] = useState(true);
+  const [productivityError, setProductivityError] = useState("");
   const [isCheckedIn, setIsCheckedIn] = useState(false);
   const [activeBreaks, setActiveBreaks] = useState([]);
   const [breakTimers, setBreakTimers] = useState({});
   const [loading, setLoading] = useState(true);
-  const [chartView, setChartView] = useState("monthly");
+  const [productivityChartType, setProductivityChartType] = useState("bar");
+  const [hiddenProductivitySeries, setHiddenProductivitySeries] = useState([]);
   const [pendingCheckout, setPendingCheckout] = useState(null);
   const [isOverlapWindow, setIsOverlapWindow] = useState(false);
   const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
@@ -170,6 +198,17 @@ const EmployeeAttendanceDashboard = () => {
     Authorization: `Bearer ${localStorage.getItem("token")}`,
     "Content-Type": "application/json",
   });
+  const getEmployeeId = () => {
+    const id = employeeId;
+    console.log("[INFO] Getting employee ID:", {
+      user,
+      employeeId: user?.employeeId,
+      employee_id: user?.employee_id,
+      id: user?.id,
+      resolved: id,
+    });
+    return id;
+  };
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -185,7 +224,54 @@ const EmployeeAttendanceDashboard = () => {
       fetchLeaveBalance(),
     ]).catch((err) => console.error("Initial fetch error:", err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
+    const attendanceRefresh = setInterval(() => {
+      fetchTodayAttendance(false);
+    }, 30000);
+    return () => clearInterval(attendanceRefresh);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadProductivityAttendance = async () => {
+      setIsProductivityLoading(true);
+      setProductivityError("");
+      setProductivityAttendance([]);
+
+      if (!employeeId || !/^\d{4}-\d{2}$/.test(productivityMonth)) {
+        setIsProductivityLoading(false);
+        return;
+      }
+
+      const [year, month] = productivityMonth.split("-").map(Number);
+      try {
+        const token = localStorage.getItem("token");
+        const response = await fetch(
+          endpoints.attendance.monthly(employeeId, year, month),
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+          },
+        );
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.data)) {
+          throw new Error(data.message || "Could not load productivity analytics.");
+        }
+        if (active) setProductivityAttendance(data.data);
+      } catch (error) {
+        console.error("Error fetching productivity attendance:", error);
+        if (active) setProductivityError(error.message);
+      } finally {
+        if (active) setIsProductivityLoading(false);
+      }
+    };
+
+    loadProductivityAttendance();
+    return () => {
+      active = false;
+    };
+  }, [employeeId, productivityMonth]);
 
   useEffect(() => {
     if (activeBreaks.length === 0) return;
@@ -234,11 +320,20 @@ const EmployeeAttendanceDashboard = () => {
     }
   };
 
-  const fetchTodayAttendance = async () => {
+  const fetchTodayAttendance = async (showLoading = true) => {
     try {
       setLoading(true);
       const employeeId = getEmployeeId();
       if (!employeeId) { setLoading(false); return; }
+      if (showLoading) setLoading(true);
+      const token = localStorage.getItem("token");
+      const employeeId = getEmployeeId();
+
+      if (!employeeId) {
+        if (showLoading) setLoading(false);
+        return;
+      }
+
       const response = await fetch(endpoints.attendance.today(employeeId), {
         headers: authHeaders(),
       });
@@ -246,6 +341,12 @@ const EmployeeAttendanceDashboard = () => {
       if (data.success && data.data) {
         const todayRecord = data.data;
         setAttendanceData(todayRecord);
+        setMonthlyAttendance((records) => records.map((record) => (
+          String(record.attendance_date).slice(0, 10)
+            === String(todayRecord.attendance_date).slice(0, 10)
+            ? { ...record, ...todayRecord }
+            : record
+        )));
         setIsCheckedIn(
           data.isCheckedIn || (todayRecord.check_in_time && !todayRecord.check_out_time),
         );
@@ -253,7 +354,7 @@ const EmployeeAttendanceDashboard = () => {
     } catch (error) {
       console.error("Error fetching attendance:", error);
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
@@ -330,6 +431,7 @@ const EmployeeAttendanceDashboard = () => {
       const data = await response.json();
       if (data.success) {
         setIsCheckedIn(true);
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_IN);
         await fetchTodayAttendance();
         await fetchPendingCheckout();
         await fetchMonthlyAttendance();
@@ -357,6 +459,7 @@ const EmployeeAttendanceDashboard = () => {
       if (data.success) {
         toast.success("Checked out successfully");
         setIsCheckedIn(false);
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_OUT);
         await fetchTodayAttendance();
         await fetchPendingCheckout();
         await fetchMonthlyAttendance();
@@ -383,6 +486,12 @@ const EmployeeAttendanceDashboard = () => {
       const data = await response.json();
       if (data.success) fetchActiveBreaks();
       else toast.error(data.message || "Failed to start break");
+      if (data.success) {
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_STARTED);
+        fetchActiveBreaks();
+      } else {
+        toast.error(data.message || "Failed to start break");
+      }
     } catch (error) {
       console.error("Start break error:", error);
       toast.error("Failed to start break");
@@ -443,6 +552,7 @@ const EmployeeAttendanceDashboard = () => {
             { duration: 5000 }
           );
         }
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_ENDED);
         fetchActiveBreaks();
         fetchTodayAttendance();
       } else {
@@ -580,6 +690,56 @@ const EmployeeAttendanceDashboard = () => {
     return Object.entries(counts).map(([name, value]) => ({
       name, value, color: COLORS[name] || "#64748b",
     }));
+  const getProductivityChartData = () => {
+    const today = getPakistanDate();
+    const [selectedYear, selectedMonth] = productivityMonth.split("-").map(Number);
+    const dailyHours = new Map(
+      getMonthlyChartData().map((record) => [record.date, record.total || 0]),
+    );
+
+    return productivityAttendance
+      .filter((record) => {
+        const recordDate = parseAttendanceDate(record.attendance_date);
+        const inSelectedMonth = recordDate.getFullYear() === selectedYear
+          && recordDate.getMonth() === selectedMonth - 1;
+        const isCurrentMonth = selectedYear === today.getFullYear()
+          && selectedMonth === today.getMonth() + 1;
+        return inSelectedMonth && (!isCurrentMonth || recordDate.getDate() <= today.getDate());
+      })
+      .map((record) => {
+        const recordDate = parseAttendanceDate(record.attendance_date);
+        const date = recordDate.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        });
+        const totalBreakMinutes = Number(record.total_break_duration_minutes) || 0;
+        const breakInactivityMinutes = Number(record.break_inactivity_minutes) || 0;
+        const desktopIdleMinutes = Number(record.desktop_idle_minutes) || 0;
+        const isCurrentSession = recordDate.toDateString() === today.toDateString()
+          && record.check_in_time
+          && !record.check_out_time;
+        const grossMinutes = isCurrentSession
+          ? (dailyHours.get(date) || 0) + totalBreakMinutes
+          : Number(record.gross_working_time_minutes)
+            || (Number(record.net_working_time_minutes) + totalBreakMinutes + breakInactivityMinutes)
+            || 0;
+        const {
+          workingMinutes,
+          productiveMinutes,
+          unproductiveMinutes,
+        } = calculateProductivityMinutes({
+          grossMinutes,
+          breakMinutes: totalBreakMinutes,
+          idleMinutes: desktopIdleMinutes,
+        });
+
+        return {
+          date,
+          workingMinutes,
+          productiveMinutes,
+          unproductiveMinutes,
+        };
+      });
   };
 
   /* ---------------------------- render ----------------------------- */
@@ -621,6 +781,61 @@ const EmployeeAttendanceDashboard = () => {
   const axisTick = { fontSize: 11, fill: c.axis };
 
   const ThemeIcon = isDark ? Sun : Moon;
+  const formatProductivityTooltip = (value, name) => [
+    formatTimeDisplay(Math.round(value)),
+    name,
+  ];
+
+  const renderProductivityTooltip = (props) => (
+    <DefaultTooltipContent
+      {...props}
+      payload={props.payload.map((entry) => ({
+        ...entry,
+        color: productivitySeries.find((series) => series.key === entry.dataKey)?.color || entry.color,
+      }))}
+    />
+  );
+
+  const breakTypes = [
+    {
+      type: "Smoke",
+      label: "Smoke Break",
+      icon: Cigarette,
+      color: "bg-gray-500",
+      maxPerDay: 9,
+      duration: 5,
+    },
+    {
+      type: "Dinner",
+      label: "Dinner Break",
+      icon: Utensils,
+      color: "bg-orange-500",
+      maxPerDay: 1,
+      duration: 45,
+    },
+    {
+      type: "Washroom",
+      label: "Washroom Break",
+      icon: User,
+      color: "bg-blue-500",
+      maxPerDay: null,
+      duration: 10,
+    },
+    {
+      type: "Prayer",
+      label: "Prayer Break",
+      icon: Activity,
+      color: "bg-purple-500",
+      maxPerDay: null,
+      duration: 10,
+    },
+  ];
+
+  const currentDate = getPakistanDate();
+  const currentProductivityMonth = `${currentDate.getFullYear()}-${String(
+    currentDate.getMonth() + 1,
+  ).padStart(2, "0")}`;
+  const productivityChartData = getProductivityChartData();
 
   return (
     <div className={`flex h-[100dvh] ${t.page}`}>
@@ -683,6 +898,74 @@ const EmployeeAttendanceDashboard = () => {
                     {getStatusText()}
                     {attendanceData?.check_in_time && (
                       <span className={h.pillSub}>· in at {attendanceData.check_in_time}</span>
+                  <p className="text-xs text-red-600 font-medium">Inactivity</p>
+                  <p className="text-lg font-bold text-red-600">
+                    {formatTimeDisplay(
+                      attendanceData?.total_inactivity_minutes || 0,
+                    )}
+                  </p>
+                  <p className="text-[10px] text-gray-500">
+                    {attendanceData?.total_inactivity_minutes > 0
+                      ? "⚠️ Break overrun + desktop idle"
+                      : "No inactivity"}
+                  </p>
+                </div>
+              </div>
+              {/* Mini breakdown - only show if there's inactivity */}
+              {(attendanceData?.smoke_inactivity_minutes > 0 ||
+                attendanceData?.dinner_inactivity_minutes > 0 ||
+                attendanceData?.washroom_inactivity_minutes > 0 ||
+                attendanceData?.prayer_inactivity_minutes > 0 ||
+                attendanceData?.desktop_idle_minutes > 0) && (
+                <div className="mt-3 pt-2 border-t border-red-200">
+                  <div className="flex flex-wrap gap-2 text-[10px]">
+                    {attendanceData?.smoke_inactivity_minutes > 0 && (
+                      <span className="flex items-center gap-1">
+                        <span className="text-red-500">Smoke:</span>
+                        <span className="font-medium">
+                          {formatTimeDisplay(
+                            attendanceData.smoke_inactivity_minutes,
+                          )}
+                        </span>
+                      </span>
+                    )}
+                    {attendanceData?.dinner_inactivity_minutes > 0 && (
+                      <span className="flex items-center gap-1">
+                        <span className="text-red-500">Dinner:</span>
+                        <span className="font-medium">
+                          {formatTimeDisplay(
+                            attendanceData.dinner_inactivity_minutes,
+                          )}
+                        </span>
+                      </span>
+                    )}
+                    {attendanceData?.washroom_inactivity_minutes > 0 && (
+                      <span className="flex items-center gap-1">
+                        <span className="text-red-500">Washroom:</span>
+                        <span className="font-medium">
+                          {formatTimeDisplay(
+                            attendanceData.washroom_inactivity_minutes,
+                          )}
+                        </span>
+                      </span>
+                    )}
+                    {attendanceData?.prayer_inactivity_minutes > 0 && (
+                      <span className="flex items-center gap-1">
+                        <span className="text-red-500">Prayer:</span>
+                        <span className="font-medium">
+                          {formatTimeDisplay(
+                            attendanceData.prayer_inactivity_minutes,
+                          )}
+                        </span>
+                      </span>
+                    )}
+                    {attendanceData?.desktop_idle_minutes > 0 && (
+                      <span className="flex items-center gap-1">
+                        <span className="text-red-500">Desktop idle:</span>
+                        <span className="font-medium">
+                          {formatTimeDisplay(attendanceData.desktop_idle_minutes)}
+                        </span>
+                      </span>
                     )}
                   </div>
 
@@ -1146,6 +1429,286 @@ const EmployeeAttendanceDashboard = () => {
                 )}
               </Card>
             </section>
+          {/* Charts Section */}
+          <div className="space-y-6 mt-8">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-slate-50 p-6 shadow-xl">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Daily Productivity
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Compare working, productive, and unproductive time by day
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label
+                    htmlFor="productivity-month"
+                    className="text-sm font-medium text-slate-600"
+                  >
+                    Month
+                  </label>
+                  <input
+                    id="productivity-month"
+                    type="month"
+                    value={productivityMonth}
+                    max={currentProductivityMonth}
+                    onChange={(event) => {
+                      if (/^\d{4}-\d{2}$/.test(event.target.value)) {
+                        setProductivityMonth(event.target.value);
+                      }
+                    }}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+                  />
+                  <div
+                    className="inline-flex gap-1 rounded-xl bg-slate-100 p-1"
+                    role="group"
+                    aria-label="Daily productivity chart type"
+                  >
+                    {["bar", "line"].map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        aria-pressed={productivityChartType === type}
+                        onClick={() => setProductivityChartType(type)}
+                        className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
+                          productivityChartType === type
+                            ? "bg-white text-blue-700 shadow-sm"
+                            : "text-slate-500 hover:bg-white/70 hover:text-slate-800"
+                        }`}
+                      >
+                        {type === "bar" ? "Bar" : "Line"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              {productivityError ? (
+                <p role="alert" className="py-12 text-center text-sm text-red-600">
+                  {productivityError}
+                </p>
+              ) : isProductivityLoading ? (
+                <p role="status" className="py-12 text-center text-sm text-gray-500">
+                  Loading productivity analytics...
+                </p>
+              ) : productivityChartData.length === 0 ? (
+                <p className="py-12 text-center text-sm text-gray-500">
+                  No productivity data for this month.
+                </p>
+              ) : (
+                <ResponsiveContainer width="100%" height={340}>
+                  {productivityChartType === "bar" ? (
+                    <BarChart
+                      data={productivityChartData}
+                      margin={{ top: 12, right: 12, left: 8, bottom: 8 }}
+                      barCategoryGap="24%"
+                      barGap={3}
+                    >
+                      <defs>
+                        <linearGradient id="working-hours-gradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#60a5fa" />
+                          <stop offset="100%" stopColor="#2563eb" />
+                        </linearGradient>
+                        <linearGradient id="productive-time-gradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#4ade80" />
+                          <stop offset="100%" stopColor="#16a34a" />
+                        </linearGradient>
+                        <linearGradient id="unproductive-time-gradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#fb7185" />
+                          <stop offset="100%" stopColor="#e11d48" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        stroke="#e2e8f0"
+                        strokeDasharray="4 4"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="date"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: "#64748b", fontSize: 12 }}
+                        minTickGap={16}
+                      />
+                      <YAxis
+                        tickFormatter={(value) => formatTimeDisplay(Math.round(value))}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: "#64748b", fontSize: 12 }}
+                        width={58}
+                      />
+                      <Tooltip
+                        cursor={{ fill: "#e2e8f0", fillOpacity: 0.35 }}
+                        formatter={formatProductivityTooltip}
+                        content={renderProductivityTooltip}
+                        contentStyle={{
+                          border: "1px solid #e2e8f0",
+                          borderRadius: 12,
+                          boxShadow: "0 12px 30px rgba(15, 23, 42, 0.12)",
+                          backgroundColor: "rgba(255, 255, 255, 0.96)",
+                        }}
+                        labelStyle={{ color: "#0f172a", fontWeight: 700 }}
+                        itemStyle={{ fontSize: 12 }}
+                      />
+                      <Bar
+                        dataKey="workingMinutes"
+                        hide={hiddenProductivitySeries.includes("workingMinutes")}
+                        fill="url(#working-hours-gradient)"
+                        name="Working Hours"
+                        radius={[6, 6, 1, 1]}
+                        maxBarSize={14}
+                      />
+                      <Bar
+                        dataKey="productiveMinutes"
+                        hide={hiddenProductivitySeries.includes("productiveMinutes")}
+                        fill="url(#productive-time-gradient)"
+                        name="Productive"
+                        radius={[6, 6, 1, 1]}
+                        maxBarSize={14}
+                      />
+                      <Bar
+                        dataKey="unproductiveMinutes"
+                        hide={hiddenProductivitySeries.includes("unproductiveMinutes")}
+                        fill="url(#unproductive-time-gradient)"
+                        name="Unproductive"
+                        radius={[6, 6, 1, 1]}
+                        maxBarSize={14}
+                      />
+                    </BarChart>
+                  ) : (
+                    <LineChart
+                      data={productivityChartData}
+                      margin={{ top: 12, right: 16, left: 8, bottom: 8 }}
+                    >
+                      <CartesianGrid
+                        stroke="#e2e8f0"
+                        strokeDasharray="4 4"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="date"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: "#64748b", fontSize: 12 }}
+                        minTickGap={16}
+                      />
+                      <YAxis
+                        tickFormatter={(value) => formatTimeDisplay(Math.round(value))}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: "#64748b", fontSize: 12 }}
+                        width={58}
+                      />
+                      <Tooltip
+                        cursor={{ stroke: "#94a3b8", strokeDasharray: "4 4" }}
+                        formatter={formatProductivityTooltip}
+                        content={renderProductivityTooltip}
+                        contentStyle={{
+                          border: "1px solid #e2e8f0",
+                          borderRadius: 12,
+                          boxShadow: "0 12px 30px rgba(15, 23, 42, 0.12)",
+                          backgroundColor: "rgba(255, 255, 255, 0.96)",
+                        }}
+                        labelStyle={{ color: "#0f172a", fontWeight: 700 }}
+                        itemStyle={{ fontSize: 12 }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="workingMinutes"
+                        hide={hiddenProductivitySeries.includes("workingMinutes")}
+                        stroke="#3b82f6"
+                        strokeWidth={3}
+                        name="Working Hours"
+                        dot={{ r: 2, fill: "#3b82f6", strokeWidth: 0 }}
+                        activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="productiveMinutes"
+                        hide={hiddenProductivitySeries.includes("productiveMinutes")}
+                        stroke="#22c55e"
+                        strokeWidth={3}
+                        name="Productive"
+                        dot={{ r: 2, fill: "#22c55e", strokeWidth: 0 }}
+                        activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="unproductiveMinutes"
+                        hide={hiddenProductivitySeries.includes("unproductiveMinutes")}
+                        stroke="#ef4444"
+                        strokeWidth={3}
+                        name="Unproductive"
+                        dot={{ r: 2, fill: "#ef4444", strokeWidth: 0 }}
+                        activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }}
+                      />
+                    </LineChart>
+                  )}
+                </ResponsiveContainer>
+              )}
+              {!productivityError && !isProductivityLoading && productivityChartData.length > 0 && (
+                <div
+                  className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-3"
+                  role="group"
+                  aria-label="Daily productivity series"
+                >
+                  {productivitySeries.map(({ key, label, color }) => {
+                    const visible = !hiddenProductivitySeries.includes(key);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={visible}
+                        onClick={() => setHiddenProductivitySeries((hidden) =>
+                          hidden.includes(key)
+                            ? hidden.filter((item) => item !== key)
+                            : [...hidden, key]
+                        )}
+                        className={`inline-flex items-center gap-2 rounded text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${visible ? "" : "opacity-50 line-through"}`}
+                        style={{ color }}
+                      >
+                        <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="mt-5 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-3">
+                <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
+                    Working Hours
+                  </p>
+                  <p className="mt-2 text-sm font-semibold text-slate-800">
+                    Elapsed time from check-in to check-out
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">Gross tracked time</p>
+                </div>
+                <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">
+                    Productive Time
+                  </p>
+                  <p className="mt-2 text-sm font-semibold text-slate-800">
+                    Working Hours - Breaks - Idle Time
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Productive time cannot be less than zero
+                  </p>
+                </div>
+                <div className="rounded-xl border border-rose-100 bg-rose-50/70 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-rose-700">
+                    Unproductive Time
+                  </p>
+                  <p className="mt-2 text-sm font-semibold text-slate-800">
+                    Breaks + Idle Time
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Total break duration plus desktop idle time
+                  </p>
+                </div>
+              </div>
+            </div>
+
           </div>
         </main>
       </div>

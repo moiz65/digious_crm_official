@@ -92,6 +92,25 @@ const fetchJson = async (url, opts) => {
     throw new Error(data?.message || `Request failed (${res.status})`);
   }
   return data ?? {};
+// import {
+//   Phone,
+//   Copy,
+//   Edit,
+//   RefreshCw,
+//   Trash2,
+//   DollarSign,
+//   X,
+// } from "lucide-react";
+import { useCallback } from "react";
+import { useOrgNames } from '../hooks/useOrgNames';
+
+// Utility function to format sales amounts (thousands/millions)
+const formatSalesAmount = (val) => {
+  if (!val || val === 0) return "$0";
+  if (val >= 1000000)
+    return `$${(val / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (val >= 1000) return `$${(val / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  return `$${Math.round(val).toLocaleString()}`;
 };
 
 const num = (v) => Number(v) || 0;
@@ -1443,6 +1462,16 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
         headers: authHeaders(),
         body: JSON.stringify(payload),
       });
+      const response = await fetch(
+        `${endpoints.employees.base}/${employee.id}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` },
+          body: JSON.stringify(updatedEmployee),
+        }
+      );
+
+      const data = await response.json();
 
       if (data.success) {
         toast.success("Employee details updated");
@@ -1465,6 +1494,99 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
     { id: "resources", label: "Resources" },
     ...(isSales ? [{ id: "salesTarget", label: "Sales Target" }] : []),
   ];
+  // ═══════════════════════════════════════════════════════════
+  // ALLOWANCES HANDLERS
+  // ═══════════════════════════════════════════════════════════
+  const handleAddAllowance = () => {
+    setFormData((prev) => ({
+      ...prev,
+      allowances: [
+        ...prev.allowances,
+        { allowance_name: "", allowance_amount: 0 },
+      ],
+    }));
+  };
+
+  const handleRemoveAllowance = (index) => {
+    setFormData((prev) => ({
+      ...prev,
+      allowances: prev.allowances.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleAllowanceChange = (index, field, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      allowances: prev.allowances.map((allowance, i) =>
+        i === index ? { ...allowance, [field]: value } : allowance
+      ),
+    }));
+  };
+
+  // ═══════════════════════════════════════════════════════════
+  // RESOURCES HANDLERS
+  // ═══════════════════════════════════════════════════════════
+  const handleAddResource = () => {
+    setFormData((prev) => ({
+      ...prev,
+      resources: [
+        ...prev.resources,
+        { resource_name: "", resource_serial: "" },
+      ],
+    }));
+  };
+
+  const handleRemoveResource = (index) => {
+    setFormData((prev) => ({
+      ...prev,
+      resources: prev.resources.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleResourceChange = (index, field, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      resources: prev.resources.map((resource, i) =>
+        i === index ? { ...resource, [field]: value } : resource
+      ),
+    }));
+  };
+
+  // ═══════════════════════════════════════════════════════════
+  // CONSTANTS
+  // ═══════════════════════════════════════════════════════════
+  const departments = useOrgNames('departments', [
+    "HR",
+    "Sales",
+    "Supporting Staff",
+    "Production",
+    "Digital Marketing",
+    "Operations",
+  ]);
+
+  const designations = useOrgNames('designations', [
+    "Internee",
+    "Operations Manager",
+    "Sr. Sales Executive",
+    "HR Intern",
+    "HR Manager",
+    "Sales Executive",
+    "Business Unit Head",
+    "Bidder",
+    "Team Lead Sales",
+    "Team Lead Development",
+    "Production Manager",
+    "Sr. Graphics Designer",
+    "Jr. Graphics Designer",
+    "Animation Artist",
+    "SEO Executive",
+    "SEO Speacialist",
+    "Social Media Marketer",
+    "Office Boy",
+    "Support Staff",
+    "Sr. Developer",
+    "Jr.Developer",
+  ]);
 
   const activeTarget = targetMode === "tier" ? employeeTier?.monthly_target_usd || 0 : num(salesTarget.monthly_target);
   const achieved = num(employee.achieved);

@@ -5,6 +5,7 @@ import { endpoints } from "../../config/api";
 import { getPakistanDate } from "../../utils/timezone";
 import { getBreakElapsedSeconds } from "../../utils/breakTimer";
 import { useTheme, tokens } from "../../utils/theme";
+import { emitDesktopMonitorEvent, DESKTOP_MONITOR_EVENTS } from "../../utils/desktopMonitoringEvents";
 import HrSidebar from "../../components/HrSidebar";
 import PagePreloader from "../../components/PagePreloader";
 import HRAttendanceSync from "../../components/HRAttendanceSync";
@@ -257,6 +258,10 @@ const HRMyAttendance = () => {
       if (data.success) {
         setIsCheckedIn(true);
         await refreshAfterPunch();
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_IN);
+        await fetchTodayAttendance();
+        await fetchPendingCheckout();
+        await fetchMonthlyAttendance();
       } else {
         if (data.data?.reason === "PENDING_CHECKOUT_EXISTS" && data.data?.pendingRecord) {
           setPendingCheckout(data.data.pendingRecord);
@@ -280,6 +285,16 @@ const HRMyAttendance = () => {
       } else toast.error(data.message || "Check-out failed");
     } catch (e) {
       console.error("Check-out error:", e);
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_OUT);
+        await fetchTodayAttendance();
+        await fetchPendingCheckout();
+        await fetchMonthlyAttendance();
+      } else {
+        console.error("[ERROR] Check-out failed:", data.message);
+        toast.error(data.message || "Check-out failed");
+      }
+    } catch (error) {
+      console.error("Check-out error:", error);
       toast.error("Failed to check out");
     }
   };
@@ -295,6 +310,29 @@ const HRMyAttendance = () => {
       else toast.error(data.message || "Failed to start break");
     } catch (e) {
       console.error("Start break error:", e);
+      const token = localStorage.getItem("token");
+      const response = await fetch(endpoints.attendance.breakStart, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          employee_id: getEmployeeId(),
+          break_type: breakType,
+          reason: `${breakType.charAt(0).toUpperCase() + breakType.slice(1)} break`,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_STARTED);
+        fetchActiveBreaks();
+      } else {
+        toast.error(data.message || "Failed to start break");
+      }
+    } catch (error) {
+      console.error("Start break error:", error);
       toast.error("Failed to start break");
     }
   };
@@ -310,6 +348,7 @@ const HRMyAttendance = () => {
         break_duration_minutes: Math.max(0, Math.floor(secs / 60)),
       })).json();
       if (data.success) {
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_ENDED);
         fetchActiveBreaks();
         fetchTodayAttendance();
       } else toast.error(data.message || "Failed to end break");

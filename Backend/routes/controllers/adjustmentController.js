@@ -393,6 +393,7 @@ const updateLeaves = async (req, res) => {
     const { employeeId } = req.params;
     const {
       casual_leaves_used, sick_leaves_used, annual_leaves_used,
+      casual_leaves_total, sick_leaves_total, annual_leaves_total,
       remarks
     } = req.body;
 
@@ -401,10 +402,43 @@ const updateLeaves = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Leave record not found for this employee' });
     }
 
+    const parseLeaveInt = (value, field) => {
+      if (value === undefined || value === null || value === '') return undefined;
+      const parsed = Number(value);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 365) {
+        return { error: `${field} must be an integer from 0 to 365` };
+      }
+      return parsed;
+    };
+
+    const current = existing[0];
+    const pairs = [
+      ['casual_leaves_used', 'casual_leaves_total', casual_leaves_used, casual_leaves_total],
+      ['sick_leaves_used', 'sick_leaves_total', sick_leaves_used, sick_leaves_total],
+      ['annual_leaves_used', 'annual_leaves_total', annual_leaves_used, annual_leaves_total],
+    ];
+
     const updates = {};
-    if (casual_leaves_used !== undefined) updates.casual_leaves_used = casual_leaves_used;
-    if (sick_leaves_used !== undefined) updates.sick_leaves_used = sick_leaves_used;
-    if (annual_leaves_used !== undefined) updates.annual_leaves_used = annual_leaves_used;
+    for (const [usedColumn, totalColumn, usedInput, totalInput] of pairs) {
+      const used = parseLeaveInt(usedInput, usedColumn);
+      const total = parseLeaveInt(totalInput, totalColumn);
+      if (used && used.error) {
+        return res.status(400).json({ success: false, message: used.error });
+      }
+      if (total && total.error) {
+        return res.status(400).json({ success: false, message: total.error });
+      }
+      const nextUsed = used === undefined ? Number(current[usedColumn]) || 0 : used;
+      const nextTotal = total === undefined ? Number(current[totalColumn]) || 0 : total;
+      if (nextTotal < nextUsed) {
+        return res.status(400).json({
+          success: false,
+          message: `${totalColumn} cannot be less than leaves already used (${nextUsed})`,
+        });
+      }
+      if (used !== undefined) updates[usedColumn] = used;
+      if (total !== undefined) updates[totalColumn] = total;
+    }
     if (remarks !== undefined) updates.remarks = remarks;
 
     if (Object.keys(updates).length === 0) {
@@ -524,10 +558,11 @@ const addAbsent = async (req, res) => {
 
     const [result] = await pool.query(`
       INSERT INTO employee_absent 
-      (employee_id, name, absent_date, reason_type, reason, is_approved, approved_by, approved_at, remarks)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (employee_id, email, name, absent_date, reason_type, reason, is_approved, approved_by, approved_at, remarks)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       employee_id,
+      emp[0].email,
       emp[0].name,
       absent_date,
       reason_type || 'No Check-in',

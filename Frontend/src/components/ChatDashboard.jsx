@@ -11,6 +11,17 @@ const ChatDashboard = () => {
     const { theme, isDark, toggle } = useTheme();
     const t = tokens[theme];
     const [isOpen, setIsOpen] = useState(false);
+    
+    // Opened from a chat notification.
+    useEffect(() => {
+        const open = ({ detail }) => {
+            setIsOpen(true);
+            const conversation = conversations.find((c) => c.other_user?.id === detail);
+            if (conversation) selectChat(conversation);
+        };
+        window.addEventListener('open-chat', open);
+        return () => window.removeEventListener('open-chat', open);
+    }, [conversations, selectChat]);
 
     const handleClose = () => {
         setIsOpen(false);

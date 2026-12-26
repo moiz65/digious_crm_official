@@ -1,4 +1,4 @@
-export const showDesktopNotification = (message, type, id) => {
+export const showDesktopNotification = (message, type, id, { title, onClick } = {}) => {
   if (
     typeof window === "undefined" ||
     !("Notification" in window) ||
@@ -9,7 +9,7 @@ export const showDesktopNotification = (message, type, id) => {
 
   try {
     const notification = new window.Notification(
-      type === "error" ? "Digious CRM - Error" : "Digious CRM - Success",
+      title || (type === "error" ? "Digious CRM - Error" : "Digious CRM - Success"),
       {
         body: message,
         icon: "/favicon.ico",
@@ -20,6 +20,7 @@ export const showDesktopNotification = (message, type, id) => {
     notification.onclick = () => {
       window.focus();
       notification.close();
+      onClick?.();
     };
   } catch (error) {
     console.error("Failed to show desktop notification:", error);

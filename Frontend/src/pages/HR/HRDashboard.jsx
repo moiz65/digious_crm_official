@@ -1,3 +1,4 @@
+import BirthdayCard from "../../components/BirthdayCard";
 import React, { useState, useEffect, useCallback } from "react";
 import HrSidebar from "../../components/HrSidebar";
 import { config, endpoints } from "../../config/api";
@@ -617,6 +618,63 @@ const HRDashboard = () => {
                       <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
                       Refresh
                     </button>
+            <div className="w-full">
+              <BirthdayCard />
+
+              {/* Stats Grid */}
+              <div className="mb-12 w-full">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-xs font-bold text-gray-500 uppercase tracking-widest">
+                    Today Metrics ({getPakistanDateString()})
+                  </h2>
+                  <button
+                    onClick={() => fetchDashboardData()}
+                    disabled={loading}
+                    className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
+                    />
+                    Refresh
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-8 w-full">
+                  {stats.map((stat, index) => {
+                    const Icon = stat.icon;
+                    return (
+                      <div
+                        key={index}
+                        className="bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 rounded-2xl p-6 hover:shadow-lg transition-shadow duration-300 group"
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <p className="text-gray-500 text-xs font-semibold uppercase tracking-wide">
+                              {stat.label}
+                            </p>
+                            <p className="text-4xl font-bold text-gray-900 mt-3 group-hover:text-blue-600 transition">
+                              {loading ? "..." : stat.value}
+                            </p>
+                          </div>
+                          <div
+                            className={`p-4 rounded-2xl bg-gradient-to-br ${stat.color} shadow-lg shadow-opacity-30 group-hover:scale-110 transition-transform duration-300`}
+                          >
+                            <Icon className="w-7 h-7 text-white" />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Welcome Section */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-8 w-full">
+                <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-10">
+                  <div className="mb-6">
+                    <h2 className="text-3xl font-bold text-gray-900 mb-3">
+                      Welcome to HR Portal
+                    </h2>
+                    <div className="w-12 h-1 bg-gradient-to-r from-blue-500 to-cyan-600 rounded-full"></div>
                   </div>
 
                   <div className="flex items-center gap-4">

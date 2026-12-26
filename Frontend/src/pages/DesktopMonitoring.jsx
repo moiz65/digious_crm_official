@@ -11,6 +11,8 @@ import {
   Monitor, RefreshCw, Search, Sun, Moon, Clock, Image as ImageIcon,
   AlertCircle, X, ChevronLeft, ChevronRight, Users, Eye,
 } from "lucide-react";
+import { getCurrentAttendanceDate } from "../utils/timezone";
+import PageLayout from "../components/PageLayout";
 
 const API_URL = `${config.FULL_API_URL}/desktop-monitor`;
 const POLL_MS = 3000;
@@ -134,6 +136,17 @@ const requestJson = async (url, token, signal, fallback) => {
     throw new Error(result?.message || `${fallback} (${response.status})`);
   }
   return result.data;
+const getMonitoringStatus = (employee) => {
+  const status = employee.monitoringStatus || (employee.isWorking ? "working" : "disconnected");
+  const statuses = {
+    working: { label: "Working now", className: "bg-green-50 text-green-700", dotClassName: "bg-green-500" },
+    idle: { label: "Idle", className: "bg-amber-50 text-amber-700", dotClassName: "bg-amber-500" },
+    break: { label: "On break", className: "bg-amber-50 text-amber-700", dotClassName: "bg-amber-500" },
+    "checked-out": { label: "Checked out", className: "bg-slate-100 text-slate-600", dotClassName: "bg-slate-400" },
+    paused: { label: "Paused", className: "bg-slate-100 text-slate-700", dotClassName: "bg-slate-400" },
+    disconnected: { label: "Disconnected", className: "bg-slate-100 text-slate-500", dotClassName: "bg-slate-400" },
+  };
+  return statuses[status] || statuses.disconnected;
 };
 
 // ─── Small pieces ─────────────────────────────────────────────────────────
@@ -199,6 +212,15 @@ const DesktopMonitoring = () => {
   const [activeTab, setActiveTab] = useState("idle");
   const [reloadKey, setReloadKey] = useState(0);
 
+  const { token } = useAuth();
+  const activeItem = "desktop-monitor";
+  const [employees, setEmployees] = useState([]);
+  const [employeeId, setEmployeeId] = useState("");
+  const [employeeSearch, setEmployeeSearch] = useState("");
+  const [activity, setActivity] = useState(null);
+  const [activityFromDate, setActivityFromDate] = useState(getCurrentAttendanceDate);
+  const [activityToDate, setActivityToDate] = useState(getCurrentAttendanceDate);
+  const [activeActivityTab, setActiveActivityTab] = useState("idle");
   const [loadingEmployees, setLoadingEmployees] = useState(true);
   const [employeesError, setEmployeesError] = useState("");
   // Result is tagged with the request it belongs to, so one employee's data
@@ -218,6 +240,8 @@ const DesktopMonitoring = () => {
       .filter((e) => String(e.status || "").trim().toLowerCase() === "active")
       .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""))),
     [employees],
+  const activeEmployees = employees.filter(
+    (employee) => String(employee.status || "").trim().toLowerCase() === "active",
   );
 
   const filteredEmployees = useMemo(() => {
@@ -402,6 +426,12 @@ const DesktopMonitoring = () => {
         </div>
 
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:p-6">
+    <PageLayout
+      title="Desktop Activity"
+      subtitle="Idle periods and primary display screenshots, recorded after the employee consents"
+      activeItem={activeItem}
+    >
+        <div className="space-y-6">
           {error && (
             <div role="alert" className="a-card flex items-center gap-3 px-4 py-3 text-sm font-medium"
               style={{ borderColor: "var(--s-cancelled)", color: "var(--s-cancelled)" }}>
@@ -554,6 +584,56 @@ const DesktopMonitoring = () => {
                         <Empty icon={AlertCircle} title="Couldn't load activity" text={activityError} />
                         <div className="text-center">
                           <button type="button" className="a-btn" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
+                    <div className="space-y-5 p-5">
+                      <section aria-label="Employee information">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                          Employee details
+                        </h4>
+                        <dl className="mt-3 space-y-3 text-sm">
+                          <div className="flex justify-between gap-3">
+                            <dt className="text-slate-500">Department</dt>
+                            <dd className="text-right font-medium text-slate-800">
+                              {selectedEmployee.department || "Not specified"}
+                            </dd>
+                          </div>
+                          <div className="flex justify-between gap-3">
+                            <dt className="text-slate-500">Employment status</dt>
+                            <dd className="font-medium text-slate-800">{selectedEmployee.status || "Active"}</dd>
+                          </div>
+                        </dl>
+                      </section>
+
+                      <section aria-label="Activity date filter">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                          Attendance date range
+                        </h4>
+                        <div className="mt-3 grid grid-cols-2 gap-3">
+                          <label className="min-w-0">
+                            <span className="mb-1 block text-xs font-medium text-slate-600">From</span>
+                            <input
+                              type="date"
+                              value={activityFromDate}
+                              max={activityToDate || undefined}
+                              onChange={(event) => {
+                                setActivity(null);
+                                setActivityFromDate(event.target.value);
+                              }}
+                              className="w-full min-w-0 rounded-lg border border-slate-200 px-2 py-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                            />
+                          </label>
+                          <label className="min-w-0">
+                            <span className="mb-1 block text-xs font-medium text-slate-600">To</span>
+                            <input
+                              type="date"
+                              value={activityToDate}
+                              min={activityFromDate || undefined}
+                              onChange={(event) => {
+                                setActivity(null);
+                                setActivityToDate(event.target.value);
+                              }}
+                              className="w-full min-w-0 rounded-lg border border-slate-200 px-2 py-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                            />
+                          </label>
                         </div>
                       </div>
                     ) : activeTab === "idle" ? (
@@ -562,6 +642,71 @@ const DesktopMonitoring = () => {
                           <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--s-on_hold) 12%, transparent)" }}>
                             <p className="a-muted text-xs font-semibold">Total idle time</p>
                             <p className="mt-1 text-3xl font-extrabold" style={{ color: "var(--s-on_hold)" }}>{formatDuration(activity?.totalIdleSeconds)}</p>
+
+                      <section
+                        id="employee-activity-panel"
+                        role="tabpanel"
+                        aria-labelledby={activeActivityTab === "idle" ? "idle-activity-tab" : "screenshots-activity-tab"}
+                        className="min-h-32"
+                      >
+                        {!validActivityDateRange ? (
+                          <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
+                            Choose a valid date range to view activity.
+                          </p>
+                        ) : loadingActivity ? (
+                          <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
+                            Loading {activeActivityTab === "idle" ? "idle activity" : "screenshots"}...
+                          </p>
+                        ) : activeActivityTab === "idle" ? (
+                          <div className="space-y-3">
+                            <div className="rounded-xl bg-amber-50 p-4">
+                              <p className="text-xs font-medium text-amber-700">
+                                Unproductive hours in range
+                              </p>
+                              <p className="mt-1 text-2xl font-bold text-amber-900">
+                                {formatDuration(activity?.totalInactivitySeconds)}
+                              </p>
+                              <p className="mt-1 text-xs text-amber-700">
+                                Desktop idle: {formatDuration(activity?.totalIdleSeconds)}
+                                {" · "}
+                                Break duration: {formatDuration(activity?.breakDurationSeconds)}
+                              </p>
+                              <p className="mt-1 text-xs text-amber-700">
+                                {idleEvents.length} idle {idleEvents.length === 1 ? "period" : "periods"}
+                              </p>
+                            </div>
+                            <div className="rounded-xl bg-green-50 p-4">
+                              <p className="text-xs font-medium text-green-700">
+                                Productive hours in range
+                              </p>
+                              <p className="mt-1 text-2xl font-bold text-green-900">
+                                {formatDuration(activity?.productiveSeconds)}
+                              </p>
+                              <p className="mt-1 text-xs text-green-700">
+                                Working time minus breaks and desktop idle
+                              </p>
+                            </div>
+                            <h4 className="mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">
+                              Idle periods
+                            </h4>
+                            {idleEvents.length ? (
+                              <div className="mt-2 divide-y divide-slate-100">
+                                {idleEvents.map((event) => (
+                                  <div key={event.id} className="flex items-center justify-between gap-3 py-2.5">
+                                    <p className="min-w-0 truncate text-xs text-slate-600">
+                                      {formatDate(event.occurredAt)}
+                                    </p>
+                                    <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                                      {formatDuration(event.idleSeconds)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
+                                No idle periods recorded for this date range.
+                              </p>
+                            )}
                           </div>
                           <div className="a-surface2 rounded-xl p-4">
                             <p className="a-muted text-xs font-semibold">Idle periods</p>
@@ -630,6 +775,28 @@ const DesktopMonitoring = () => {
               <button type="button" className="a-btn !p-2" aria-label="Previous screenshot"
                 disabled={previewIndex <= 0 || previewLoadingId !== null} onClick={() => stepPreview(-1)}>
                 <ChevronLeft size={16} />
+        </div>
+
+      {previewUrl && preview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Screenshot preview"
+          className="fixed inset-0 z-[11000] flex items-center justify-center bg-slate-950/80 p-4"
+          onClick={() => { setPreview(null); setPreviewUrl(""); }}
+        >
+          <div
+            className="max-h-full max-w-6xl rounded-xl bg-white p-4 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-4">
+              <p className="text-sm font-medium text-slate-700">{formatDate(preview.capturedAt)}</p>
+              <button
+                type="button"
+                onClick={() => { setPreview(null); setPreviewUrl(""); }}
+                className="rounded-lg px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Close
               </button>
               <button type="button" className="a-btn !p-2" aria-label="Next screenshot"
                 disabled={previewIndex < 0 || previewIndex >= screenshots.length - 1 || previewLoadingId !== null} onClick={() => stepPreview(1)}>
@@ -646,7 +813,7 @@ const DesktopMonitoring = () => {
           </div>
         </div>
       )}
-    </div>
+    </PageLayout>
   );
 };
 

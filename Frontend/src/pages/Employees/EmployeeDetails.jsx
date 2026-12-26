@@ -55,6 +55,7 @@ const Attendance = () => {
   const [employeeId, setEmployeeId] = useState(null);
 
   // Load logged-in employee ID
+  
   useEffect(() => {
     const loadEmployeeId = () => {
       try {

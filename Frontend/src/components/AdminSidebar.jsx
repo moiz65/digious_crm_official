@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { NotificationBell } from './Notifications';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { confirmDialog } from '../utils/confirm';
 import { useTheme } from '../utils/theme';
@@ -18,6 +21,8 @@ import {
   Sun,
   Moon,
   X,
+  LogOut,
+  Megaphone
 } from 'lucide-react';
 
 /**
@@ -98,6 +103,8 @@ const AdminSidebar = ({
     { id: 'applications', icon: FileText, label: 'Applications', path: '/admin/applications' },
     { id: 'memos', icon: FileText, label: 'Memos', path: '/admin/memos' },
     { id: 'activity', icon: Activity, label: 'Activity', path: '/admin/activity' },
+    { id: 'announcements', icon: Megaphone, label: 'Announcements', path: '/announcements' },
+    { id: 'activity', icon: Activity, label: 'Activity', path: '/admin/activity' }
   ];
 
   const displayName = user?.name || user?.username || user?.email || 'Admin';
@@ -237,6 +244,46 @@ const AdminSidebar = ({
           </span>
           {!isCollapsedView && (
             <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>Digious CRM</span>
+  return (
+    <>
+      {/* Mobile Overlay */}
+      {!isCollapsed && (
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
+          onClick={() => setIsCollapsed(true)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <div className={`
+        fixed lg:static inset-y-0 left-0 z-50
+        bg-blue-50/80 backdrop-blur-md border-r border-blue-200/40
+        transition-all duration-500 ease-in-out
+        flex flex-col pr-2
+        ${isCollapsed ? '-translate-x-full lg:translate-x-0 lg:w-20' : 'translate-x-0 w-64'}
+        shadow-xl shadow-blue-500/10
+      `}>
+        
+        {/* User Profile */}
+        <div className="p-4 border-b border-blue-200/40">
+          {!isCollapsed ? (
+            <div className="flex items-center space-x-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-red-500/30">
+                {String(user?.name || user?.username || user?.email || 'Admin').charAt(0).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-800 truncate">{user?.name || user?.email || 'Admin'}</p>
+                <p className="text-xs text-slate-500 truncate">Administrator</p>
+              </div>
+              <NotificationBell />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center space-y-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-red-500/30">
+                {String(user?.name || user?.username || user?.email || 'Admin').charAt(0).toUpperCase()}
+              </div>
+              <NotificationBell />
+            </div>
           )}
         </div>
 

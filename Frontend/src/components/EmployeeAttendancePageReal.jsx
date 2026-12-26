@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { endpoints } from '../config/api';
 import { getPakistanTimeString } from '../utils/timezone';
+import { emitDesktopMonitorEvent, DESKTOP_MONITOR_EVENTS } from '../utils/desktopMonitoringEvents';
 import {
   Clock, LogIn, LogOut, Coffee, Calendar, AlertCircle, CheckCircle,
   TrendingUp, Users, Download, Filter, RefreshCw, Cigarette, Utensils,
@@ -117,6 +118,7 @@ export function EmployeeAttendancePage() {
       if (data.success) {
         toast.success('Check In Successful');
         setCheckedIn(true);
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_IN);
         fetchTodayAttendance();
       } else {
         toast.error(data.message);
@@ -149,6 +151,7 @@ export function EmployeeAttendancePage() {
       if (data.success) {
         toast.success('Check Out Successful');
         setCheckedOut(true);
+        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_OUT);
         fetchTodayAttendance();
       } else {
         toast.error(data.message);
@@ -210,7 +213,7 @@ export function EmployeeAttendancePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 p-8">
-      <div className="max-w-7xl mx-auto">
+      <div className="w-full ">
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-gray-900 flex items-center gap-3 mb-2">

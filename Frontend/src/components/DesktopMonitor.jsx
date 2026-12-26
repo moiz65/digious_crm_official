@@ -4,10 +4,11 @@ import { ChevronLeft, ChevronRight, Monitor } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { config } from "../config/api";
 import { blurScreenshot } from "../utils/blurScreenshot";
+import { DESKTOP_MONITOR_EVENTS } from "../utils/desktopMonitoringEvents";
 
 const CONSENT_VERSION = "desktop-monitor-v2";
 const IDLE_THRESHOLD_SECONDS = 3 * 60;
-const SCREENSHOT_INTERVAL_MS = 3 * 60 * 1000;
+const SCREENSHOT_INTERVAL_MS = 15 * 60 * 1000;
 const ACTIVITY_CHECK_INTERVAL_MS = 15 * 1000;
 const SENSITIVE_PATHS = /^\/(login|change-password|forgot-password|verify-otp)(\/|$)/;
 const PUBLIC_PATHS = /^\/(login|signup|change-password|forgot-password|verify-otp|unauthorized)(\/|$)/;
@@ -27,7 +28,9 @@ const requestJson = async (url, token, options = {}) => {
     });
     const result = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(result?.message || `Monitoring request failed (${response.status})`);
+      const requestError = new Error(result?.message || `Monitoring request failed (${response.status})`);
+      requestError.status = response.status;
+      throw requestError;
     }
     return result;
   } catch (error) {
@@ -54,21 +57,32 @@ const DesktopMonitor = () => {
   );
   const [sessionId, setSessionId] = useState(null);
   const [idle, setIdle] = useState(false);
+  const [attendanceStatus, setAttendanceStatus] = useState("paused");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [lastCapture, setLastCapture] = useState(null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const idleSinceRef = useRef(null);
+  const attendanceStatusRef = useRef("paused");
   const checkingRef = useRef(false);
   const startedRef = useRef(false);
+  const sessionIdRef = useRef(null);
+  const startSessionRef = useRef(null);
+  const stopSessionRef = useRef(null);
   const lastTokenRef = useRef(token);
 
   if (token) lastTokenRef.current = token;
+
+  const updateAttendanceStatus = useCallback((status) => {
+    attendanceStatusRef.current = status;
+    setAttendanceStatus(status);
+  }, []);
 
   const startSession = useCallback(async () => {
     if (!token || !employeeId) {
       throw new Error("Please sign in again before enabling desktop monitoring.");
     }
+    if (sessionIdRef.current) return sessionIdRef.current;
     const result = await requestJson(
       `${config.FULL_API_URL}/desktop-monitor/sessions`,
       token,
@@ -77,10 +91,13 @@ const DesktopMonitor = () => {
         body: JSON.stringify({ consentVersion: CONSENT_VERSION }),
       },
     );
+    sessionIdRef.current = result.data.sessionId;
     setSessionId(result.data.sessionId);
+    updateAttendanceStatus("working");
     setConsented(true);
     setError("");
-  }, [employeeId, token]);
+    return result.data.sessionId;
+  }, [employeeId, token, updateAttendanceStatus]);
 
   useEffect(() => {
     if (!bridge || !employeeId || !isMonitoringSurface) return undefined;
@@ -184,7 +201,24 @@ const DesktopMonitor = () => {
           }
         }
       } catch (monitorError) {
-        if (active) setError(monitorError.message || "Desktop Monitoring request failed.");
+        if (active && [404, 409].includes(monitorError.status)) {
+          sessionIdRef.current = null;
+          setSessionId(null);
+          setIdle(false);
+          idleSinceRef.current = null;
+          startedRef.current = false;
+          localStorage.setItem(enabledKey, "false");
+          if (!["break", "checked-out"].includes(attendanceStatusRef.current)) {
+            updateAttendanceStatus(
+              monitorError.status === 409
+                ? (monitorError.message.toLowerCase().includes("checked out") ? "checked-out" : "break")
+                : "paused",
+            );
+          }
+          setError("");
+        } else if (active) {
+          setError(monitorError.message || "Desktop Monitoring request failed.");
+        }
       } finally {
         checkingRef.current = false;
       }
@@ -197,7 +231,7 @@ const DesktopMonitor = () => {
       window.clearInterval(timer);
       checkingRef.current = false;
     };
-  }, [bridge, isMonitoringSurface, sessionId, token]);
+  }, [bridge, enabledKey, isMonitoringSurface, sessionId, token, updateAttendanceStatus]);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -242,6 +276,7 @@ const DesktopMonitor = () => {
       },
       ...(currentSession ? { body: JSON.stringify({ reason: "disconnected" }) } : {}),
     }).catch((stopError) => console.error("Could not close desktop monitoring session", stopError));
+    sessionIdRef.current = null;
     setSessionId(null);
     return undefined;
   }, [sessionId, token]);
@@ -302,9 +337,12 @@ const DesktopMonitor = () => {
           { method: "POST" },
         );
       }
+      sessionIdRef.current = null;
       setSessionId(null);
       setIdle(false);
       idleSinceRef.current = null;
+      startedRef.current = false;
+      updateAttendanceStatus(reason === "break" ? "break" : reason === "checked-out" ? "checked-out" : "paused");
       startedRef.current = false;
       if (withdrawConsent) {
         localStorage.removeItem(consentKey);
@@ -315,11 +353,100 @@ const DesktopMonitor = () => {
         localStorage.setItem(enabledKey, "false");
       }
     } catch (stopError) {
-      setError(stopError.message);
+      if (stopError.status === 404) {
+        sessionIdRef.current = null;
+        setSessionId(null);
+        setIdle(false);
+        idleSinceRef.current = null;
+        startedRef.current = false;
+        updateAttendanceStatus(reason === "break" ? "break" : reason === "checked-out" ? "checked-out" : "paused");
+        setError("");
+      } else {
+        setError(stopError.message);
+      }
     } finally {
       setBusy(false);
     }
   };
+
+  startSessionRef.current = startSession;
+  stopSessionRef.current = stopSession;
+
+  useEffect(() => {
+    if (!bridge || !employeeId || !token) return undefined;
+
+    const stopForBreak = () => {
+      localStorage.setItem(enabledKey, "false");
+      updateAttendanceStatus("break");
+      stopSessionRef.current?.(false, "break");
+    };
+    const startForWork = () => {
+      const hasConsent = localStorage.getItem(consentKey) === CONSENT_VERSION;
+      if (!hasConsent) return;
+      localStorage.setItem(enabledKey, "true");
+      updateAttendanceStatus("working");
+      startSessionRef.current?.().catch((startError) => setError(startError.message));
+    };
+    const stopForCheckout = () => {
+      localStorage.setItem(enabledKey, "false");
+      updateAttendanceStatus("checked-out");
+      stopSessionRef.current?.(false, "checked-out");
+    };
+
+    window.addEventListener(DESKTOP_MONITOR_EVENTS.BREAK_STARTED, stopForBreak);
+    window.addEventListener(DESKTOP_MONITOR_EVENTS.BREAK_ENDED, startForWork);
+    window.addEventListener(DESKTOP_MONITOR_EVENTS.CHECKED_IN, startForWork);
+    window.addEventListener(DESKTOP_MONITOR_EVENTS.CHECKED_OUT, stopForCheckout);
+    return () => {
+      window.removeEventListener(DESKTOP_MONITOR_EVENTS.BREAK_STARTED, stopForBreak);
+      window.removeEventListener(DESKTOP_MONITOR_EVENTS.BREAK_ENDED, startForWork);
+      window.removeEventListener(DESKTOP_MONITOR_EVENTS.CHECKED_IN, startForWork);
+      window.removeEventListener(DESKTOP_MONITOR_EVENTS.CHECKED_OUT, stopForCheckout);
+    };
+  }, [bridge, consentKey, enabledKey, employeeId, token, updateAttendanceStatus]);
+
+  useEffect(() => {
+    if (!bridge || !employeeId || !token) return undefined;
+    let active = true;
+
+    const syncWithAttendance = async () => {
+      const hasConsent = localStorage.getItem(consentKey) === CONSENT_VERSION;
+      if (!hasConsent) return;
+      try {
+        const [todayResponse, breaksResponse] = await Promise.all([
+          fetch(`${config.FULL_API_URL}/attendance/today/${employeeId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }).then((response) => response.json()),
+          fetch(`${config.FULL_API_URL}/attendance/ongoing-breaks/${employeeId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }).then((response) => response.json()),
+        ]);
+        if (!active) return;
+        const isCheckedIn = todayResponse?.success && todayResponse.isCheckedIn;
+        const isOnBreak = breaksResponse?.success && Array.isArray(breaksResponse.data)
+          && breaksResponse.data.length > 0;
+        updateAttendanceStatus(isOnBreak ? "break" : isCheckedIn ? "working" : "checked-out");
+
+        if (!isCheckedIn || isOnBreak) {
+          if (sessionIdRef.current) {
+            localStorage.setItem(enabledKey, "false");
+            await stopSessionRef.current?.(false, isOnBreak ? "break" : "checked-out");
+          }
+        } else if (localStorage.getItem(enabledKey) !== "false") {
+          await startSessionRef.current?.();
+        }
+      } catch (syncError) {
+        console.error("Could not sync desktop monitoring with attendance:", syncError);
+      }
+    };
+
+    syncWithAttendance();
+    const timer = window.setInterval(syncWithAttendance, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [bridge, consentKey, enabledKey, employeeId, token, updateAttendanceStatus]);
 
   if (!bridge || !isAuthenticated || !isMonitoringSurface || !token || !employeeId) return null;
 
@@ -466,7 +593,13 @@ const DesktopMonitor = () => {
                     }}
                   />
                 </span>
-                {sessionId ? (idle ? "Idle" : "Working") : "Paused"}
+                {sessionId
+                  ? (idle ? "Idle" : "Working")
+                  : attendanceStatus === "break"
+                    ? "On break"
+                    : attendanceStatus === "checked-out"
+                      ? "Checked out"
+                      : "Paused"}
               </span>
               {lastCapture && ` · Last screenshot ${lastCapture.toLocaleTimeString()}`}
             </div>

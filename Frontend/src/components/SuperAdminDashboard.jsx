@@ -94,6 +94,10 @@ const getDuration = (startTime) => {
   const diff = Math.floor((Date.now() - start) / 60000);
   return diff < 60 ? `${diff}m` : `${Math.floor(diff / 60)}h ${diff % 60}m`;
 };
+import { useLocation, useNavigate } from "react-router-dom";
+import { endpoints } from "../config/api";
+import toast from "react-hot-toast";
+import BirthdayCard from "./BirthdayCard";
 
 export function SuperAdminDashboard() {
   const { theme, isDark } = useTheme();
@@ -476,6 +480,53 @@ export function SuperAdminDashboard() {
                       </svg>
                       <span className="absolute inset-0 flex items-center justify-center text-2xl font-bold tabular-nums">
                         {ratePercent}%
+      <div className="w-full px-8 py-6">
+        <div className="mb-8">
+          <div className="rounded-3xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 p-6 text-white shadow-xl border border-indigo-500/30">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-white/15 rounded-2xl backdrop-blur-sm">
+                  <Sparkles className="h-7 w-7 text-white" />
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-[0.25em] text-indigo-100/80">Welcome</p>
+                  <h2 className="text-3xl font-bold mt-1">{greeting}</h2>
+                  <p className="text-indigo-100 mt-1 text-sm">
+                    Welcome to the Super Admin dashboard. Your organization overview is ready.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-sm font-medium border border-white/10">
+                <ShieldCheck className="h-4 w-4 text-emerald-300" />
+                Super Admin Access
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* KPI Cards Row */}
+        <div className="relative">
+          {/* Toggle Button for Values */}
+          {/* Cards Grid */}
+          <BirthdayCard />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+            {/* Active Employees Card */}
+            <div className="group bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden">
+              <div className="p-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-3 bg-blue-50 rounded-xl group-hover:bg-blue-100 transition">
+                      <Users className="h-6 w-6 text-blue-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-slate-600 font-medium">
+                        Active Employees
+                      </h3>
+                      <span className="text-xl font-bold text-slate-800">
+                        {visibleValues.activeEmployees
+                          ? dashboardData.totalActiveEmployees
+                          : "*****"}
                       </span>
                     </div>
                     <p className={`max-w-[7rem] text-sm font-semibold ${T.hero.sub}`}>Attendance today</p>

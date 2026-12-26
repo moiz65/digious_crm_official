@@ -21,9 +21,41 @@ const Employee_onboarding_compo = () => {
   const [loadingRoles, setLoadingRoles] = useState(false);
 
 
-  // Fetch roles on component mount
+  // Fetch roles, org lists, and allowed email domains on mount
   useEffect(() => {
     fetchRoles();
+
+    const token = localStorage.getItem("token") || localStorage.getItem("authToken") || "";
+    const loadNames = async (url, fallback, setter) => {
+      try {
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.data)) {
+          throw new Error(data.message || "Failed to load options");
+        }
+        setter(data.data.map((row) => row.name).filter(Boolean));
+      } catch (error) {
+        console.error(error);
+        setter(fallback);
+      }
+    };
+
+    loadNames(endpoints.settings.departments, FALLBACK_DEPARTMENTS, setDepartments);
+    loadNames(endpoints.settings.designations, FALLBACK_DESIGNATIONS, setDesignations);
+    loadNames(endpoints.settings.subDepartments, FALLBACK_SUB_DEPARTMENTS, setSubDepartments);
+
+    fetch(endpoints.settings.companyPublic)
+      .then((response) => response.json())
+      .then((data) => {
+        const domains = String(data?.data?.allowed_email_domains || "")
+          .split(",")
+          .map((part) => part.trim().toLowerCase().replace(/^@/, ""))
+          .filter(Boolean);
+        if (domains.length) setAllowedDomains(domains);
+      })
+      .catch((error) => console.error(error));
   }, []);
 
   const fetchRoles = async () => {
@@ -46,7 +78,7 @@ const Employee_onboarding_compo = () => {
     }
   };
 
-  const departments = [
+  const FALLBACK_DEPARTMENTS = [
     "HR",
     "Sales",
     "Supporting Staff",
@@ -54,7 +86,7 @@ const Employee_onboarding_compo = () => {
     "Digital Marketing",
     "Operations",
   ];
-  const designations = [
+  const FALLBACK_DESIGNATIONS = [
     "Internee",
     "Operations Manager",
     "Sr. Sales Executive",
@@ -78,7 +110,7 @@ const Employee_onboarding_compo = () => {
     "Jr.Developer",
   ];
 
-  const subDepartments = [
+  const FALLBACK_SUB_DEPARTMENTS = [
     "Design - Sales",
     "Sales Team",
     "Bidding",
@@ -97,8 +129,14 @@ const Employee_onboarding_compo = () => {
     "Administration",
   ];
 
+  const [departments, setDepartments] = useState(FALLBACK_DEPARTMENTS);
+  const [designations, setDesignations] = useState(FALLBACK_DESIGNATIONS);
+  const [subDepartments, setSubDepartments] = useState(FALLBACK_SUB_DEPARTMENTS);
+  const [allowedDomains, setAllowedDomains] = useState(["digioussolutions.com"]);
+
   const [formData, setFormData] = useState({
     employeeId: '',
+    device_user_id: '',
     name: '',
     email: '',
     password: 'karachi123',
@@ -293,8 +331,10 @@ const Employee_onboarding_compo = () => {
 
       if (!formData.name.trim()) newErrors.name = 'Name is required';
       if (!formData.email.trim()) newErrors.email = 'Email is required';
-      // Email must be @digioussolutions.com
-      if (formData.email && !formData.email.endsWith('@digioussolutions.com')) newErrors.email = 'Email must be @digioussolutions.com';
+      const emailDomain = (formData.email.split('@')[1] || '').toLowerCase();
+      if (formData.email && !allowedDomains.includes(emailDomain)) {
+        newErrors.email = `Email must use an allowed domain (${allowedDomains.map((domain) => `@${domain}`).join(', ')})`;
+      }
       if (!formData.phone.trim()) newErrors.phone = 'Phone is required';
       if (!formData.address.trim()) newErrors.address = 'Address is required';
       if (!formData.emergencyContactName.trim()) newErrors.emergencyContactName = 'Contact person name is required';
@@ -373,6 +413,7 @@ const Employee_onboarding_compo = () => {
     const employeeDataForBackend = {
       // Basic info
       employeeId: `${EMPLOYEE_ID_PREFIX}-${String(formData.employeeId).padStart(ID_PADDING_LENGTH, '0')}`,
+      device_user_id: formData.device_user_id?.trim() || null,
       name: formData.name,
       email: formData.email,
       roleId: formData.selectedRole || null,
@@ -439,6 +480,7 @@ const Employee_onboarding_compo = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
         },
         body: JSON.stringify(employeeDataForBackend),
       });
@@ -896,8 +938,6 @@ const Employee_onboarding_compo = () => {
                       {/* Error message */}
                       {errors.employeeId && <p className="text-red-500 text-sm mt-1">{errors.employeeId}</p>}
 
-
-
                       {/* Generating indicator */}
                       {isGeneratingId && (
                         <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
@@ -907,6 +947,18 @@ const Employee_onboarding_compo = () => {
                           </p>
                         </div>
                       )}
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-3">Device user ID</label>
+                      <input
+                        type="text"
+                        name="device_user_id"
+                        value={formData.device_user_id}
+                        onChange={handleInputChange}
+                        placeholder="ZKTeco user id"
+                        className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
                     </div>
 
                     <div>
@@ -929,15 +981,31 @@ const Employee_onboarding_compo = () => {
                         <input
                           type="text"
                           name="email"
-                          value={formData.email.replace('@digioussolutions.com', '')}
+                          value={formData.email.includes('@') ? formData.email.slice(0, formData.email.lastIndexOf('@')) : formData.email}
                           onChange={(e) => {
                             const emailPart = e.target.value.replace(/[^a-zA-Z0-9.]/g, '');
-                            setFormData({ ...formData, email: emailPart ? `${emailPart}@digioussolutions.com` : '' });
+                            const currentDomain = (formData.email.split('@')[1] || '').toLowerCase();
+                            const domain = allowedDomains.includes(currentDomain) ? currentDomain : allowedDomains[0];
+                            setFormData({ ...formData, email: emailPart ? `${emailPart}@${domain}` : '' });
                           }}
                           placeholder="Name"
                           className="flex-1 px-4 py-3 bg-white focus:outline-none text-gray-900"
                         />
-                        <span className="px-4 py-3 bg-blue-50 border-l border-gray-300 text-gray-700 font-semibold text-sm">@digioussolutions.com</span>
+                        <select
+                          aria-label="Email domain"
+                          value={allowedDomains.includes((formData.email.split('@')[1] || '').toLowerCase()) ? formData.email.split('@')[1].toLowerCase() : allowedDomains[0]}
+                          onChange={(e) => {
+                            const local = formData.email.includes('@')
+                              ? formData.email.slice(0, formData.email.lastIndexOf('@'))
+                              : formData.email;
+                            setFormData({ ...formData, email: local ? `${local}@${e.target.value}` : '' });
+                          }}
+                          className="px-3 py-3 bg-blue-50 border-l border-gray-300 text-gray-700 font-semibold text-sm focus:outline-none"
+                        >
+                          {allowedDomains.map((domain) => (
+                            <option key={domain} value={domain}>@{domain}</option>
+                          ))}
+                        </select>
                       </div>
                       {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
                     </div>

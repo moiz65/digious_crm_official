@@ -1,3 +1,4 @@
+import { NotificationBell } from './Notifications';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -9,7 +10,6 @@ import {
   User,
   FileText,
   Wallet,
-  Bell,
   LogOut,
   ChevronsLeft,
   ChevronsRight,
@@ -21,6 +21,7 @@ import {
   Sun,
   Moon,
   X,
+  Megaphone
 } from 'lucide-react';
 
 /**
@@ -136,6 +137,52 @@ const EmployeeSidebar = ({
     ],
     [user?.department, isOpsManager],
   );
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
+
+  const menuItems = useMemo(() => [
+    {
+      id: 'dashboard',
+      icon: LayoutDashboard,
+      label: 'My Dashboard',
+      path: user?.designation?.trim().toLowerCase() === 'operations manager'
+        ? '/operations-manager/dashboard'
+        : '/employee/dashboard',
+      children: user?.designation?.trim().toLowerCase() === 'operations manager'
+        ? [{ id: 'my-attendance', icon: Calendar, label: 'My Attendance', path: '/employee/dashboard' }]
+        : []
+    },
+    { id: 'attendance', icon: Calendar, label: 'Attendance', path: '/employee/attendance' },
+    { id: 'profile', icon: User, label: 'My Profile', path: '/employee/profile' },
+    // Sales menu only visible for Sales department employees
+    ...(user?.department === 'Sales' ? [{ id: 'sales', icon: DollarSign, label: 'Sales', path: '/employee/sales' }] : []),
+    ...(user?.designation?.trim().toLowerCase() === 'operations manager'
+      ? [
+        { id: 'expenses', icon: Wallet, label: 'Expense', path: '/operations-manager/expenses' },
+        { id: 'desktop-monitor', icon: Monitor, label: 'Desktop Monitor', path: '/operations-manager/desktop-monitor' }
+      ]
+      : []),
+    { id: 'corrections', icon: ClipboardCheck, label: 'Corrections', path: '/employee/attendance-corrections' },
+    { id: 'applications', icon: FileText, label: 'Applications', path: '/employee/applications' },
+    { id: 'memos', icon: FileText, label: 'Memos', path: '/employee/memos' },
+    { id: 'announcements', icon: Megaphone, label: 'Announcements', path: '/announcements' },
+    { id: 'payroll', icon: Wallet, label: 'My Payroll', path: '/employee/payroll' },
+    { id: 'advances', icon: Banknote, label: 'Advances & Loans', path: '/employee/advances' },
+    // { id: 'settings', icon: FileText, label: 'Settings', path: '/employee/settings' }
+  ], [user?.department, user?.designation]);
+
+  // Detect mobile screen
+  useEffect(() => {
+    const handleResize = () => {
+      const mobile = window.innerWidth < 1024;
+      setIsMobile(mobile);
+      if (!mobile) {
+        // On desktop, ensure sidebar is visible
+        setIsCollapsed(false);
+      } else {
+        // On mobile, collapse by default
+        setIsCollapsed(true);
+      }
+    };
 
   const groups = GROUP_ORDER.map((name) => ({
     name,
@@ -157,6 +204,13 @@ const EmployeeSidebar = ({
   useEffect(() => {
     menuItems.forEach((item) => {
       if (item.path && location.pathname === item.path) setActiveItem(item.id);
+    const currentPath = location.pathname;
+    
+    // Check menu items
+    menuItems.flatMap(item => [item, ...(item.children || [])]).forEach(item => {
+      if (item.path && currentPath === item.path) {
+        setActiveItem(item.id);
+      }
     });
   }, [location.pathname, menuItems, setActiveItem]);
 
@@ -219,6 +273,43 @@ const EmployeeSidebar = ({
     const dx = e.changedTouches[0].clientX - touchStartX.current;
     touchStartX.current = null;
     if (dx < -60) setDrawerOpen(false);
+
+  const isItemActive = (item) => {
+    const currentItem = menuItems.flatMap(menuItem => [menuItem, ...(menuItem.children || [])])
+      .find(menuItem => menuItem.path === location.pathname);
+    return currentItem ? currentItem.id === item.id : activeItem === item.id;
+  };
+
+  const renderMenuItem = (item, isChild = false) => {
+    const Icon = item.icon;
+    const active = isItemActive(item);
+
+    return (
+      <button
+        key={item.id}
+        onClick={() => handleNavigation(item)}
+        className={`
+          w-full flex items-center rounded-xl px-4 py-3 text-sm font-medium transition-all duration-300 relative
+          backdrop-blur-sm border
+          ${active
+            ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg shadow-blue-500/30 border-transparent transform -translate-y-0.5'
+            : 'bg-white/60 text-slate-700 border-blue-200/40 hover:bg-white/80 hover:border-blue-300 hover:shadow-md'
+          }
+          ${(isCollapsed && !isMobile) ? 'justify-center' : 'justify-start'}
+          ${isChild && (!isCollapsed || isMobile) ? 'pl-6' : ''}
+        `}
+        title={item.label}
+        aria-current={active ? 'page' : undefined}
+      >
+        <Icon className={`h-5 w-5 flex-shrink-0 ${(isCollapsed && !isMobile) ? '' : 'mr-3'} ${active ? 'text-white' : 'text-blue-500'}`} />
+        {(!isCollapsed || isMobile) && (
+          <span className="font-semibold text-left">{item.label}</span>
+        )}
+        {isCollapsed && !isMobile && active && (
+          <span className="absolute -right-1 top-1/2 transform -translate-y-1/2 w-1.5 h-8 bg-blue-500 rounded-l shadow-lg"></span>
+        )}
+      </button>
+    );
   };
 
   /* ----------------------------- pieces ---------------------------- */
@@ -303,6 +394,26 @@ const EmployeeSidebar = ({
                 <p className={`truncate text-sm font-semibold ${s.name}`}>{displayName}</p>
                 <p className={`truncate text-xs ${s.sub}`}>{user?.designation || 'Employee'}</p>
               </div>
+        {/* User Profile */}
+        <div className={`p-4 border-b border-blue-200/40 ${isMobile ? 'pt-16' : ''}`}>
+          {!isCollapsed || isMobile ? (
+            <div className="flex items-center space-x-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-blue-500/30">
+                {String(user?.name || user?.username || user?.email || 'Employee').charAt(0).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-800 truncate">{user?.name || user?.email || 'Employee'}</p>
+                <p className="text-xs text-slate-500 truncate">Employee</p>
+              </div>
+              <NotificationBell />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center space-y-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-blue-500/30">
+                {String(user?.name || user?.username || user?.email || 'Employee').charAt(0).toUpperCase()}
+              </div>
+              <NotificationBell />
+              {/* Desktop Expand Button (only visible when collapsed) */}
               <button
                 title="Notifications"
                 className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition ${s.ghost}`}
@@ -346,6 +457,19 @@ const EmployeeSidebar = ({
                 );
               })}
             </div>
+        {/* Navigation Menu */}
+        <nav className="flex-1 overflow-y-auto py-6">
+          <div className="space-y-2 px-4">
+            {menuItems.map((item) => (
+              <div key={item.id}>
+                {renderMenuItem(item)}
+                {item.children?.length > 0 && (
+                  <div className={`mt-2 space-y-2 ${(!isCollapsed || isMobile) ? 'ml-4' : ''}`}>
+                    {item.children.map(child => renderMenuItem(child, true))}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         ))}
       </nav>

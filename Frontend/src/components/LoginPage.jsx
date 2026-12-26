@@ -380,6 +380,35 @@ const LoginPage = () => {
               </button>
             </form>
           </div>
+            </div>
+
+            {process.env.REACT_APP_SHOW_DEMO_CREDENTIALS === 'true' && (
+              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                <h4 className="text-sm font-semibold text-blue-900 mb-2">Demo Credentials:</h4>
+                <div className="text-xs text-blue-700 space-y-1">
+                  <p><span className="font-medium">Super Admin:</span> superadmin@demo.com / Karachi123</p>
+                  <p><span className="font-medium">HR:</span> hr@demo.com / Karachi123</p>
+                  <p><span className="font-medium">Employee:</span> emp@demo.com / Karachi123</p>
+                </div>
+              </div>
+            )}
+          </form>
+
+          {/* Sign Up Link */}
+          {/* <div className="mt-8 text-center">
+            <p className="text-gray-600 text-sm">
+              Don't have an account?{' '}
+              <Link 
+                to="/signup" 
+                className="font-medium text-[#349dff] hover:text-[#1e87e6] transition duration-200 inline-flex items-center"
+              >
+                Create account
+                <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                </svg>
+              </Link>
+            </p>
+          </div> */}
         </div>
 
         <footer className="text-center text-sm text-slate-500 dark:text-slate-400">

@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { NotificationBell } from './Notifications';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { confirmDialog } from '../utils/confirm';
@@ -8,7 +10,6 @@ import {
   Users,
   Calendar,
   FileText,
-  Bell,
   LogOut,
   UserCheck,
   BarChart3,
@@ -22,6 +23,11 @@ import {
   Moon,
   X,
   DollarSign,
+  Shield,
+  UserRoundCog,
+  Database,
+  DollarSign,
+  Megaphone
 } from 'lucide-react';
 
 /**
@@ -192,6 +198,42 @@ const HrSidebar = ({
   };
 
   const isSubItemActive = (sub) => activeItem === sub.id || location.pathname === sub.path;
+  const menuItems = [
+    { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard', path: '/hr/dashboard' },
+    { id: 'employees', icon: Users, label: 'Employees', path: '/hr/employee-management' },
+    { id: 'desktop-monitor', icon: BarChart3, label: 'Desktop Monitor', path: '/hr/desktop-monitor' },
+    {
+      id: 'attendance',
+      icon: UserCheck,
+      label: 'Attendance',
+      hasSubmenu: true,
+      submenu: [
+        // { id: 'manage-attendance', label: 'Manage Attendance', path: '/hr/attendance', icon: Settings },
+        { id: 'my-attendance', label: 'My Attendance', path: '/hr/my-attendance', icon: User },
+        // { id: 'attendance-adjustment', label: 'Adjustment', path: '/hr/attendance-adjustment', icon: BarChart3 },
+        { id: 'attendance-corrections', label: 'Corrections', path: '/hr/attendance-corrections', icon: FileText }
+      ]
+    },
+    { id: 'applicationmemos', icon: Calendar, label: 'Applications', path: '/hr/applications-memos' },
+    { id: 'memos', icon: FileText, label: 'Memos', path: '/hr/memos' },
+    { id: 'announcements', icon: Megaphone, label: 'Announcements', path: '/announcements' },
+    { id: 'profile', icon: User, label: 'My Profile', path: '/employee/hr/profile' },
+    { id: 'payroll', icon: DollarSign, label: 'My Payroll', path: '/employee/hr/payroll' },
+    // { id: 'applications', icon: FileText, label: 'Applications & Memos', path: '/hr/applications' },
+    // { id: 'reports', icon: BarChart3, label: 'Reports', path: '/hr/reports-management' },
+    // {
+    //   id: 'settings',
+    //   icon: Settings,
+    //   label: 'Settings',
+    //   hasSubmenu: true,
+    //   submenu: [
+    //     { id: 'user-roles', label: 'User Roles', icon: Shield, path: '/hr/user-roles' },
+    //     // { id: 'system-config', label: 'System Configuration', icon: Database, path: '/hr/system-config' },
+    //     { id: 'role-management', label: 'Role Management', icon: UserRoundCog, path: '/hr/role-management' },
+    //     { id: 'hr-settings', label: 'HR Settings', icon: Settings, path: '/hr/settings' },
+    //   ]
+    // },
+  ];
 
   const toggleSubmenu = (itemId) => {
     if (collapsed) return; // no submenu expansion in icon-only rail
@@ -342,6 +384,26 @@ const HrSidebar = ({
                 <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
               </button>
             </>
+        {/* User Profile */}
+        <div className={`p-4 border-b border-blue-200/40 ${isMobile ? 'pt-16' : ''}`}>
+          {!isCollapsed || isMobile ? (
+            <div className="flex items-center space-x-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-blue-500/30">
+                {String(user?.name || user?.username || user?.email || 'HR').charAt(0).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-800 truncate">{user?.name || user?.email || 'HR Manager'}</p>
+                <p className="text-xs text-slate-500 truncate">HR Manager</p>
+              </div>
+              <NotificationBell />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center space-y-3">
+              <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-blue-500/30">
+                {String(user?.name || user?.username || user?.email || 'HR').charAt(0).toUpperCase()}
+              </div>
+              <NotificationBell />
+            </div>
           )}
         </div>
       </div>

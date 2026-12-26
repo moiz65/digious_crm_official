@@ -40,5 +40,17 @@ coverage/
 
 Official_CRM_Database.sql
 
+# Live production data exports (PII) — do not commit
+live_export/
+
+# Local security-audit privilege probe (do not commit)
+private_audit/
+
+# Local planning / dynamism audit artifacts (do not commit)
+artifacts/
+
+# Local start script (do not commit)
+run-dev.sh
+
 Backend/uploads/chat
 Backend/private_uploads/desktop-monitor
