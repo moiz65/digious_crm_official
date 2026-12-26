@@ -3,10 +3,11 @@ import Sidebar from "../../components/Sidebar";
 import EmployeeSidebar from "../../components/EmployeeSidebar";
 import { useAuth } from "../../context/AuthContext";
 import { confirmDialog } from "../../utils/confirm";
+import { useTheme, tokens } from "../../utils/theme";
+import { DashboardHeader } from "../../components/DashboardComponents";
 import {
   DollarSign,
   Search,
-  Filter,
   Plus,
   Edit,
   Trash2,
@@ -23,13 +24,19 @@ import {
   XCircle,
   LayoutList,
   Check,
+  Wallet,
+  ChevronLeft,
+  ChevronRight,
+  FilterX,
 } from "lucide-react";
 
 import ProtectedModule from "../../components/ProtectedModule";
-import { usePasscode } from "../../context/PasscodeContext";
 import PaymentTypes from "./PaymentTypes";
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
+
 const API_BASE = process.env.REACT_APP_API_URL
   ? `${process.env.REACT_APP_API_URL}/api/${process.env.REACT_APP_API_VERSION || "v1"}`
   : "http://localhost:5000/api/v1";
@@ -57,16 +64,11 @@ const formatTime = (timeStr) => {
   const [h, m] = timeStr.split(":");
   const d = new Date();
   d.setHours(+h, +m);
-  return d.toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
 };
 
 const fmtExpenseId = (id) => `#EXP-${String(id).padStart(3, "0")}`;
-const getToken = () =>
-  localStorage.getItem("token") || localStorage.getItem("authToken") || "";
+const getToken = () => localStorage.getItem("token") || localStorage.getItem("authToken") || "";
 
 const apiFetch = async (url, opts = {}) => {
   const controller = new AbortController();
@@ -82,8 +84,7 @@ const apiFetch = async (url, opts = {}) => {
     });
     clearTimeout(timeoutId);
     const text = await r.text();
-    if (!text.trim())
-      return { success: false, message: `Empty response (${r.status})` };
+    if (!text.trim()) return { success: false, message: `Empty response (${r.status})` };
     try {
       return JSON.parse(text);
     } catch {
@@ -91,39 +92,198 @@ const apiFetch = async (url, opts = {}) => {
     }
   } catch (err) {
     clearTimeout(timeoutId);
-    if (err.name === "AbortError")
-      return {
-        success: false,
-        message: "Request timed out - please try again",
-      };
+    if (err.name === "AbortError") {
+      return { success: false, message: "Request timed out - please try again" };
+    }
     throw err;
   }
 };
 
 const COLORS = [
-  "#3B82F6",
-  "#8B5CF6",
-  "#10B981",
-  "#F59E0B",
-  "#EF4444",
-  "#EC4899",
-  "#06B6D4",
-  "#84CC16",
-  "#F97316",
-  "#6366F1",
+  "#3B82F6", "#8B5CF6", "#10B981", "#F59E0B", "#EF4444",
+  "#EC4899", "#06B6D4", "#84CC16", "#F97316", "#6366F1",
 ];
 const getRandomColor = () => COLORS[Math.floor(Math.random() * COLORS.length)];
 
-// ─── Main Component ───────────────────────────────────────────────────────────
+const PAYMENT_TYPES = [
+  { value: "Bank Account", label: "Bank Account" },
+  { value: "PayPal", label: "PayPal" },
+  { value: "Cash", label: "Cash" },
+  { value: "Credit Card", label: "Credit Card" },
+];
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/* ------------------------------------------------------------------ */
+/* Theme (same approach as the HR dashboard: theme.js tokens + extras) */
+/* ------------------------------------------------------------------ */
+
+const pageExt = {
+  light: {
+    line: "border-[#DCE7F3]",
+    soft: "bg-[#F5F9FE]",
+    input:
+      "bg-white border border-[#CBDAEA] text-[#10243C] placeholder:text-slate-400 outline-none focus:border-[#1670C9] focus:ring-2 focus:ring-[#1670C9]/20",
+    thead: "bg-[#F5F9FE] text-slate-500",
+    rowHover: "hover:bg-[#F5F9FE]",
+    seg: "bg-[#EAF2FB]",
+    segOn: "bg-white text-[#1670C9] shadow-sm",
+    segOff: "text-slate-500 hover:text-slate-800",
+    btnPrimary:
+      "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-blue-500/25 hover:brightness-110",
+    btnGhost: "border border-[#CBDAEA] bg-white text-slate-700 hover:bg-[#F5F9FE]",
+    btnDanger: "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
+    errorBox: "border-rose-200 bg-rose-50 text-rose-700",
+    okBox: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    iconBlue: "text-blue-600 hover:bg-blue-50",
+    iconAmber: "text-amber-600 hover:bg-amber-50",
+    iconRose: "text-rose-600 hover:bg-rose-50",
+    iconGreen: "text-emerald-600 hover:bg-emerald-50",
+    series: { month: "#1670C9", prev: "#059669", today: "#f59e0b", avg: "#7c3aed", up: "#e11d48", down: "#059669" },
+    pillOn: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    pillOff: "bg-slate-100 text-slate-600 ring-slate-500/20",
+    dd: "shadow-xl shadow-slate-900/10",
+  },
+  dark: {
+    line: "border-white/[0.08]",
+    soft: "bg-white/[0.03]",
+    input:
+      "bg-[#11151D] border border-white/10 text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20",
+    thead: "bg-white/[0.03] text-slate-400",
+    rowHover: "hover:bg-white/[0.04]",
+    seg: "bg-white/[0.06]",
+    segOn: "bg-[#11151D] text-sky-300 shadow-sm",
+    segOff: "text-slate-400 hover:text-slate-100",
+    btnPrimary:
+      "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-blue-500/25 hover:brightness-110",
+    btnGhost: "border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]",
+    btnDanger: "border border-rose-400/20 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20",
+    errorBox: "border-rose-400/20 bg-rose-500/10 text-rose-300",
+    okBox: "border-emerald-400/20 bg-emerald-500/10 text-emerald-300",
+    iconBlue: "text-sky-300 hover:bg-white/10",
+    iconAmber: "text-amber-300 hover:bg-white/10",
+    iconRose: "text-rose-300 hover:bg-white/10",
+    iconGreen: "text-emerald-300 hover:bg-white/10",
+    series: { month: "#38a3f5", prev: "#199e70", today: "#c98500", avg: "#9085e9", up: "#e0527a", down: "#199e70" },
+    pillOn: "bg-emerald-500/15 text-emerald-300 ring-emerald-400/20",
+    pillOff: "bg-white/10 text-slate-300 ring-white/10",
+    dd: "shadow-2xl shadow-black/50",
+  },
+};
+
+const useT = () => {
+  const { theme, isDark } = useTheme();
+  return { T: { ...tokens[theme], ...pageExt[theme] }, isDark };
+};
+
+/* ------------------------------------------------------------------ */
+/* Small shared pieces                                                 */
+/* ------------------------------------------------------------------ */
+
+const Th = ({ children, className = "" }) => (
+  <th className={`px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider ${className}`}>
+    {children}
+  </th>
+);
+
+const CategoryChip = ({ name, color, T }) => (
+  <span
+    className="inline-flex max-w-full items-center truncate rounded-full px-2.5 py-1 text-xs font-semibold"
+    style={
+      color
+        ? { background: `${color}22`, color }
+        : undefined
+    }
+  >
+    {color ? null : null}
+    <span className={color ? "" : `${T.muted}`}>{name || "—"}</span>
+  </span>
+);
+
+const ActiveBadge = ({ active, T }) => (
+  <span
+    className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+      active ? T.pillOn : T.pillOff
+    }`}
+  >
+    {active ? "Active" : "Inactive"}
+  </span>
+);
+
+const IconBtn = ({ onClick, title, className, children }) => (
+  <button onClick={onClick} title={title} aria-label={title} className={`rounded-lg p-2 transition ${className}`}>
+    {children}
+  </button>
+);
+
+const KpiTile = ({ icon: Icon, color, label, value, hint, hintIcon: HintIcon, visible, onToggle, onClick, T }) => (
+  <div
+    onClick={onClick}
+    className={`rounded-2xl p-4 sm:p-5 ${T.card} ${onClick ? "cursor-pointer transition hover:-translate-y-0.5" : ""}`}
+  >
+    <div className="flex items-start justify-between gap-2">
+      <span className="rounded-xl p-3" style={{ color, background: `${color}1F` }}>
+        <Icon className="h-5 w-5" />
+      </span>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle();
+        }}
+        aria-label={visible ? "Hide value" : "Show value"}
+        className={`rounded-lg p-1.5 transition hover:opacity-70 ${T.muted}`}
+      >
+        {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+    <p className={`mt-4 text-xs font-semibold uppercase tracking-wider ${T.muted}`}>{label}</p>
+    <p className={`mt-1 truncate text-2xl tabular-nums sm:text-[28px] ${T.title}`}>{visible ? value : "****"}</p>
+    <p className={`mt-1.5 flex items-center gap-1.5 truncate text-xs ${T.muted}`}>
+      {HintIcon && visible && <HintIcon className="h-3.5 w-3.5 shrink-0" />}
+      {visible ? hint : "**"}
+    </p>
+  </div>
+);
+
+const Banner = ({ kind, children, onClose, T }) => (
+  <div
+    className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
+      kind === "error" ? T.errorBox : T.okBox
+    }`}
+  >
+    {kind === "error" ? <X className="h-4 w-4 shrink-0" /> : <Check className="h-4 w-4 shrink-0" />}
+    <span className="min-w-0 flex-1">{children}</span>
+    <button onClick={onClose} aria-label="Dismiss" className="shrink-0 hover:opacity-70">
+      <X className="h-4 w-4" />
+    </button>
+  </div>
+);
+
+const Empty = ({ icon: Icon, title, text, T }) => (
+  <div className="px-6 py-14 text-center">
+    <Icon className={`mx-auto mb-3 h-10 w-10 ${T.faint}`} />
+    <p className={`font-medium ${T.text}`}>{title}</p>
+    <p className={`mt-1 text-sm ${T.muted}`}>{text}</p>
+  </div>
+);
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
+
 const AdminExpense = () => {
   const { user } = useAuth();
-  const isBusinessUnitHead =
-    user?.designation?.trim().toLowerCase() === "operations manager";
+  const { T } = useT();
+  const isBusinessUnitHead = user?.designation?.trim().toLowerCase() === "operations manager";
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState("expenses");
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
   // ── Tab ──
-  const [activeTab, setActiveTab] = useState("expenses"); // "expenses" | "categories"
+  const [activeTab, setActiveTab] = useState("expenses"); // "expenses" | "categories" | "payment-types"
 
   // ── Expenses state ──
   const [expenses, setExpenses] = useState([]);
@@ -138,12 +298,8 @@ const AdminExpense = () => {
 
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [dateRange, setDateRange] = useState({ from: "", to: "" });
-  const [selectedMonth, setSelectedMonth] = useState(() =>
-    new Date().getMonth(),
-  );
-  const [selectedYear, setSelectedYear] = useState(() =>
-    new Date().getFullYear(),
-  );
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
 
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -151,70 +307,50 @@ const AdminExpense = () => {
   const [expenseForm, setExpenseForm] = useState({
     category_id: "",
     amount: "",
-    payment_type: "Bank Account", // ✅ Added
+    payment_type: "Bank Account",
     note: "",
     expense_date: new Date().toISOString().slice(0, 10),
   });
   const [saving, setSaving] = useState(false);
 
   // ── Monthly summary state ──
-  const [monthlySummary, setMonthlySummary] = useState([]);
+  const [, setMonthlySummary] = useState([]);
 
-  // Add state for individual value visibility (split into amount and count)
-  const [showExpenseAmount, setShowExpenseAmount] = useState({
-    box1Amount: false,
-    box1Records: false,
-    box2Amount: false,
-    box2Records: false,
-  });
-
-  const toggleExpenseAmount = (key) => {
-    setShowExpenseAmount((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
+  // Per-tile value visibility (amounts are hidden by default)
+  const [visible, setVisible] = useState({ month: false, prev: false, today: false, avg: false });
+  const toggleVisible = (key) => setVisible((prev) => ({ ...prev, [key]: !prev[key] }));
 
   // ── Category state ──
   const [showCatModal, setShowCatModal] = useState(false);
   const [selectedCat, setSelectedCat] = useState(null);
-  const [catForm, setCatForm] = useState({
-    name: "",
-    description: "",
-    color: "#3B82F6",
-  });
+  const [catForm, setCatForm] = useState({ name: "", description: "", color: "#3B82F6" });
   const [catSaving, setCatSaving] = useState(false);
   const [catError, setCatError] = useState(null);
   const [catSuccess, setCatSuccess] = useState(null);
   const [catSearch, setCatSearch] = useState("");
-  // Add payment_type filter to the filters section
   const [paymentTypeFilter, setPaymentTypeFilter] = useState("All");
   const [paymentTypes, setPaymentTypes] = useState([]);
 
+  /* ---------------------------- data ---------------------------- */
 
-  // ─── Fetch categories (all, including inactive) ──────────────────────────
   const fetchCategories = useCallback(async () => {
     const data = await apiFetch(`${API_BASE}/expenses/categories`);
     if (data.success) setCategories(data.data || []);
   }, []);
 
-  // Fetch payment types from backend
   const fetchPaymentTypes = useCallback(async () => {
     try {
       const data = await apiFetch(`${API_BASE}/types/payment-types?include_inactive=true`);
-      if (data.success) {
-        setPaymentTypes(data.data);
-      }
+      if (data.success) setPaymentTypes(data.data);
     } catch (err) {
-      console.error('Error fetching payment types:', err);
+      console.error("Error fetching payment types:", err);
     }
   }, []);
 
   useEffect(() => {
-    const loadData = async () => {
-      await Promise.all([fetchCategories(), fetchPaymentTypes()]);
-    };
-    loadData();
+    Promise.all([fetchCategories(), fetchPaymentTypes()]);
   }, [fetchCategories, fetchPaymentTypes]);
 
-  // ─── Fetch expenses ──────────────────────────────────────────────────────
   const fetchExpenses = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -242,14 +378,9 @@ const AdminExpense = () => {
   }, [dateRange, selectedCategory, categories]);
 
   useEffect(() => {
-    fetchCategories();
-  }, [fetchCategories, fetchPaymentTypes]);
-
-  useEffect(() => {
     fetchExpenses();
   }, [fetchExpenses]);
 
-  // ─── Fetch monthly summary ─────────────────────────────────────────────
   const fetchMonthlySummary = useCallback(async () => {
     try {
       const data = await apiFetch(`${API_BASE}/expenses/summary/monthly`);
@@ -262,24 +393,16 @@ const AdminExpense = () => {
     fetchMonthlySummary();
   }, [fetchMonthlySummary]);
 
-  // ─── Autocomplete suggestions ────────────────────────────────────────────
+  // Autocomplete suggestions
   useEffect(() => {
     if (!searchQuery.trim()) {
       setSuggestions([]);
       return;
     }
-    const q = searchQuery
-      .toLowerCase()
-      .replace(/^#?exp-?/i, "")
-      .trim();
+    const q = searchQuery.toLowerCase().replace(/^#?exp-?/i, "").trim();
     const catSuggestions = categories
       .filter((c) => c.name.toLowerCase().includes(q))
-      .map((c) => ({
-        type: "category",
-        label: c.name,
-        value: c.name,
-        color: c.color,
-      }));
+      .map((c) => ({ type: "category", label: c.name, value: c.name, color: c.color }));
     const expSuggestions = expenses
       .filter((e) => {
         const rawId = String(e.id).padStart(3, "0");
@@ -293,9 +416,7 @@ const AdminExpense = () => {
       .slice(0, 4)
       .map((e) => ({
         type: "expense",
-        label: e.note
-          ? `${fmtExpenseId(e.id)} – ${e.note.slice(0, 30)}`
-          : fmtExpenseId(e.id),
+        label: e.note ? `${fmtExpenseId(e.id)} – ${e.note.slice(0, 30)}` : fmtExpenseId(e.id),
         value: String(e.id).padStart(3, "0"),
       }));
     setSuggestions([...catSuggestions, ...expSuggestions].slice(0, 8));
@@ -304,14 +425,14 @@ const AdminExpense = () => {
   // Close suggestions on outside click
   useEffect(() => {
     const handler = (e) => {
-      if (searchRef.current && !searchRef.current.contains(e.target))
-        setShowSuggestions(false);
+      if (searchRef.current && !searchRef.current.contains(e.target)) setShowSuggestions(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // ─── EXPENSE CRUD ────────────────────────────────────────────────────────
+  /* --------------------------- expense CRUD ---------------------- */
+
   const handleSubmitExpense = async (e) => {
     e.preventDefault();
     if (!expenseForm.category_id || !expenseForm.amount) return;
@@ -321,23 +442,20 @@ const AdminExpense = () => {
       const body = {
         category_id: +expenseForm.category_id,
         amount: +expenseForm.amount,
-        payment_type: expenseForm.payment_type || "Bank Account", // ✅ Default
+        payment_type: expenseForm.payment_type || "Bank Account",
         note: expenseForm.note || "",
-        expense_date:
-          expenseForm.expense_date || new Date().toISOString().slice(0, 10),
+        expense_date: expenseForm.expense_date || new Date().toISOString().slice(0, 10),
       };
-
-      console.log("📤 Submitting expense:", body);
 
       const data = selectedExpense
         ? await apiFetch(`${API_BASE}/expenses/${selectedExpense.id}`, {
-          method: "PUT",
-          body: JSON.stringify(body),
-        })
+            method: "PUT",
+            body: JSON.stringify(body),
+          })
         : await apiFetch(`${API_BASE}/expenses`, {
-          method: "POST",
-          body: JSON.stringify(body),
-        });
+            method: "POST",
+            body: JSON.stringify(body),
+          });
       if (data.success) {
         await fetchExpenses();
         await fetchMonthlySummary();
@@ -352,24 +470,31 @@ const AdminExpense = () => {
 
   const handleDeleteExpense = async (id) => {
     if (!(await confirmDialog("Delete this expense?"))) return;
-    const data = await apiFetch(`${API_BASE}/expenses/${id}`, {
-      method: "DELETE",
-    });
+    const data = await apiFetch(`${API_BASE}/expenses/${id}`, { method: "DELETE" });
     if (data.success) {
       setExpenses((prev) => prev.filter((e) => e.id !== id));
       fetchMonthlySummary();
     } else setError(data.message || "Failed to delete");
   };
 
-  const openEditExpense = (expense) => {
-    console.log("✏️ Editing expense:", expense);
-    console.log("Payment type from DB:", expense.payment_type);
+  const openAddExpense = () => {
+    setSelectedExpense(null);
+    setExpenseForm({
+      category_id: "",
+      amount: "",
+      payment_type: "Bank Account",
+      note: "",
+      expense_date: new Date().toISOString().slice(0, 10),
+    });
+    setShowExpenseModal(true);
+  };
 
+  const openEditExpense = (expense) => {
     setSelectedExpense(expense);
     setExpenseForm({
       category_id: expense.category_id?.toString() || "",
       amount: expense.amount?.toString() || "",
-      payment_type: expense.payment_type || "Bank Account", // ✅ Default if null/undefined
+      payment_type: expense.payment_type || "Bank Account",
       note: expense.note || "",
       expense_date: expense.expense_date
         ? expense.expense_date.slice(0, 10)
@@ -384,13 +509,14 @@ const AdminExpense = () => {
     setExpenseForm({
       category_id: "",
       amount: "",
-      payment_type: "Bank Account", // ✅ Default
+      payment_type: "Bank Account",
       note: "",
       expense_date: new Date().toISOString().slice(0, 10),
     });
   };
 
-  // ─── CATEGORY CRUD ───────────────────────────────────────────────────────
+  /* --------------------------- category CRUD --------------------- */
+
   const handleSubmitCategory = async (e) => {
     e.preventDefault();
     if (!catForm.name.trim()) return;
@@ -404,13 +530,13 @@ const AdminExpense = () => {
       };
       const data = selectedCat
         ? await apiFetch(`${API_BASE}/expenses/categories/${selectedCat.id}`, {
-          method: "PUT",
-          body: JSON.stringify(body),
-        })
+            method: "PUT",
+            body: JSON.stringify(body),
+          })
         : await apiFetch(`${API_BASE}/expenses/categories`, {
-          method: "POST",
-          body: JSON.stringify(body),
-        });
+            method: "POST",
+            body: JSON.stringify(body),
+          });
       if (data.success) {
         await fetchCategories();
         closeCatModal();
@@ -424,17 +550,10 @@ const AdminExpense = () => {
 
   const handleDeleteCategory = async (id) => {
     const cat = categories.find((c) => c.id === id);
-    if (
-      !(await confirmDialog(
-        `Permanently delete "${cat.name}"? This cannot be undone.`,
-      ))
-    )
-      return;
+    if (!(await confirmDialog(`Permanently delete "${cat.name}"? This cannot be undone.`))) return;
     setCatError(null);
     setCatSuccess(null);
-    const data = await apiFetch(`${API_BASE}/expenses/categories/${id}`, {
-      method: "DELETE",
-    });
+    const data = await apiFetch(`${API_BASE}/expenses/categories/${id}`, { method: "DELETE" });
     if (data.success) {
       setCategories((prev) => prev.filter((c) => c.id !== id));
       setCatSuccess(`Category "${cat.name}" deleted permanently.`);
@@ -452,53 +571,36 @@ const AdminExpense = () => {
     if (data.success) fetchCategories();
   };
 
+  const openAddCategory = () => {
+    setSelectedCat(null);
+    setCatForm({ name: "", description: "", color: "#3B82F6" });
+    setShowCatModal(true);
+  };
   const openEditCategory = (cat) => {
     setSelectedCat(cat);
-    setCatForm({ name: cat.name, description: cat.description || "" });
+    setCatForm({ name: cat.name, description: cat.description || "", color: cat.color || "#3B82F6" });
     setShowCatModal(true);
   };
   const closeCatModal = () => {
     setShowCatModal(false);
     setSelectedCat(null);
-    setCatForm({ name: "", description: "" });
+    setCatForm({ name: "", description: "", color: "#3B82F6" });
     setCatError(null);
   };
 
-  // ─── Stats ───────────────────────────────────────────────────────────────
+  /* ----------------------------- stats --------------------------- */
+
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   const yesterdayStr = yesterday.toISOString().slice(0, 10);
-  const thisMonthPfx = now.toISOString().slice(0, 7);
-  const lastMonthD = new Date(now);
-  lastMonthD.setMonth(lastMonthD.getMonth() - 1);
-  const lastMonthPfx = lastMonthD.toISOString().slice(0, 7);
 
-  const totalExpenses = expenses.reduce(
-    (s, e) => s + parseFloat(e.amount || 0),
-    0,
-  );
-  const thisMonthTotal = expenses
-    .filter((e) => e.expense_date?.startsWith(thisMonthPfx))
-    .reduce((s, e) => s + parseFloat(e.amount || 0), 0);
-  const lastMonthTotal = expenses
-    .filter((e) => e.expense_date?.startsWith(lastMonthPfx))
-    .reduce((s, e) => s + parseFloat(e.amount || 0), 0);
-  const todayTotal = expenses
-    .filter((e) => e.expense_date === today)
-    .reduce((s, e) => s + parseFloat(e.amount || 0), 0);
-  const yesterdayTotal = expenses
-    .filter((e) => e.expense_date === yesterdayStr)
-    .reduce((s, e) => s + parseFloat(e.amount || 0), 0);
-  const averageExpense =
-    expenses.length > 0 ? totalExpenses / expenses.length : 0;
-  const monthlyChange =
-    lastMonthTotal > 0
-      ? (((thisMonthTotal - lastMonthTotal) / lastMonthTotal) * 100).toFixed(1)
-      : thisMonthTotal > 0
-        ? 100
-        : 0;
+  const sumOf = (list) => list.reduce((s, e) => s + parseFloat(e.amount || 0), 0);
+  const totalExpenses = sumOf(expenses);
+  const todayTotal = sumOf(expenses.filter((e) => e.expense_date === today));
+  const yesterdayTotal = sumOf(expenses.filter((e) => e.expense_date === yesterdayStr));
+  const averageExpense = expenses.length > 0 ? totalExpenses / expenses.length : 0;
   const todayChange =
     yesterdayTotal > 0
       ? (((todayTotal - yesterdayTotal) / yesterdayTotal) * 100).toFixed(1)
@@ -506,61 +608,22 @@ const AdminExpense = () => {
         ? 100
         : 0;
 
-  // ─── Whether a custom date range is active ──────────────────────────────
   const isRangeSet = !!(dateRange.from || dateRange.to);
 
-  // ─── Month/year navigator ─────────────────────────────────────────────
-  const MONTH_NAMES = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
-  const MONTH_SHORT = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
   const selectedMonthPfx = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}`;
-  const selectedMonthTotal = expenses
-    .filter((e) => e.expense_date?.startsWith(selectedMonthPfx))
-    .reduce((s, e) => s + parseFloat(e.amount || 0), 0);
+  const selectedMonthTotal = sumOf(expenses.filter((e) => e.expense_date?.startsWith(selectedMonthPfx)));
   const prevMonthD = new Date(selectedYear, selectedMonth - 1, 1);
   const prevMonthPfx = `${prevMonthD.getFullYear()}-${String(prevMonthD.getMonth() + 1).padStart(2, "0")}`;
-  const prevMonthTotal = expenses
-    .filter((e) => e.expense_date?.startsWith(prevMonthPfx))
-    .reduce((s, e) => s + parseFloat(e.amount || 0), 0);
+  const prevMonthList = expenses.filter((e) => e.expense_date?.startsWith(prevMonthPfx));
+  const prevMonthTotal = sumOf(prevMonthList);
   const selMonthChange =
     prevMonthTotal > 0
-      ? (
-        ((selectedMonthTotal - prevMonthTotal) / prevMonthTotal) *
-        100
-      ).toFixed(1)
+      ? (((selectedMonthTotal - prevMonthTotal) / prevMonthTotal) * 100).toFixed(1)
       : selectedMonthTotal > 0
         ? 100
         : 0;
 
-  const yearOptions = Array.from(
-    { length: 6 },
-    (_, i) => now.getFullYear() - 2 + i,
-  );
+  const yearOptions = Array.from({ length: 6 }, (_, i) => now.getFullYear() - 2 + i);
 
   const clearDateRange = () => setDateRange({ from: "", to: "" });
 
@@ -579,13 +642,10 @@ const AdminExpense = () => {
     } else setSelectedMonth((m) => m + 1);
   };
 
-  // ─── Client-side filter ──────────────────────────────────────────────────
-  // Payment Type Filter - ensure it works with null values
+  /* ------------------------ client-side filter ------------------- */
+
   const filteredExpenses = expenses.filter((expense) => {
-    const q = searchQuery
-      .toLowerCase()
-      .replace(/^#?exp-?/i, "")
-      .trim();
+    const q = searchQuery.toLowerCase().replace(/^#?exp-?/i, "").trim();
     const expenseDate = String(expense.expense_date || "").slice(0, 10);
     const rawId = String(expense.id).padStart(3, "0");
     const matchSearch =
@@ -595,14 +655,10 @@ const AdminExpense = () => {
       String(expense.id).includes(q) ||
       expense.category_name?.toLowerCase().includes(q) ||
       expense.note?.toLowerCase().includes(q);
-    const matchCat =
-      selectedCategory === "All" || expense.category_name === selectedCategory;
-    // ✅ FIX: Handle null/undefined payment_type
+    const matchCat = selectedCategory === "All" || expense.category_name === selectedCategory;
     const expensePaymentType = expense.payment_type || "Bank Account";
-    const matchPaymentType =
-      paymentTypeFilter === "All" || expensePaymentType === paymentTypeFilter;
-    // Date range overrides month; otherwise always scope to selected month
-    // (including when searching — search within the selected month)
+    const matchPaymentType = paymentTypeFilter === "All" || expensePaymentType === paymentTypeFilter;
+    // Date range overrides month; otherwise scope to the selected month
     let matchDate = true;
     if (isRangeSet) {
       if (dateRange.from && expenseDate < dateRange.from) matchDate = false;
@@ -613,10 +669,7 @@ const AdminExpense = () => {
     return matchSearch && matchCat && matchPaymentType && matchDate;
   });
 
-  const filteredTotal = filteredExpenses.reduce(
-    (s, e) => s + parseFloat(e.amount || 0),
-    0,
-  );
+  const filteredTotal = sumOf(filteredExpenses);
   const filteredCats = categories.filter(
     (c) =>
       !catSearch ||
@@ -624,17 +677,37 @@ const AdminExpense = () => {
       (c.description || "").toLowerCase().includes(catSearch.toLowerCase()),
   );
 
-  // Add payment types constant at the top of the file
-  const PAYMENT_TYPES = [
-    { value: 'Bank Account', label: 'Bank Account' },
-    { value: 'PayPal', label: 'PayPal' },
-    { value: 'Cash', label: 'Cash' },
-    { value: 'Credit Card', label: 'Credit Card' },
+  const filtersActive =
+    !!searchQuery || selectedCategory !== "All" || paymentTypeFilter !== "All" || isRangeSet;
+  const clearFilters = () => {
+    setSearchQuery("");
+    setSelectedCategory("All");
+    setPaymentTypeFilter("All");
+    clearDateRange();
+  };
+
+  const paymentOptions = paymentTypes.length
+    ? paymentTypes
+        .filter((pt) => pt.is_active !== false)
+        .map((pt) => ({
+          value: pt.name || pt.value || pt.label,
+          label: pt.name || pt.label || pt.value,
+        }))
+    : PAYMENT_TYPES;
+
+  const labelClass = `mb-1.5 block text-xs font-semibold uppercase tracking-wider ${T.muted}`;
+  const fieldClass = `w-full rounded-xl px-3 py-2.5 text-sm font-medium ${T.input}`;
+
+  const tabs = [
+    { id: "expenses", label: "Expenses", icon: LayoutList },
+    { id: "categories", label: "Categories", icon: Tag, count: categories.length },
+    { id: "payment-types", label: "Payment Types", icon: DollarSign, count: paymentTypes.length },
   ];
 
-  // Update filteredExpenses to include payment_type filter
+  /* ---------------------------- render -------------------------- */
+
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className={`flex h-screen ${T.page}`}>
       {isBusinessUnitHead ? (
         <EmployeeSidebar
           isCollapsed={isSidebarCollapsed}
@@ -650,324 +723,162 @@ const AdminExpense = () => {
           setActiveItem={setActiveItem}
         />
       )}
-      <div className="flex-1 flex flex-col overflow-hidden">
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Header — same DashboardHeader used in SuperAdminDashboard */}
+        <DashboardHeader
+          title="Expense Management"
+          subtitle={`${formatCurrency(filteredTotal)} total • ${filteredExpenses.length} records • ${categories.filter((c) => c.is_active).length} active categories`}
+        />
+
         <ProtectedModule
           moduleName="expense"
           title="Expense Management"
           description="Sensitive expense information. Access requires security verification."
         >
-          {/* Mobile Header */}
-          <header className="lg:hidden bg-white border-b border-gray-200 p-4">
-            <div className="flex items-center justify-between">
-              <button
-                hidden={isBusinessUnitHead}
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="p-2 rounded-lg bg-gray-100"
-              >
-                <svg
-                  className="w-5 h-5 text-gray-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 6h16M4 12h16M4 18h16"
-                  />
-                </svg>
-              </button>
-              <h1 className="text-lg font-bold text-blue-600">Digious CRM</h1>
-              <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-sm font-semibold">
-                A
-              </div>
-            </div>
-          </header>
-
-          <main className="flex-1 overflow-y-auto bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100">
-            <div className="p-8 max-w-[1600px] mx-auto">
-              {/* Page Header */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-                <div>
-                  <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent mb-1">
-                    Expense Management
-                  </h1>
-                  <p className="text-slate-500 text-sm flex items-center gap-2">
-                    <Receipt className="h-4 w-4" />
-                    {formatCurrency(filteredTotal)} total &bull;{" "}
-                    {filteredExpenses.length} records &bull;{" "}
-                    {categories.filter((c) => c.is_active).length} active
-                    categories
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  {activeTab !== "payment-types" && (
-                    <>
-                      <button
-                        onClick={fetchExpenses}
-                        className="flex items-center gap-2 px-4 py-2.5 border rounded-xl font-semibold bg-white border-blue-200 text-blue-600 hover:bg-blue-50 transition"
-                      >
-                        <RefreshCw className="h-4 w-4" /> Refresh
-                      </button>
-                      {activeTab === "expenses" ? (
-                        <button
-                          onClick={() => {
-                            setSelectedExpense(null);
-                            setExpenseForm({
-                              category_id: "",
-                              amount: "",
-                              payment_type: "Bank Account",
-                              note: "",
-                              expense_date: new Date().toISOString().slice(0, 10),
-                            });
-                            setShowExpenseModal(true);
-                          }}
-                          className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition hover:scale-105"
-                        >
-                          <Plus className="h-4 w-4" /> Add Expense
-                        </button>
-                      ) : activeTab === "categories" ? (
-                        <button
-                          onClick={() => {
-                            setSelectedCat(null);
-                            setCatForm({
-                              name: "",
-                              description: "",
-                              color: "#3B82F6",
-                            });
-                            setShowCatModal(true);
-                          }}
-                          className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition hover:scale-105"
-                        >
-                          <Plus className="h-4 w-4" /> Add Category
-                        </button>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Tabs */}
-              <div className="flex gap-1 bg-white rounded-2xl p-1 shadow border border-slate-200 mb-6 w-fit">
-                <button
-                  onClick={() => setActiveTab("expenses")}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-sm transition-all ${activeTab === "expenses" ? "bg-blue-600 text-white shadow" : "text-slate-600 hover:bg-slate-100"}`}
-                >
-                  <LayoutList className="h-4 w-4" /> Expenses
-                </button>
-                <button
-                  onClick={() => setActiveTab("categories")}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-sm transition-all ${activeTab === "categories" ? "bg-blue-600 text-white shadow" : "text-slate-600 hover:bg-slate-100"}`}
-                >
-                  <Tag className="h-4 w-4" /> Categories
-                  <span
-                    className={`text-xs px-2 py-0.5 rounded-full font-bold ${activeTab === "categories" ? "bg-white/20 text-white" : "bg-blue-100 text-blue-600"}`}
+          <main className="flex-1 overflow-y-auto">
+            <div className="mx-auto space-y-6 px-4 pb-10 pt-4 sm:px-6 md:pt-6 lg:px-8">
+              {/* Action toolbar */}
+              {activeTab !== "payment-types" && (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    onClick={fetchExpenses}
+                    className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${T.btnGhost}`}
                   >
-                    {categories.length}
-                  </span>
-                </button>
-                <button
-                  onClick={() => setActiveTab("payment-types")}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-sm transition-all ${activeTab === "payment-types" ? "bg-blue-600 text-white shadow" : "text-slate-600 hover:bg-slate-100"}`}
-                >
-                  <DollarSign className="h-4 w-4" />Payment Types
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${activeTab === "payment-types" ? "bg-white/20 text-white" : "bg-blue-100 text-blue-600"}`}>
-                    {paymentTypes.length}
-                  </span>
-                </button>
-              </div>
-
-              {/* Error Banner */}
-              {error && (
-                <div className="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 flex items-center gap-3">
-                  <X className="h-5 w-5 flex-shrink-0" />
-                  <span className="text-sm font-medium">{error}</span>
-                  <button onClick={() => setError(null)} className="ml-auto">
-                    <X className="h-4 w-4" />
+                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                    <span className="hidden sm:inline">Refresh</span>
+                  </button>
+                  <button
+                    onClick={activeTab === "expenses" ? openAddExpense : openAddCategory}
+                    className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${T.btnPrimary}`}
+                  >
+                    <Plus className="h-4 w-4" />
+                    {activeTab === "expenses" ? "Add Expense" : "Add Category"}
                   </button>
                 </div>
               )}
 
-              {/* ══════════════ EXPENSES TAB ══════════════ */}
+              {/* Tabs */}
+              <div className="max-w-full overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                <div className={`inline-flex rounded-xl p-1 ${T.seg}`} role="tablist">
+                  {tabs.map(({ id, label, icon: Icon, count }) => (
+                    <button
+                      key={id}
+                      role="tab"
+                      aria-selected={activeTab === id}
+                      onClick={() => setActiveTab(id)}
+                      className={`flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition sm:px-4 ${
+                        activeTab === id ? T.segOn : T.segOff
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {label}
+                      {count !== undefined && (
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${T.runningChip}`}>{count}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {error && (
+                <Banner kind="error" T={T} onClose={() => setError(null)}>
+                  {error}
+                </Banner>
+              )}
+
+              {/* ═════════════ EXPENSES TAB ═════════════ */}
               {activeTab === "expenses" && (
                 <>
-                  {/* Summary Boxes – always 2 at 50/50 width */}
-                  <div className="mb-6">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {/* Box 1 */}
-                      <div
-                        className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-5 text-white shadow-lg hover:scale-[1.02] transition-all cursor-pointer"
-                        onClick={() => {
-                          if (isRangeSet) setDateRange({ from: "", to: "" });
-                        }}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="text-xs font-medium text-blue-100 mb-1">
-                            {isRangeSet
-                              ? "Selected Range Total"
-                              : `${MONTH_NAMES[selectedMonth]} ${selectedYear}`}
-                          </div>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleExpenseAmount("box1Amount");
-                            }}
-                            className="p-1 rounded-lg bg-white/20 hover:bg-white/30 transition-colors"
-                            title={
-                              showExpenseAmount.box1Amount
-                                ? "Hide Amount"
-                                : "Show Amount"
+                  {/* KPI tiles */}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+                    <KpiTile
+                      T={T}
+                      icon={Receipt}
+                      color={T.series.month}
+                      label={isRangeSet ? "Selected Range Total" : `${MONTH_NAMES[selectedMonth]} ${selectedYear}`}
+                      value={formatCurrency(isRangeSet ? filteredTotal : selectedMonthTotal)}
+                      hint={
+                        isRangeSet
+                          ? `${filteredExpenses.length} records`
+                          : `${Math.abs(selMonthChange)}% vs prev month`
+                      }
+                      hintIcon={isRangeSet ? Receipt : selMonthChange >= 0 ? TrendingUp : TrendingDown}
+                      visible={visible.month}
+                      onToggle={() => toggleVisible("month")}
+                      onClick={isRangeSet ? clearDateRange : undefined}
+                    />
+                    <KpiTile
+                      T={T}
+                      icon={Calendar}
+                      color={T.series.prev}
+                      label={
+                        isRangeSet
+                          ? "Date Range"
+                          : `${MONTH_NAMES[prevMonthD.getMonth()]} ${prevMonthD.getFullYear()}`
+                      }
+                      value={isRangeSet ? `${filteredExpenses.length} found` : formatCurrency(prevMonthTotal)}
+                      hint={
+                        isRangeSet
+                          ? `${dateRange.from || "Start"} → ${dateRange.to || "End"}`
+                          : `${prevMonthList.length} records`
+                      }
+                      visible={visible.prev}
+                      onToggle={() => toggleVisible("prev")}
+                      onClick={
+                        !isRangeSet
+                          ? () => {
+                              clearDateRange();
+                              setSelectedMonth(prevMonthD.getMonth());
+                              setSelectedYear(prevMonthD.getFullYear());
                             }
-                          >
-                            {showExpenseAmount.box1Amount ? (
-                              <EyeOff className="h-3 w-3 text-white/80" />
-                            ) : (
-                              <Eye className="h-3 w-3 text-white/80" />
-                            )}
-                          </button>
-                        </div>
-                        <div className="text-2xl font-bold">
-                          {showExpenseAmount.box1Amount
-                            ? isRangeSet
-                              ? formatCurrency(filteredTotal)
-                              : formatCurrency(selectedMonthTotal)
-                            : "****"}
-                        </div>
-                        <div className="flex items-center justify-between gap-1 text-blue-100 text-xs mt-2">
-                          <div className="flex items-center gap-1">
-                            {isRangeSet ? (
-                              <>
-                                <Receipt className="h-3 w-3" />
-                                {showExpenseAmount.box1Records
-                                  ? filteredExpenses.length
-                                  : "**"}{" "}
-                                records
-                              </>
-                            ) : (
-                              <>
-                                {selMonthChange >= 0 ? (
-                                  <TrendingUp className="h-3 w-3" />
-                                ) : (
-                                  <TrendingDown className="h-3 w-3" />
-                                )}
-                                {showExpenseAmount.box1Records
-                                  ? Math.abs(selMonthChange)
-                                  : "**"}
-                                % vs prev month
-                              </>
-                            )}
-                          </div>
-                          {!isRangeSet && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleExpenseAmount("box1Records");
-                              }}
-                              className="p-0.5 rounded bg-white/20 hover:bg-white/30 transition-colors"
-                            >
-                              {showExpenseAmount.box1Records ? (
-                                <EyeOff className="h-2.5 w-2.5" />
-                              ) : (
-                                <Eye className="h-2.5 w-2.5" />
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      </div>
+                          : undefined
+                      }
+                    />
+                    <KpiTile
+                      T={T}
+                      icon={TrendingUp}
+                      color={T.series.today}
+                      label="Today"
+                      value={formatCurrency(todayTotal)}
+                      hint={`${Math.abs(todayChange)}% vs yesterday`}
+                      hintIcon={todayChange >= 0 ? TrendingUp : TrendingDown}
+                      visible={visible.today}
+                      onToggle={() => toggleVisible("today")}
+                    />
+                    <KpiTile
+                      T={T}
+                      icon={Wallet}
+                      color={T.series.avg}
+                      label="Average Expense"
+                      value={formatCurrency(averageExpense)}
+                      hint={`across ${expenses.length} loaded records`}
+                      visible={visible.avg}
+                      onToggle={() => toggleVisible("avg")}
+                    />
+                  </div>
 
-                      {/* Box 2 */}
-                      <div
-                        className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-5 text-white shadow-lg hover:scale-[1.02] transition-all cursor-pointer"
-                        onClick={() => {
-                          if (!isRangeSet) {
-                            clearDateRange();
-                            setSelectedMonth(prevMonthD.getMonth());
-                            setSelectedYear(prevMonthD.getFullYear());
-                          }
-                        }}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="text-xs font-medium text-emerald-100 mb-1">
-                            {isRangeSet
-                              ? "Records Found"
-                              : `${MONTH_NAMES[prevMonthD.getMonth()]} ${prevMonthD.getFullYear()}`}
-                          </div>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleExpenseAmount("box2Amount");
-                            }}
-                            className="p-1 rounded-lg bg-white/20 hover:bg-white/30 transition-colors"
-                            title={
-                              showExpenseAmount.box2Amount
-                                ? "Hide Amount"
-                                : "Show Amount"
-                            }
-                          >
-                            {showExpenseAmount.box2Amount ? (
-                              <EyeOff className="h-3 w-3 text-white/80" />
-                            ) : (
-                              <Eye className="h-3 w-3 text-white/80" />
-                            )}
-                          </button>
-                        </div>
-                        <div className="text-2xl font-bold">
-                          {showExpenseAmount.box2Amount
-                            ? isRangeSet
-                              ? filteredExpenses.length
-                              : formatCurrency(prevMonthTotal)
-                            : "****"}
-                        </div>
-                        <div className="flex items-center justify-between gap-1 text-emerald-100 text-xs mt-2">
-                          <div>
-                            {isRangeSet
-                              ? `${dateRange.from || "Start"} → ${dateRange.to || "End"}`
-                              : `${showExpenseAmount.box2Records ? expenses.filter((e) => e.expense_date?.startsWith(prevMonthPfx)).length : "**"} records`}
-                          </div>
-                          {!isRangeSet && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleExpenseAmount("box2Records");
-                              }}
-                              className="p-0.5 rounded bg-white/20 hover:bg-white/30 transition-colors"
-                            >
-                              {showExpenseAmount.box2Records ? (
-                                <EyeOff className="h-2.5 w-2.5" />
-                              ) : (
-                                <Eye className="h-2.5 w-2.5" />
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 mt-6">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-5 w-5 text-blue-600" />
-                        <h3 className="font-bold text-slate-800">
-                          {isRangeSet
-                            ? "Selected Range Summary"
-                            : "Monthly Expense Summary"}
-                        </h3>
+                  {/* Period + filters */}
+                  <section className={`rounded-2xl ${T.card}`}>
+                    <div className={`flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:px-5 ${T.line}`}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className={`flex items-center gap-2 font-semibold ${T.title}`}>
+                          <Calendar className="h-4 w-4" style={{ color: T.series.month }} />
+                          {isRangeSet ? "Selected Range" : "Monthly Expenses"}
+                        </h2>
                         {isRangeSet && (
                           <button
-                            onClick={() => setDateRange({ from: "", to: "" })}
-                            className="ml-2 flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg transition"
+                            onClick={clearDateRange}
+                            className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${T.btnDanger}`}
                           >
                             <X className="h-3 w-3" /> Clear Range
                           </button>
                         )}
                       </div>
-                      {/* Month / Year Navigator */}
-                      <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm w-fit">
-                        <button
-                          onClick={goPrevMonth}
-                          className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition"
-                        >
-                          ← Prev
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button onClick={goPrevMonth} aria-label="Previous month" className={`rounded-lg p-2 ${T.btnGhost}`}>
+                          <ChevronLeft className="h-4 w-4" />
                         </button>
                         <select
                           value={selectedMonth}
@@ -975,12 +886,11 @@ const AdminExpense = () => {
                             clearDateRange();
                             setSelectedMonth(Number(e.target.value));
                           }}
-                          className="border border-slate-200 rounded-lg px-2 py-1.5 text-sm font-semibold text-slate-700 bg-white focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                          aria-label="Month"
+                          className={`rounded-lg px-3 py-2 text-sm font-semibold ${T.input}`}
                         >
                           {MONTH_SHORT.map((m, i) => (
-                            <option key={i} value={i}>
-                              {m}
-                            </option>
+                            <option key={m} value={i}>{m}</option>
                           ))}
                         </select>
                         <select
@@ -989,174 +899,151 @@ const AdminExpense = () => {
                             clearDateRange();
                             setSelectedYear(Number(e.target.value));
                           }}
-                          className="border border-slate-200 rounded-lg px-2 py-1.5 text-sm font-semibold text-slate-700 bg-white focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                          aria-label="Year"
+                          className={`rounded-lg px-3 py-2 text-sm font-semibold ${T.input}`}
                         >
                           {yearOptions.map((y) => (
-                            <option key={y} value={y}>
-                              {y}
-                            </option>
+                            <option key={y} value={y}>{y}</option>
                           ))}
                         </select>
-                        <button
-                          onClick={goNextMonth}
-                          className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition"
-                        >
-                          Next →
+                        <button onClick={goNextMonth} aria-label="Next month" className={`rounded-lg p-2 ${T.btnGhost}`}>
+                          <ChevronRight className="h-4 w-4" />
                         </button>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Filters */}
-                  <div className="bg-white rounded-2xl p-5 shadow border border-slate-200 mb-6">
-                    <div className="flex items-center gap-2 mb-4">
-                      <Filter className="h-5 w-5 text-blue-600" />
-                      <h3 className="font-bold text-slate-800">Filters</h3>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-                      {/* Search with autocomplete */}
-                      <div className="relative" ref={searchRef}>
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 pointer-events-none" />
-                        <input
-                          type="text"
-                          placeholder="Search by ID, category, note…"
-                          value={searchQuery}
-                          onChange={(e) => {
-                            setSearchQuery(e.target.value);
-                            setShowSuggestions(true);
-                          }}
-                          onFocus={() =>
-                            searchQuery && setShowSuggestions(true)
-                          }
-                          className="w-full pl-12 pr-10 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 font-medium text-sm"
-                        />
-                        {searchQuery && (
-                          <button
-                            onClick={() => {
-                              setSearchQuery("");
-                              setSuggestions([]);
-                              setShowSuggestions(false);
+                    <div className="space-y-4 p-4 sm:p-5">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]">
+                        {/* Search with autocomplete */}
+                        <div ref={searchRef} className="relative">
+                          <label className={labelClass} htmlFor="exp-search">Search</label>
+                          <Search className={`pointer-events-none absolute bottom-3 left-3.5 h-4 w-4 ${T.muted}`} />
+                          <input
+                            id="exp-search"
+                            type="text"
+                            placeholder="ID, category, note…"
+                            value={searchQuery}
+                            onChange={(e) => {
+                              setSearchQuery(e.target.value);
+                              setShowSuggestions(true);
                             }}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                            onFocus={() => searchQuery && setShowSuggestions(true)}
+                            className={`w-full rounded-xl py-2.5 pl-10 pr-9 text-sm font-medium ${T.input}`}
+                          />
+                          {searchQuery && (
+                            <button
+                              onClick={() => {
+                                setSearchQuery("");
+                                setSuggestions([]);
+                                setShowSuggestions(false);
+                              }}
+                              aria-label="Clear search"
+                              className={`absolute bottom-2.5 right-3 hover:opacity-70 ${T.muted}`}
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          )}
+                          {showSuggestions && suggestions.length > 0 && (
+                            <div className={`absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-xl ${T.card} ${T.dd}`}>
+                              {suggestions.map((s, i) => (
+                                <button
+                                  key={i}
+                                  className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition ${T.rowHover}`}
+                                  onMouseDown={() => {
+                                    setSearchQuery(s.value);
+                                    setShowSuggestions(false);
+                                  }}
+                                >
+                                  {s.type === "category" ? (
+                                    <>
+                                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: s.color || "#6366f1" }} />
+                                      <span className={`text-sm font-medium ${T.title}`}>{s.label}</span>
+                                      <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] ${T.soft} ${T.muted}`}>Category</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Receipt className="h-4 w-4 shrink-0" style={{ color: T.series.month }} />
+                                      <span className={`truncate text-sm ${T.text}`}>{s.label}</span>
+                                      <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] ${T.soft} ${T.muted}`}>Expense</span>
+                                    </>
+                                  )}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className={labelClass} htmlFor="exp-cat">Category</label>
+                          <select
+                            id="exp-cat"
+                            value={selectedCategory}
+                            onChange={(e) => setSelectedCategory(e.target.value)}
+                            className={fieldClass}
                           >
-                            <X className="h-4 w-4" />
-                          </button>
-                        )}
-                        {showSuggestions && suggestions.length > 0 && (
-                          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
-                            {suggestions.map((s, i) => (
-                              <button
-                                key={i}
-                                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-blue-50 text-left transition"
-                                onMouseDown={() => {
-                                  setSearchQuery(s.value);
-                                  setShowSuggestions(false);
-                                }}
-                              >
-                                {s.type === "category" ? (
-                                  <>
-                                    <span
-                                      className="w-3 h-3 rounded-full flex-shrink-0"
-                                      style={{
-                                        background: s.color || "#6366f1",
-                                      }}
-                                    />
-                                    <span className="text-sm font-medium text-slate-700">
-                                      {s.label}
-                                    </span>
-                                    <span className="ml-auto text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
-                                      Category
-                                    </span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Receipt className="h-4 w-4 text-blue-500 flex-shrink-0" />
-                                    <span className="text-sm text-slate-700 truncate">
-                                      {s.label}
-                                    </span>
-                                    <span className="ml-auto text-xs text-slate-400 bg-blue-50 px-2 py-0.5 rounded-full">
-                                      Expense
-                                    </span>
-                                  </>
-                                )}
-                              </button>
+                            <option value="All">All Categories</option>
+                            {categories
+                              .filter((c) => c.is_active)
+                              .map((c) => (
+                                <option key={c.id} value={c.name}>{c.name}</option>
+                              ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className={labelClass} htmlFor="exp-from">From</label>
+                          <input
+                            id="exp-from"
+                            type="date"
+                            value={dateRange.from}
+                            onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })}
+                            className={fieldClass}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelClass} htmlFor="exp-to">To</label>
+                          <input
+                            id="exp-to"
+                            type="date"
+                            value={dateRange.to}
+                            onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })}
+                            className={fieldClass}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelClass} htmlFor="exp-pay">Payment Type</label>
+                          <select
+                            id="exp-pay"
+                            value={paymentTypeFilter}
+                            onChange={(e) => setPaymentTypeFilter(e.target.value)}
+                            className={fieldClass}
+                          >
+                            <option value="All">All Payment Types</option>
+                            {paymentOptions.map((type) => (
+                              <option key={type.value} value={type.value}>{type.label}</option>
                             ))}
-                          </div>
-                        )}
+                          </select>
+                        </div>
                       </div>
 
-                      <select
-                        value={selectedCategory}
-                        onChange={(e) => setSelectedCategory(e.target.value)}
-                        className="w-full px-3 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white font-medium text-sm"
-                      >
-                        <option value="All">All Categories</option>
-                        {categories
-                          .filter((c) => c.is_active)
-                          .map((c) => (
-                            <option key={c.id} value={c.name}>
-                              {c.name}
-                            </option>
-                          ))}
-                      </select>
-                      <input
-                        type="date"
-                        value={dateRange.from}
-                        onChange={(e) =>
-                          setDateRange({ ...dateRange, from: e.target.value })
-                        }
-                        className="w-full px-3 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white text-sm"
-                      />
-                      <div className="flex gap-2">
-                        <input
-                          type="date"
-                          value={dateRange.to}
-                          onChange={(e) =>
-                            setDateRange({ ...dateRange, to: e.target.value })
-                          }
-                          className="w-full px-3 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white text-sm"
-                        />
-                        {isRangeSet && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${T.runningChip}`}>
+                          {filteredExpenses.length} records
+                        </span>
+                        {filtersActive && (
                           <button
-                            onClick={() => setDateRange({ from: "", to: "" })}
-                            className="flex-shrink-0 px-3 py-2 bg-rose-50 text-rose-600 border border-rose-200 rounded-xl hover:bg-rose-100 transition text-sm font-medium"
-                            title="Clear date range"
+                            onClick={clearFilters}
+                            className={`flex items-center gap-1.5 text-sm font-medium transition hover:opacity-70 ${T.text}`}
                           >
-                            <X className="h-4 w-4" />
+                            <FilterX className="h-4 w-4" /> Clear filters
                           </button>
                         )}
-                      </div>
-
-                      {/* Payment Type Filter - Clean dropdown */}
-                      <div>
-                        <select
-                          value={paymentTypeFilter}
-                          onChange={(e) => {
-                            console.log("🔍 Filtering by payment type:", e.target.value);
-                            setPaymentTypeFilter(e.target.value);
-                          }}
-                          className="w-full px-3 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white font-medium text-sm outline-none cursor-pointer"
-                        >
-                          <option value="All">All Payment Types</option>
-                          {(paymentTypes.length
-                            ? paymentTypes
-                                .filter((pt) => pt.is_active !== false)
-                                .map((pt) => ({
-                                  value: pt.name || pt.value || pt.label,
-                                  label: pt.name || pt.label || pt.value,
-                                }))
-                            : PAYMENT_TYPES
-                          ).map((type) => (
-                            <option key={type.value} value={type.value}>
-                              {type.label}
-                            </option>
-                          ))}
-                        </select>
                       </div>
                     </div>
-                  </div>
+                  </section>
 
-                  {/* Expense Table */}
                   <ExpenseTable
                     data={filteredExpenses}
                     loading={loading}
@@ -1171,158 +1058,145 @@ const AdminExpense = () => {
                 </>
               )}
 
-              {/* ══════════════ CATEGORIES TAB ══════════════ */}
+              {/* ═════════════ CATEGORIES TAB ═════════════ */}
               {activeTab === "categories" && (
                 <>
                   {catError && (
-                    <div className="mb-4 p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 flex items-center gap-3 text-sm">
-                      <X className="h-5 w-5 flex-shrink-0" /> {catError}
-                      <button
-                        onClick={() => setCatError(null)}
-                        className="ml-auto"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
+                    <Banner kind="error" T={T} onClose={() => setCatError(null)}>{catError}</Banner>
                   )}
-
                   {catSuccess && (
-                    <div className="mb-4 p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700 flex items-center gap-3 text-sm">
-                      <Check className="h-5 w-5 flex-shrink-0" /> {catSuccess}
-                      <button
-                        onClick={() => setCatSuccess(null)}
-                        className="ml-auto"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
+                    <Banner kind="ok" T={T} onClose={() => setCatSuccess(null)}>{catSuccess}</Banner>
                   )}
 
-                  {/* Search bar */}
-                  <div className="bg-white rounded-2xl p-4 shadow border border-slate-200 mb-6">
+                  <section className={`rounded-2xl p-4 sm:p-5 ${T.card}`}>
                     <div className="relative max-w-md">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                      <Search className={`pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${T.muted}`} />
                       <input
                         type="text"
                         placeholder="Search categories…"
                         value={catSearch}
                         onChange={(e) => setCatSearch(e.target.value)}
-                        className="w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-sm"
+                        className={`w-full rounded-xl py-2.5 pl-10 pr-3 text-sm font-medium ${T.input}`}
                       />
                     </div>
+                  </section>
+
+                  {/* Phones: cards (2 columns) */}
+                  <div className="grid grid-cols-2 gap-3 md:hidden">
+                    {filteredCats.length === 0 ? (
+                      <div className={`col-span-2 rounded-2xl ${T.card}`}>
+                        <Empty
+                          T={T}
+                          icon={Tag}
+                          title="No categories found"
+                          text={catSearch ? "Try a different search." : 'Click "Add Category" to create one.'}
+                        />
+                      </div>
+                    ) : (
+                      filteredCats.map((cat) => (
+                        <div
+                          key={cat.id}
+                          className={`rounded-2xl p-4 ${T.card} ${!cat.is_active ? "opacity-60" : ""}`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white shadow"
+                              style={{ background: cat.color || "#6366f1" }}
+                            >
+                              {cat.name.charAt(0).toUpperCase()}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className={`truncate text-sm font-semibold ${T.title}`}>{cat.name}</p>
+                              <p className={`text-[11px] ${T.muted}`}>ID #{cat.id}</p>
+                            </div>
+                            <ActiveBadge T={T} active={!!cat.is_active} />
+                          </div>
+                          {cat.description && <p className={`mt-2 line-clamp-2 text-xs ${T.text}`}>{cat.description}</p>}
+                          <div className={`mt-3 flex items-center justify-end gap-1 border-t pt-3 ${T.line}`}>
+                            <IconBtn
+                              onClick={() => handleToggleCategoryActive(cat)}
+                              title={cat.is_active ? "Deactivate" : "Activate"}
+                              className={cat.is_active ? T.iconAmber : T.iconGreen}
+                            >
+                              {cat.is_active ? <XCircle size={14} /> : <CheckCircle size={14} />}
+                            </IconBtn>
+                            <IconBtn onClick={() => openEditCategory(cat)} title="Edit" className={T.iconBlue}>
+                              <Edit size={14} />
+                            </IconBtn>
+                            <IconBtn onClick={() => handleDeleteCategory(cat.id)} title="Delete" className={T.iconRose}>
+                              <Trash2 size={14} />
+                            </IconBtn>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
 
-                  {/* Category Table */}
-                  <div className="bg-white rounded-2xl shadow border border-slate-200 overflow-hidden">
+                  {/* Tablet / desktop: table */}
+                  <div className={`hidden overflow-hidden rounded-2xl md:block ${T.card}`}>
                     <div className="overflow-x-auto">
                       <table className="w-full">
-                        <thead className="bg-slate-100 border-b border-slate-200">
+                        <thead className={T.thead}>
                           <tr>
-                            {[
-                              "Category",
-                              "Description",
-                              "Status",
-                              "Actions",
-                            ].map((h) => (
-                              <th
-                                key={h}
-                                className="px-6 py-3 text-left text-xs font-bold text-slate-700 uppercase tracking-wider"
-                              >
-                                {h}
-                              </th>
-                            ))}
+                            <Th>Category</Th>
+                            <Th>Description</Th>
+                            <Th>Status</Th>
+                            <Th>Actions</Th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className={`divide-y ${T.line}`}>
                           {filteredCats.length === 0 ? (
                             <tr>
-                              <td colSpan="4" className="py-12 text-center">
-                                <Tag className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-                                <p className="text-slate-500 font-medium">
-                                  No categories found
-                                </p>
-                                <p className="text-sm text-slate-400">
-                                  {catSearch
-                                    ? "Try a different search."
-                                    : `Click "Add Category" to create one.`}
-                                </p>
+                              <td colSpan="4">
+                                <Empty
+                                  T={T}
+                                  icon={Tag}
+                                  title="No categories found"
+                                  text={catSearch ? "Try a different search." : 'Click "Add Category" to create one.'}
+                                />
                               </td>
                             </tr>
                           ) : (
                             filteredCats.map((cat) => (
                               <tr
                                 key={cat.id}
-                                className={`hover:bg-slate-50 transition ${!cat.is_active ? "opacity-50" : ""}`}
+                                className={`transition-colors ${T.rowHover} ${!cat.is_active ? "opacity-60" : ""}`}
                               >
-                                <td className="px-6 py-4">
+                                <td className="px-5 py-3.5">
                                   <div className="flex items-center gap-3">
-                                    <div
-                                      className="w-10 h-10 rounded-lg flex items-center justify-center text-white font-bold text-sm shadow flex-shrink-0"
-                                      style={{
-                                        background: cat.color || "#6366f1",
-                                      }}
+                                    <span
+                                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow"
+                                      style={{ background: cat.color || "#6366f1" }}
                                     >
                                       {cat.name.charAt(0).toUpperCase()}
-                                    </div>
+                                    </span>
                                     <div>
-                                      <p className="font-semibold text-slate-800 text-sm">
-                                        {cat.name}
-                                      </p>
-                                      <p className="text-xs text-slate-400">
-                                        ID #{cat.id}
-                                      </p>
+                                      <p className={`text-sm font-semibold ${T.title}`}>{cat.name}</p>
+                                      <p className={`text-xs ${T.muted}`}>ID #{cat.id}</p>
                                     </div>
                                   </div>
                                 </td>
-                                <td className="px-6 py-4 text-sm text-slate-600">
-                                  {cat.description || (
-                                    <span className="text-slate-400 italic">
-                                      —
-                                    </span>
-                                  )}
+                                <td className={`px-5 py-3.5 text-sm ${T.text}`}>
+                                  {cat.description || <span className={T.faint}>—</span>}
                                 </td>
-                                <td className="px-6 py-4">
-                                  <span
-                                    className={`text-xs px-2.5 py-1 rounded-full font-semibold ${cat.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
-                                  >
-                                    {cat.is_active ? "Active" : "Inactive"}
-                                  </span>
+                                <td className="px-5 py-3.5">
+                                  <ActiveBadge T={T} active={!!cat.is_active} />
                                 </td>
-                                <td className="px-6 py-4">
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      onClick={() =>
-                                        handleToggleCategoryActive(cat)
-                                      }
-                                      title={
-                                        cat.is_active
-                                          ? "Deactivate"
-                                          : "Activate"
-                                      }
-                                      className={`p-1.5 rounded transition text-sm ${cat.is_active ? "text-amber-600 hover:bg-amber-50" : "text-emerald-600 hover:bg-emerald-50"}`}
+                                <td className="px-5 py-3.5">
+                                  <div className="flex items-center gap-1">
+                                    <IconBtn
+                                      onClick={() => handleToggleCategoryActive(cat)}
+                                      title={cat.is_active ? "Deactivate" : "Activate"}
+                                      className={cat.is_active ? T.iconAmber : T.iconGreen}
                                     >
-                                      {cat.is_active ? (
-                                        <XCircle size={16} />
-                                      ) : (
-                                        <CheckCircle size={16} />
-                                      )}
-                                    </button>
-                                    <button
-                                      onClick={() => openEditCategory(cat)}
-                                      title="Edit"
-                                      className="p-1.5 text-blue-600 hover:bg-blue-50 rounded transition"
-                                    >
+                                      {cat.is_active ? <XCircle size={16} /> : <CheckCircle size={16} />}
+                                    </IconBtn>
+                                    <IconBtn onClick={() => openEditCategory(cat)} title="Edit" className={T.iconBlue}>
                                       <Edit size={16} />
-                                    </button>
-                                    <button
-                                      onClick={() =>
-                                        handleDeleteCategory(cat.id)
-                                      }
-                                      title="Delete"
-                                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded transition"
-                                    >
+                                    </IconBtn>
+                                    <IconBtn onClick={() => handleDeleteCategory(cat.id)} title="Delete" className={T.iconRose}>
                                       <Trash2 size={16} />
-                                    </button>
+                                    </IconBtn>
                                   </div>
                                 </td>
                               </tr>
@@ -1331,33 +1205,19 @@ const AdminExpense = () => {
                         </tbody>
                       </table>
                     </div>
-                    {filteredCats.length > 0 && (
-                      <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 text-sm text-slate-600 flex gap-6">
-                        <span>
-                          <strong className="text-slate-800">
-                            {categories.filter((c) => c.is_active).length}
-                          </strong>{" "}
-                          active
-                        </span>
-                        <span>
-                          <strong className="text-slate-800">
-                            {categories.filter((c) => !c.is_active).length}
-                          </strong>{" "}
-                          inactive
-                        </span>
-                        <span>
-                          <strong className="text-slate-800">
-                            {categories.length}
-                          </strong>{" "}
-                          total
-                        </span>
-                      </div>
-                    )}
                   </div>
+
+                  {filteredCats.length > 0 && (
+                    <p className={`flex flex-wrap gap-x-6 gap-y-1 px-1 text-sm ${T.muted}`}>
+                      <span><strong className={T.title}>{categories.filter((c) => c.is_active).length}</strong> active</span>
+                      <span><strong className={T.title}>{categories.filter((c) => !c.is_active).length}</strong> inactive</span>
+                      <span><strong className={T.title}>{categories.length}</strong> total</span>
+                    </p>
+                  )}
                 </>
               )}
 
-              {/* ══════════════ PAYMENT TYPE TAB ══════════════ */}
+              {/* ═════════════ PAYMENT TYPES TAB ═════════════ */}
               {activeTab === "payment-types" && (
                 <PaymentTypes
                   paymentTypes={paymentTypes}
@@ -1369,25 +1229,7 @@ const AdminExpense = () => {
           </main>
         </ProtectedModule>
       </div>
-      {/* Mobile Sidebar Overlay */}
-      {!isBusinessUnitHead && isMobileMenuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setIsMobileMenuOpen(false)}
-          />
-          <div className="absolute inset-y-0 left-0 w-64 bg-white">
-            <Sidebar
-              isCollapsed={false}
-              setIsCollapsed={setIsMobileMenuOpen}
-              activeItem={activeItem}
-              setActiveItem={setActiveItem}
-            />
-          </div>
-        </div>
-      )}
 
-      {/* Expense Add/Edit Modal */}
       {showExpenseModal && (
         <ExpenseModal
           expense={selectedExpense}
@@ -1402,7 +1244,6 @@ const AdminExpense = () => {
         />
       )}
 
-      {/* Expense View Modal */}
       {showViewModal && selectedExpense && (
         <ViewExpenseModal
           expense={selectedExpense}
@@ -1417,7 +1258,6 @@ const AdminExpense = () => {
         />
       )}
 
-      {/* Category Add/Edit Modal */}
       {showCatModal && (
         <CategoryModal
           category={selectedCat}
@@ -1433,143 +1273,148 @@ const AdminExpense = () => {
   );
 };
 
-// ─── Expense Table ────────────────────────────────────────────────────────────
-const ExpenseTable = ({
-  data,
-  loading,
-  onView,
-  onEdit,
-  onDelete,
-  filteredTotal,
-}) => {
-  if (loading)
+/* ------------------------------------------------------------------ */
+/* Expense list (cards on phones, table on larger screens)             */
+/* ------------------------------------------------------------------ */
+
+const ExpenseTable = ({ data, loading, onView, onEdit, onDelete, filteredTotal }) => {
+  const { T } = useT();
+
+  if (loading) {
     return (
-      <div className="bg-white rounded-2xl p-12 shadow border border-slate-200 flex items-center justify-center gap-3">
-        <RefreshCw className="h-8 w-8 text-blue-600 animate-spin" />
-        <span className="text-slate-500 text-lg">Loading expenses…</span>
+      <div className={`flex items-center justify-center gap-3 rounded-2xl p-12 ${T.card}`}>
+        <RefreshCw className={`h-6 w-6 animate-spin ${T.tones.blue}`} />
+        <span className={`text-base ${T.muted}`}>Loading expenses…</span>
       </div>
     );
+  }
+
+  const Actions = ({ expense }) => (
+    <div className="flex items-center gap-1">
+      <IconBtn onClick={() => onView(expense)} title="View" className={T.iconBlue}>
+        <Eye size={14} />
+      </IconBtn>
+      <IconBtn onClick={() => onEdit(expense)} title="Edit" className={T.iconAmber}>
+        <Edit size={14} />
+      </IconBtn>
+      <IconBtn onClick={() => onDelete(expense.id)} title="Delete" className={T.iconRose}>
+        <Trash2 size={14} />
+      </IconBtn>
+    </div>
+  );
+
   return (
-    <div className="bg-white rounded-2xl shadow border border-slate-200 overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[800px]">
-          <thead className="bg-slate-100">
-            <tr>
-              {["Expense", "Category", "Amount", "Payment Type", "Created By", "Note", "Actions"].map((h) => (
-                <th
-                  key={h}
-                  className="px-4 py-3 text-left text-xs font-bold text-slate-700 uppercase tracking-wider"
-                >
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {data.length === 0 ? (
-              <tr>
-                <td colSpan="7" className="py-16 text-center">
-                  <Receipt className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-                  <p className="text-slate-500 font-medium">
-                    No expense records
-                  </p>
-                  <p className="text-sm text-slate-400">
-                    Click "Add Expense" to get started.
-                  </p>
-                </td>
-              </tr>
-            ) : (
-              data.map((expense) => (
-                <tr key={expense.id} className="hover:bg-slate-50 transition">
-                  <td className="px-4 py-4">
-                    <div className="font-semibold text-blue-600 text-sm">
+    <div className="space-y-3">
+      {/* Phones: cards in 2-column grid */}
+      <div className="grid grid-cols-2 gap-3 md:hidden">
+        {data.length === 0 ? (
+          <div className={`col-span-2 rounded-2xl ${T.card}`}>
+            <Empty T={T} icon={Receipt} title="No expense records" text='Click "Add Expense" to get started.' />
+          </div>
+        ) : (
+          data.map((expense) => (
+            <div key={expense.id} className={`rounded-2xl p-3 ${T.card}`}>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold" style={{ color: T.series.month }}>
                       {fmtExpenseId(expense.id)}
-                    </div>
-                    <div className="text-xs text-slate-400">
+                    </p>
+                    <p className={`text-[10px] leading-tight ${T.muted}`}>
                       {formatDate(expense.expense_date)}
-                      {expense.expense_time
-                        ? ` • ${formatTime(expense.expense_time)}`
-                        : ""}
-                    </div>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span
-                      className="px-3 py-1 rounded-full text-xs font-semibold"
-                      style={
-                        expense.category_color
-                          ? {
-                            background: expense.category_color + "22",
-                            color: expense.category_color,
-                          }
-                          : { background: "#e5e7eb", color: "#374151" }
-                      }
-                    >
-                      {expense.category_name || "—"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 font-bold text-blue-600 text-base">
+                    </p>
+                  </div>
+                  <p className={`shrink-0 text-sm font-bold tabular-nums ${T.title}`}>
                     {formatCurrency(expense.amount)}
-                  </td>
-                  {/* ✅ Payment Type Column */}
-                  <td className="px-4 py-4">
-                    <span className="text-sm font-medium text-slate-700">
-                      {expense.payment_type || "N/A"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="text-sm font-medium text-slate-700">
-                      {expense.created_by_name || "—"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 max-w-xs">
-                    <span className="text-sm text-slate-600 line-clamp-2">
-                      {expense.note || (
-                        <i className="text-slate-400">No note</i>
-                      )}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => onView(expense)}
-                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                      >
-                        <Eye size={15} />
-                      </button>
-                      <button
-                        onClick={() => onEdit(expense)}
-                        className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition"
-                      >
-                        <Edit size={15} />
-                      </button>
-                      <button
-                        onClick={() => onDelete(expense.id)}
-                        className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1">
+                  <CategoryChip T={T} name={expense.category_name} color={expense.category_color} />
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${T.soft} ${T.text}`}>
+                    {expense.payment_type || "N/A"}
+                  </span>
+                </div>
+
+                <p className={`line-clamp-2 text-xs ${T.text}`}>
+                  {expense.note || <i className={T.faint}>No note</i>}
+                </p>
+
+                <div className={`flex items-center justify-between gap-1 border-t pt-2 ${T.line}`}>
+                  <span className={`truncate text-[10px] ${T.muted}`}>By {expense.created_by_name || "—"}</span>
+                  <Actions expense={expense} />
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Tablet / desktop: table */}
+      <div className={`hidden overflow-hidden rounded-2xl md:block ${T.card}`}>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px]">
+            <thead className={T.thead}>
+              <tr>
+                <Th>Expense</Th>
+                <Th>Category</Th>
+                <Th>Amount</Th>
+                <Th>Payment Type</Th>
+                <Th>Created By</Th>
+                <Th>Note</Th>
+                <Th>Actions</Th>
+              </tr>
+            </thead>
+            <tbody className={`divide-y ${T.line}`}>
+              {data.length === 0 ? (
+                <tr>
+                  <td colSpan="7">
+                    <Empty T={T} icon={Receipt} title="No expense records" text='Click "Add Expense" to get started.' />
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                data.map((expense) => (
+                  <tr key={expense.id} className={`transition-colors ${T.rowHover}`}>
+                    <td className="px-5 py-3.5">
+                      <p className="text-sm font-semibold" style={{ color: T.series.month }}>
+                        {fmtExpenseId(expense.id)}
+                      </p>
+                      <p className={`text-xs ${T.muted}`}>
+                        {formatDate(expense.expense_date)}
+                        {expense.expense_time ? ` • ${formatTime(expense.expense_time)}` : ""}
+                      </p>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <CategoryChip T={T} name={expense.category_name} color={expense.category_color} />
+                    </td>
+                    <td className={`px-5 py-3.5 text-base font-bold tabular-nums ${T.title}`}>
+                      {formatCurrency(expense.amount)}
+                    </td>
+                    <td className={`px-5 py-3.5 text-sm font-medium ${T.text}`}>{expense.payment_type || "N/A"}</td>
+                    <td className={`px-5 py-3.5 text-sm font-medium ${T.text}`}>{expense.created_by_name || "—"}</td>
+                    <td className="max-w-xs px-5 py-3.5">
+                      <span className={`line-clamp-2 text-sm ${T.text}`}>
+                        {expense.note || <i className={T.faint}>No note</i>}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Actions expense={expense} />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
+
       {data.length > 0 && (
-        <div className="border-t border-slate-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-100 rounded-lg">PKR</div>
-            <div>
-              <p className="text-sm font-semibold text-slate-600">
-                Total Filtered Amount
-              </p>
-              <p className="text-xs text-slate-400">
-                {data.length} transactions
-              </p>
-            </div>
+        <div className={`flex items-center justify-between gap-4 rounded-2xl px-5 py-4 ${T.card}`}>
+          <div>
+            <p className={`text-sm font-semibold ${T.text}`}>Total Filtered Amount</p>
+            <p className={`text-xs ${T.muted}`}>{data.length} transactions</p>
           </div>
-          <p className="text-3xl font-bold text-blue-600">
+          <p className="text-2xl font-bold tabular-nums sm:text-3xl" style={{ color: T.series.month }}>
             {formatCurrency(filteredTotal)}
           </p>
         </div>
@@ -1578,14 +1423,70 @@ const ExpenseTable = ({
   );
 };
 
-const PAYMENT_TYPES = [
-  { value: 'Bank Account', label: 'Bank Account' },
-  { value: 'PayPal', label: 'PayPal' },
-  { value: 'Cash', label: 'Cash' },
-  { value: 'Credit Card', label: 'Credit Card' },
-];
+/* ------------------------------------------------------------------ */
+/* Modal shell (bottom sheet on phones, centered dialog on larger)     */
+/* ------------------------------------------------------------------ */
 
-// ─── Expense Add/Edit Modal ───────────────────────────────────────────────────
+const ModalShell = ({ title, subtitle, icon: Icon, onClose, maxWidth = "max-w-md", children }) => {
+  const { T } = useT();
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/60 backdrop-blur-sm sm:items-center sm:p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div
+        className={`max-h-[92vh] w-full ${maxWidth} overflow-y-auto rounded-t-3xl shadow-2xl sm:rounded-3xl ${T.card}`}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-blue-600 to-cyan-600 px-5 py-4 text-white sm:px-6 sm:py-5">
+          <div className="flex min-w-0 items-center gap-3">
+            {Icon && (
+              <span className="rounded-lg bg-white/20 p-2">
+                <Icon className="h-5 w-5" />
+              </span>
+            )}
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-bold">{title}</h2>
+              {subtitle && <p className="truncate text-sm text-blue-100">{subtitle}</p>}
+            </div>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="rounded-lg p-2 transition hover:bg-white/20">
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+};
+
+const FieldLabel = ({ children, required, T }) => (
+  <label className={`mb-1.5 block text-sm font-semibold ${T.text}`}>
+    {children} {required && <span className="text-rose-500">*</span>}
+  </label>
+);
+
+/* ------------------------------------------------------------------ */
+/* Expense add / edit modal                                            */
+/* ------------------------------------------------------------------ */
+
 const ExpenseModal = ({
   expense,
   formData,
@@ -1597,444 +1498,299 @@ const ExpenseModal = ({
   onClose,
   onSubmit,
 }) => {
-  const [catSearch, setCatSearch] = React.useState("");
-  const [showCatDropdown, setShowCatDropdown] = React.useState(false);
-  const catInputRef = React.useRef(null);
-  // const [paymentTypes, setPaymentTypes] = useState([]);
+  const { T } = useT();
+  const [catSearch, setCatSearch] = useState("");
+  const [showCatDropdown, setShowCatDropdown] = useState(false);
+  const catInputRef = useRef(null);
 
-  const filteredCats = categories
-    .filter(
-      (c) =>
-        c.is_active && c.name.toLowerCase().includes(catSearch.toLowerCase()),
-    );
+  const filteredCats = categories.filter(
+    (c) => c.is_active && c.name.toLowerCase().includes(catSearch.toLowerCase()),
+  );
   const selectedCatName = formData.category_id
     ? categories.find((c) => c.id === +formData.category_id)?.name
     : "";
 
-  React.useEffect(() => {
+  useEffect(() => {
     const handler = (e) => {
-      if (catInputRef.current && !catInputRef.current.contains(e.target))
-        setShowCatDropdown(false);
+      if (catInputRef.current && !catInputRef.current.contains(e.target)) setShowCatDropdown(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // ✅ Debug: Check if paymentTypes are coming through
-  console.log("💰 Payment Types in Modal:", paymentTypes);
+  const field = `w-full rounded-xl px-4 py-3 text-sm ${T.input}`;
+  const activePaymentTypes = paymentTypes.filter((pt) => pt.is_active !== false);
 
   return (
-    <div
-      className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <ModalShell
+      title={expense ? "Edit Expense" : "Add New Expense"}
+      subtitle={expense ? "Update expense details" : "Fill in the details to record"}
+      icon={Receipt}
+      onClose={onClose}
     >
-      <div
-        className="bg-white rounded-2xl max-w-md w-full shadow-2xl"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-5 rounded-t-2xl flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-bold">
-              {expense ? "Edit Expense" : "Add New Expense"}
-            </h2>
-            <p className="text-blue-100 text-sm mt-0.5">
-              {expense
-                ? "Update expense details"
-                : "Fill in the details to record"}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 hover:bg-white/20 rounded-lg"
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <form onSubmit={onSubmit} className="p-6 space-y-5">
-          {error && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm">
-              {error}
-            </div>
-          )}
+      <form onSubmit={onSubmit} className="space-y-5 p-5 sm:p-6">
+        {error && <div className={`rounded-lg border px-3 py-2.5 text-sm ${T.errorBox}`}>{error}</div>}
 
-          {/* Category with Autocomplete */}
-          <div ref={catInputRef}>
-            <label className="block text-gray-700 font-medium mb-2">
-              Category <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search or select category…"
-                value={catSearch || selectedCatName}
-                onChange={(e) => {
-                  setCatSearch(e.target.value);
+        {/* Category with autocomplete */}
+        <div ref={catInputRef}>
+          <FieldLabel T={T} required>Category</FieldLabel>
+          <div className="relative">
+            <input
+              type="text"
+              placeholder="Search or select category…"
+              value={catSearch || selectedCatName}
+              onChange={(e) => {
+                setCatSearch(e.target.value);
+                setFormData({ ...formData, category_id: "" });
+                setShowCatDropdown(true);
+              }}
+              onFocus={() => setShowCatDropdown(true)}
+              className={`${field} pr-10`}
+              required={!formData.category_id}
+            />
+            {(catSearch || formData.category_id) && (
+              <button
+                type="button"
+                aria-label="Clear category"
+                onClick={() => {
+                  setCatSearch("");
                   setFormData({ ...formData, category_id: "" });
-                  setShowCatDropdown(true);
+                  setShowCatDropdown(false);
                 }}
-                onFocus={() => setShowCatDropdown(true)}
-                className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-                required={!formData.category_id}
-              />
-              {(catSearch || !formData.category_id) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCatSearch("");
-                    setFormData({ ...formData, category_id: "" });
-                    setShowCatDropdown(false);
-                  }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-              {showCatDropdown && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-50 overflow-hidden max-h-48 overflow-y-auto">
-                  {filteredCats.length === 0 ? (
-                    <div className="px-4 py-3 text-slate-500 text-sm">
-                      No categories found
-                    </div>
-                  ) : (
-                    filteredCats.map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-blue-50 text-left transition border-b border-slate-100 last:border-0"
-                        onMouseDown={() => {
-                          setFormData({
-                            ...formData,
-                            category_id: cat.id.toString(),
-                          });
-                          setCatSearch("");
-                          setShowCatDropdown(false);
-                        }}
-                      >
-                        <span
-                          className="w-3 h-3 rounded-full flex-shrink-0"
-                          style={{ background: cat.color || "#3B82F6" }}
-                        />
-                        <span className="text-sm font-medium text-slate-700 flex-1">
-                          {cat.name}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {cat.description ? cat.description.slice(0, 20) : ""}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Amount */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">
-              Amount <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <span className="absolute left-4 top-3 text-gray-500 font-medium text-sm">
-                PKR
-              </span>
-              <input
-                type="number"
-                placeholder="0.00"
-                value={formData.amount}
-                onChange={(e) =>
-                  setFormData({ ...formData, amount: e.target.value })
-                }
-                className="w-full pl-16 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-                required
-                step="1"
-                min="0"
-              />
-            </div>
-          </div>
-
-          {/* ✅ Payment Type Dropdown - Clean Design */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">
-              Payment Type <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <select
-                value={formData.payment_type || "Bank Account"}
-                onChange={(e) => {
-                  setFormData({ ...formData, payment_type: e.target.value });
-                }}
-                className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white appearance-none cursor-pointer outline-none"
-                required
+                className={`absolute right-3 top-1/2 -translate-y-1/2 hover:opacity-70 ${T.muted}`}
               >
-                {paymentTypes && paymentTypes.length > 0 ? (
-                  paymentTypes.filter(pt => pt.is_active !== false).map((type) => (
-                    <option key={type.id} value={type.name}>
-                      {type.name}
-                    </option>
-                  ))
+                <X className="h-4 w-4" />
+              </button>
+            )}
+            {showCatDropdown && (
+              <div className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-48 overflow-y-auto rounded-xl ${T.card} ${T.dd}`}>
+                {filteredCats.length === 0 ? (
+                  <div className={`px-4 py-3 text-sm ${T.muted}`}>No categories found</div>
                 ) : (
-                  <>
-                    <option value="Bank Account">🏦 Bank Account</option>
-                    <option value="PayPal">💰 PayPal</option>
-                    <option value="Cash">💵 Cash</option>
-                    <option value="Credit Card">💳 Credit Card</option>
-                  </>
+                  filteredCats.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      className={`flex w-full items-center gap-3 border-b px-4 py-2.5 text-left transition last:border-0 ${T.line} ${T.rowHover}`}
+                      onMouseDown={() => {
+                        setFormData({ ...formData, category_id: cat.id.toString() });
+                        setCatSearch("");
+                        setShowCatDropdown(false);
+                      }}
+                    >
+                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: cat.color || "#3B82F6" }} />
+                      <span className={`flex-1 text-sm font-medium ${T.title}`}>{cat.name}</span>
+                      <span className={`text-xs ${T.muted}`}>{cat.description ? cat.description.slice(0, 20) : ""}</span>
+                    </button>
+                  ))
                 )}
-              </select>
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                <svg className="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
               </div>
-            </div>
-            {paymentTypes.length > 0 && (
-              <p className="text-xs text-slate-400 mt-1">
-                {paymentTypes.filter(pt => pt.is_active !== false).length} payment types available
-              </p>
             )}
           </div>
+        </div>
 
-          {/* Expense Date */}
+        {/* Amount */}
+        <div>
+          <FieldLabel T={T} required>Amount</FieldLabel>
+          <div className="relative">
+            <span className={`pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold ${T.muted}`}>
+              PKR
+            </span>
+            <input
+              type="number"
+              placeholder="0"
+              value={formData.amount}
+              onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+              className={`${field} pl-16`}
+              required
+              step="1"
+              min="0"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          {/* Payment type */}
           <div>
-            <label className="block text-gray-700 font-medium mb-2">
-              Expense Date <span className="text-red-500">*</span>
-            </label>
+            <FieldLabel T={T} required>Payment Type</FieldLabel>
+            <select
+              value={formData.payment_type || "Bank Account"}
+              onChange={(e) => setFormData({ ...formData, payment_type: e.target.value })}
+              className={field}
+              required
+            >
+              {activePaymentTypes.length > 0 ? (
+                activePaymentTypes.map((type) => (
+                  <option key={type.id} value={type.name}>{type.name}</option>
+                ))
+              ) : (
+                PAYMENT_TYPES.map((type) => (
+                  <option key={type.value} value={type.value}>{type.label}</option>
+                ))
+              )}
+            </select>
+          </div>
+
+          {/* Date */}
+          <div>
+            <FieldLabel T={T} required>Expense Date</FieldLabel>
             <input
               type="date"
               value={formData.expense_date || ""}
-              onChange={(e) =>
-                setFormData({ ...formData, expense_date: e.target.value })
-              }
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+              onChange={(e) => setFormData({ ...formData, expense_date: e.target.value })}
+              className={field}
               required
             />
           </div>
-
-          {/* Note */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Note</label>
-            <textarea
-              placeholder="Add a note (optional)"
-              value={formData.note}
-              onChange={(e) =>
-                setFormData({ ...formData, note: e.target.value })
-              }
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 resize-none outline-none"
-              rows="3"
-            />
-          </div>
-
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-3 border border-slate-300 text-gray-700 font-semibold rounded-xl hover:bg-slate-50 transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex-1 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-blue-800 transition shadow-lg disabled:opacity-60"
-            >
-              {saving ? "Saving…" : expense ? "Update" : "Create"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-};
-
-
-// ─── Expense View Modal ───────────────────────────────────────────────────────
-const ViewExpenseModal = ({ expense, onClose, onEdit }) => (
-  <div
-    className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-    onMouseDown={(e) => {
-      if (e.target === e.currentTarget) onClose();
-    }}
-  >
-    <div
-      className="bg-white rounded-2xl max-w-lg w-full shadow-2xl"
-      onMouseDown={(e) => e.stopPropagation()}
-    >
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 rounded-t-2xl flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div className="p-2 bg-white/20 rounded-lg">
-            <Receipt className="h-6 w-6" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold">Expense Details</h2>
-            <p className="text-blue-100 text-sm">{fmtExpenseId(expense.id)}</p>
-          </div>
         </div>
-        <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg">
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-      <div className="p-6 space-y-4">
-        <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl">
-          <div>
-            <p className="text-xs text-slate-500">Date</p>
-            <p className="font-semibold text-slate-800">
-              {formatDate(expense.expense_date)}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">Time</p>
-            <p className="font-semibold text-slate-800">
-              {formatTime(expense.expense_time) || "—"}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">Created By</p>
-            <p className="font-semibold text-slate-800">
-              {expense.created_by_name || "—"}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-500 mb-1">Category</p>
-            <span
-              className="px-3 py-1 rounded-full text-xs font-semibold"
-              style={
-                expense.category_color
-                  ? {
-                    background: expense.category_color + "22",
-                    color: expense.category_color,
-                  }
-                  : { background: "#e5e7eb", color: "#374151" }
-              }
-            >
-              {expense.category_name || "—"}
-            </span>
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">Amount</p>
-            <p className="text-xl font-bold text-blue-600">
-              {formatCurrency(expense.amount)}
-            </p>
-          </div>
-          <div className="col-span-2">
-            <p className="text-xs text-slate-500 mb-1">Payment Type</p>
-            <p className="font-semibold text-slate-800">
-              {expense.payment_type || "Bank Account"}
-            </p>
-          </div>
-        </div>
-        <div className="p-4 bg-slate-50 rounded-xl">
-          <p className="text-xs text-slate-500 mb-1">Note</p>
-          <p className="text-sm text-slate-700">
-            {expense.note || <i className="text-slate-400">No note provided</i>}
-          </p>
-        </div>
-        <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
-          <button
-            onClick={onClose}
-            className="px-6 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition"
-          >
-            Close
-          </button>
-          <button
-            onClick={onEdit}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
-          >
-            <Edit size={15} /> Edit Expense
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-);
 
-// ─── Category Add/Edit Modal ──────────────────────────────────────────────────
-const CategoryModal = ({
-  category,
-  formData,
-  setFormData,
-  saving,
-  error,
-  onClose,
-  onSubmit,
-}) => (
-  <div
-    className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-    onMouseDown={(e) => {
-      if (e.target === e.currentTarget) onClose();
-    }}
-  >
-    <div
-      className="bg-white rounded-2xl max-w-md w-full shadow-2xl"
-      onMouseDown={(e) => e.stopPropagation()}
-    >
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
+        {/* Note */}
         <div>
-          <h2 className="text-lg font-bold">
-            {category ? "Edit Category" : "New Category"}
-          </h2>
-          <p className="text-purple-100 text-xs mt-1">
-            {category ? "Update details" : "Create a new category"}
-          </p>
-        </div>
-        <button onClick={onClose} className="p-1 hover:bg-white/20 rounded-lg">
-          <X size={20} />
-        </button>
-      </div>
-      <form onSubmit={onSubmit} className="p-5 space-y-4">
-        {error && (
-          <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-xs">
-            {error}
-          </div>
-        )}
-        <div>
-          <label className="block text-gray-700 font-medium text-sm mb-2">
-            Name <span className="text-purple-600">*</span>
-          </label>
-          <input
-            type="text"
-            placeholder="e.g. Marketing, Travel, Office…"
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 text-sm"
-            required
-            maxLength={50}
-          />
-        </div>
-        <div>
-          <label className="block text-gray-700 font-medium text-sm mb-2">
-            Description
-          </label>
+          <FieldLabel T={T}>Note</FieldLabel>
           <textarea
-            placeholder="Brief description (optional)"
-            value={formData.description}
-            onChange={(e) =>
-              setFormData({ ...formData, description: e.target.value })
-            }
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 resize-none text-sm"
-            rows="2"
+            placeholder="Add a note (optional)"
+            value={formData.note}
+            onChange={(e) => setFormData({ ...formData, note: e.target.value })}
+            className={`${field} resize-none`}
+            rows="3"
           />
         </div>
+
         <div className="flex gap-3 pt-1">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2 border border-slate-300 text-gray-700 font-semibold text-sm rounded-lg hover:bg-slate-50 transition"
+            className={`flex-1 rounded-xl py-3 text-sm font-semibold transition ${T.btnGhost}`}
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="flex-1 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold text-sm rounded-lg hover:from-blue-700 hover:to-blue-800 transition disabled:opacity-60"
+            className={`flex-1 rounded-xl py-3 text-sm font-semibold transition disabled:opacity-60 ${T.btnPrimary}`}
+          >
+            {saving ? "Saving…" : expense ? "Update" : "Create"}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* Expense view modal                                                  */
+/* ------------------------------------------------------------------ */
+
+const ViewExpenseModal = ({ expense, onClose, onEdit }) => {
+  const { T } = useT();
+
+  const Item = ({ label, children, className = "" }) => (
+    <div className={className}>
+      <p className={`text-xs font-semibold uppercase tracking-wider ${T.muted}`}>{label}</p>
+      <div className={`mt-1 font-semibold ${T.title}`}>{children}</div>
+    </div>
+  );
+
+  return (
+    <ModalShell title="Expense Details" subtitle={fmtExpenseId(expense.id)} icon={Receipt} onClose={onClose} maxWidth="max-w-lg">
+      <div className="space-y-4 p-5 sm:p-6">
+        <div className={`grid grid-cols-2 gap-4 rounded-2xl p-4 ${T.soft}`}>
+          <Item label="Date">{formatDate(expense.expense_date)}</Item>
+          <Item label="Time">{formatTime(expense.expense_time) || "—"}</Item>
+          <Item label="Created By">{expense.created_by_name || "—"}</Item>
+          <Item label="Category">
+            <CategoryChip T={T} name={expense.category_name} color={expense.category_color} />
+          </Item>
+          <Item label="Amount">
+            <span className="text-xl font-bold tabular-nums" style={{ color: T.series.month }}>
+              {formatCurrency(expense.amount)}
+            </span>
+          </Item>
+          <Item label="Payment Type">{expense.payment_type || "Bank Account"}</Item>
+        </div>
+
+        <div className={`rounded-2xl p-4 ${T.soft}`}>
+          <p className={`text-xs font-semibold uppercase tracking-wider ${T.muted}`}>Note</p>
+          <p className={`mt-1 text-sm ${T.text}`}>{expense.note || <i className={T.faint}>No note provided</i>}</p>
+        </div>
+
+        <div className={`flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end ${T.line}`}>
+          <button onClick={onClose} className={`rounded-xl px-6 py-2.5 text-sm font-semibold transition ${T.btnGhost}`}>
+            Close
+          </button>
+          <button
+            onClick={onEdit}
+            className={`flex items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold transition ${T.btnPrimary}`}
+          >
+            <Edit size={15} /> Edit Expense
+          </button>
+        </div>
+      </div>
+    </ModalShell>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* Category add / edit modal                                           */
+/* ------------------------------------------------------------------ */
+
+const CategoryModal = ({ category, formData, setFormData, saving, error, onClose, onSubmit }) => {
+  const { T } = useT();
+  const field = `w-full rounded-xl px-4 py-3 text-sm ${T.input}`;
+
+  return (
+    <ModalShell
+      title={category ? "Edit Category" : "New Category"}
+      subtitle={category ? "Update details" : "Create a new category"}
+      icon={Tag}
+      onClose={onClose}
+    >
+      <form onSubmit={onSubmit} className="space-y-5 p-5 sm:p-6">
+        {error && <div className={`rounded-lg border px-3 py-2.5 text-sm ${T.errorBox}`}>{error}</div>}
+
+        <div>
+          <FieldLabel T={T} required>Name</FieldLabel>
+          <input
+            type="text"
+            placeholder="e.g. Marketing, Travel, Office…"
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            className={field}
+            required
+            maxLength={50}
+          />
+        </div>
+
+        <div>
+          <FieldLabel T={T}>Description</FieldLabel>
+          <textarea
+            placeholder="Brief description (optional)"
+            value={formData.description}
+            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            className={`${field} resize-none`}
+            rows="3"
+          />
+        </div>
+
+        <div className="flex gap-3 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className={`flex-1 rounded-xl py-3 text-sm font-semibold transition ${T.btnGhost}`}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className={`flex-1 rounded-xl py-3 text-sm font-semibold transition disabled:opacity-60 ${T.btnPrimary}`}
           >
             {saving ? "Saving…" : category ? "Update" : "Create"}
           </button>
         </div>
       </form>
-    </div>
-  </div>
-);
+    </ModalShell>
+  );
+};
 
 export default AdminExpense;

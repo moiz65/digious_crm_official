@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { getPakistanDateString } from "../../utils/timezone";
 import PagePreloader from "../../components/PagePreloader";
+import { useTheme, tokens } from "../../utils/theme";
 import {
   BarChart,
   Bar,
@@ -30,14 +31,62 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from "recharts";
 
 const API_URL = config.FULL_API_URL;
 
+// Page-level classes on top of theme.js tokens
+const pageExt = {
+  light: {
+    line: "border-[#DCE7F3]",
+    soft: "bg-[#F5F9FE]",
+    input:
+      "bg-white border border-[#CBDAEA] text-[#10243C] outline-none focus:border-[#1670C9] focus:ring-2 focus:ring-[#1670C9]/20",
+    // Stack order: Present, Late, Absent, ML (checked for colour-blind separation)
+    series: { present: "#059669", late: "#f59e0b", absent: "#e11d48", ml: "#7c3aed" },
+  },
+  dark: {
+    line: "border-white/[0.08]",
+    soft: "bg-white/[0.03]",
+    input:
+      "bg-[#11151D] border border-white/10 text-slate-100 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20",
+    series: { present: "#199e70", late: "#c98500", absent: "#e0527a", ml: "#9085e9" },
+  },
+};
+
+const SERIES = [
+  { key: "present", label: "Present" },
+  { key: "late", label: "Late" },
+  { key: "absent", label: "Absent" },
+  { key: "ml", label: "ML" },
+];
+
+// Which series colour each "today" tile uses
+const STAT_SERIES = {
+  "Total Present": "present",
+  "Total Late": "late",
+  "Total Absent": "absent",
+  "Total ML": "ml",
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Minutes since a "HH:MM" start time, shown as "12m" or "1h 5m"
+const getDuration = (startTime) => {
+  if (!startTime) return "0m";
+  const [hours, minutes] = startTime.split(":").map(Number);
+  const now = new Date();
+  let diff = now.getHours() * 60 + now.getMinutes() - (hours * 60 + minutes);
+  if (diff < 0) diff += 24 * 60;
+  if (diff < 60) return `${diff}m`;
+  return `${Math.floor(diff / 60)}h ${diff % 60}m`;
+};
+
 const HRDashboard = () => {
   const { role } = useAuth();
+  const { theme, isDark } = useTheme();
+  const T = { ...tokens[theme], ...pageExt[theme] };
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState("dashboard");
   const [activeBreaks, setActiveBreaks] = useState([]);
@@ -464,17 +513,21 @@ const HRDashboard = () => {
     if (active && payload && payload.length) {
       const data = payload[0].payload;
       return (
-        <div className="bg-white p-4 rounded-lg shadow-lg border border-gray-200 min-w-[220px]">
-          <p className="font-semibold text-gray-900 mb-2">
-            Day {label} ({data.date})
+        <div className={`min-w-[200px] rounded-xl p-3 shadow-lg ${T.card}`}>
+          <p className={`mb-2 text-sm ${T.title}`}>
+            Day {label} <span className={`font-normal ${T.muted}`}>({data.date})</span>
           </p>
           <div className="space-y-1">
-            <p className="text-sm text-green-600">✓ Present: {data.present}</p>
-            <p className="text-sm text-red-600">✗ Absent: {data.absent}</p>
-            <p className="text-sm text-orange-600">⏰ Late: {data.late}</p>
-            <p className="text-sm text-purple-600">🧠 ML: {data.ml}</p>
-            <p className="text-sm text-gray-600 border-t mt-2 pt-2 font-bold">
-              Total: {data.total}
+            {SERIES.map(({ key, label: name }) => (
+              <p key={key} className={`flex items-center gap-2 text-sm ${T.text}`}>
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: T.series[key] }} />
+                {name}
+                <span className={`ml-auto font-semibold tabular-nums ${T.title}`}>{data[key]}</span>
+              </p>
+            ))}
+            <p className={`mt-2 flex justify-between border-t pt-2 text-sm ${T.line} ${T.title}`}>
+              <span>Total</span>
+              <span className="tabular-nums">{data.total}</span>
             </p>
           </div>
         </div>
@@ -518,8 +571,18 @@ const HRDashboard = () => {
     return Array.from(months).sort();
   };
 
+  // ─── Derived values for display ────────────────────────────
+  const todayStats = stats.filter((stat) => STAT_SERIES[stat.label]);
+  const attendanceRate = stats.find((stat) => stat.label === "Avg Attendance")?.value || "0%";
+  const ratePercent = Math.min(Math.max(parseInt(attendanceRate, 10) || 0, 0), 100);
+  const ringLength = 2 * Math.PI * 42;
+  const todayLabel = new Date(`${getPakistanDateString()}T00:00:00`).toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric", year: "numeric",
+  });
+  const selectClass = `rounded-lg px-3 py-2 text-sm ${T.input}`;
+
   return (
-    <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className={`flex h-screen ${T.page}`}>
       <HrSidebar
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
@@ -527,15 +590,34 @@ const HRDashboard = () => {
         setActiveItem={setActiveItem}
       />
 
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardHeader
           title="HR Dashboard"
           subtitle="Manage your team and monitor attendance"
         />
         <RoleBasedNav role={role} />
 
-        <div className="flex-1 overflow-y-auto px-4 md:px-8 py-10">
+        <div className="flex-1 overflow-y-auto px-4 py-6 md:px-8">
           <PagePreloader loading={loading} message="Loading dashboard data...">
+            <div className="w-full space-y-6">
+              {/* ── Today: hero with attendance rate ── */}
+              <section className={`relative overflow-hidden rounded-2xl p-6 md:p-8 ${T.hero.wrap}`}>
+                <div className={`pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full ${T.hero.glowA}`} />
+                <div className="relative flex flex-wrap items-center justify-between gap-6">
+                  <div>
+                    <p className={`text-sm ${T.hero.sub}`}>{todayLabel}</p>
+                    <h2 className="mt-1 text-2xl font-bold md:text-3xl">Welcome to HR Portal</h2>
+                    <p className={`mt-2 max-w-md text-sm ${T.hero.sub}`}>
+                      {employees.length} active employees. Here is today's attendance at a glance.
+                    </p>
+                    <button
+                      onClick={() => fetchDashboardData()}
+                      disabled={loading}
+                      className={`mt-5 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${T.hero.checkIn}`}
+                    >
+                      <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                      Refresh
+                    </button>
             <div className="w-full">
               <BirthdayCard />
 
@@ -594,347 +676,239 @@ const HRDashboard = () => {
                     </h2>
                     <div className="w-12 h-1 bg-gradient-to-r from-blue-500 to-cyan-600 rounded-full"></div>
                   </div>
-                  <p className="text-gray-600 text-base leading-relaxed mb-8">
-                    Manage your team efficiently with comprehensive tools for
-                    attendance tracking, employee management, and application
-                    processing.
-                  </p>
-                  <div className="grid grid-cols-2 gap-6">
-                    <div className="p-6 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200">
-                      <div className="text-3xl mb-3">👥</div>
-                      <h3 className="font-bold text-blue-900 mb-2 text-lg">
-                        Team Management
-                      </h3>
-                      <p className="text-sm text-blue-700">
-                        View and manage team members
-                      </p>
+
+                  <div className="flex items-center gap-4">
+                    <div className="relative h-32 w-32">
+                      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
+                        <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" stroke={T.hero.ringTrack} />
+                        <circle
+                          cx="50" cy="50" r="42" fill="none" strokeWidth="9" strokeLinecap="round"
+                          stroke={T.hero.ringColor}
+                          strokeDasharray={ringLength}
+                          strokeDashoffset={ringLength * (1 - ratePercent / 100)}
+                          opacity={ratePercent ? 1 : 0}
+                        />
+                      </svg>
+                      <span className="absolute inset-0 flex items-center justify-center text-2xl font-bold tabular-nums">
+                        {loading ? "..." : attendanceRate}
+                      </span>
                     </div>
-                    <div className="p-6 bg-gradient-to-br from-green-50 to-green-100 rounded-xl border border-green-200">
-                      <div className="text-3xl mb-3">📋</div>
-                      <h3 className="font-bold text-green-900 mb-2 text-lg">
-                        Attendance
-                      </h3>
-                      <p className="text-sm text-green-700">
-                        Monitor attendance records
-                      </p>
-                    </div>
+                    <p className={`max-w-[7rem] text-sm font-semibold ${T.hero.sub}`}>Attendance today</p>
                   </div>
                 </div>
+              </section>
 
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 h-fit sticky top-24">
-                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-amber-50 to-white">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="p-1.5 bg-amber-100 rounded-lg">
-                            <Coffee className="h-4 w-4 text-amber-600" />
-                          </div>
-                          <h3 className="font-semibold text-slate-800">On Break</h3>
-                        </div>
-                        <span className="text-xs font-medium bg-amber-100 text-amber-700 px-2.5 py-1 rounded-full">
-                          {activeBreaks.length}
-                        </span>
+              {/* ── Today's counts ── */}
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {todayStats.map((stat) => {
+                  const Icon = stat.icon;
+                  const color = T.series[STAT_SERIES[stat.label]];
+                  return (
+                    <div key={stat.label} className={`flex items-center gap-4 rounded-2xl p-5 ${T.card}`}>
+                      <span className="rounded-xl p-3" style={{ color, background: `${color}1F` }}>
+                        <Icon className="h-6 w-6" />
+                      </span>
+                      <div>
+                        <p className={`text-3xl tabular-nums ${T.title}`}>{loading ? "..." : stat.value}</p>
+                        <p className={`text-xs font-medium ${T.muted}`}>{stat.label}</p>
                       </div>
                     </div>
-                    <div className="divide-y divide-slate-50 max-h-[420px] overflow-y-auto">
-                      {activeBreaks.length > 0 ? (
-                        activeBreaks.map((breakItem) => {
-                          const employee = employees.find(
-                            (e) => e.id === breakItem.employee_id,
-                          );
-                          // Calculate duration from start time
-                          const getDuration = (startTime) => {
-                            if (!startTime) return "0m";
-                            const [hours, minutes] = startTime.split(":").map(Number);
-                            const startMinutes = hours * 60 + minutes;
-                            const now = new Date();
-                            const currentMinutes =
-                              now.getHours() * 60 + now.getMinutes();
-                            let diff = currentMinutes - startMinutes;
-                            if (diff < 0) diff += 24 * 60;
-                            if (diff < 60) return `${diff}m`;
-                            const hrs = Math.floor(diff / 60);
-                            const mins = diff % 60;
-                            return `${hrs}h ${mins}m`;
-                          };
-
-                          return (
-                            <div
-                              key={breakItem.id}
-                              className="p-4 hover:bg-slate-50 transition-colors"
-                            >
-                              <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white font-semibold text-sm shadow-sm">
-                                  {employee?.name
-                                    ?.split(" ")
-                                    .map((n) => n[0])
-                                    .join("") || "?"}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="font-medium text-slate-800">
-                                    {employee?.name || breakItem.employee_name}
-                                  </p>
-                                  <p className="text-xs text-slate-400">
-                                    {breakItem.break_type || "Break"} • Started at{" "}
-                                    {breakItem.break_start_time?.slice(0, 5)}
-                                  </p>
-                                </div>
-                                <div className="flex items-center gap-1 text-orange-600 bg-orange-50 px-2.5 py-1 rounded-full font-mono">
-                                  <Timer className="h-3 w-3" />
-                                  <span className="text-xs font-medium">
-                                    {getDuration(breakItem.break_start_time)}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })
-                      ) : (
-                        <div className="p-8 text-center">
-                          <Coffee className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                          <p className="text-slate-500 font-medium">No breaks</p>
-                          <p className="text-xs text-slate-400 mt-1">
-                            All employees are working
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
 
-              {/* Monthly Attendance Bar Chart Section */}
-              <div className="mt-12 w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-                  <div>
-                    <h2 className="text-xl font-bold text-gray-900">
-                      Monthly Attendance Overview
-                    </h2>
-                    <div className="w-12 h-1 bg-gradient-to-r from-blue-500 to-cyan-600 rounded-full mt-2"></div>
-                    {/* <p className="text-xs text-gray-500 mt-1">
-                      {selectedEmployee === "all" 
-                        ? "Using API: /attendance/all | Absent = Total Employees - Checked-in Employees"
-                        : `Using API: /attendance/monthly/${selectedEmployee} | Backend returns complete attendance data`
-                      }
-                    </p> */}
-                  </div>
-                  <button
-                    onClick={exportToCSV}
-                    disabled={monthlyData.length === 0}
-                    className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-green-600 border border-green-200 rounded-lg hover:bg-green-50 transition-all disabled:opacity-50"
-                  >
-                    <Download className="w-4 h-4" />
-                    Export CSV
-                  </button>
-                </div>
-
-                {/* Filters */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 p-4 bg-gray-50 rounded-xl">
-                  <div className="flex items-center gap-3">
-                    <User className="w-5 h-5 text-gray-500" />
-                    <select
-                      value={selectedEmployee}
-                      onChange={(e) => setSelectedEmployee(e.target.value)}
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+                {/* ── Monthly attendance ── */}
+                <section className={`min-w-0 rounded-2xl ${T.card}`}>
+                  <div className={`flex flex-wrap items-center justify-between gap-3 border-b p-5 ${T.line}`}>
+                    <h2 className={`text-lg ${T.title}`}>Monthly Attendance Overview</h2>
+                    <button
+                      onClick={exportToCSV}
+                      disabled={monthlyData.length === 0}
+                      className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50 ${T.iconBtn}`}
                     >
-                      <option value="all">
-                        All Employees ({employees.length})
-                      </option>
-                      {employees.map((emp) => (
-                        <option
-                          key={emp.id || emp._id}
-                          value={emp.id || emp._id}
-                        >
-                          {emp.name} (ID: {emp.employee_id || emp.id})
-                        </option>
-                      ))}
-                    </select>
+                      <Download className="h-4 w-4" />
+                      Export CSV
+                    </button>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <Filter className="w-5 h-5 text-gray-500" />
-                    <select
-                      value={selectedStatus}
-                      onChange={(e) => setSelectedStatus(e.target.value)}
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="all">
-                        All Status
-                      </option>
-                      <option value="Present">Present</option>
-                      <option value="Absent">Absent</option>
-                      <option value="Late">Late</option>
-                      <option value="ML">ML</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <Calendar className="w-5 h-5 text-gray-500" />
-                    <div className="flex gap-2 flex-1">
+                  <div className="p-5">
+                    {/* Filters */}
+                    <div className={`mb-5 flex flex-wrap items-center gap-2 rounded-xl p-3 ${T.soft}`}>
+                      <User className={`hidden sm:block h-4 w-4 ${T.muted}`} />
+                      <select
+                        value={selectedEmployee}
+                        onChange={(e) => setSelectedEmployee(e.target.value)}
+                        aria-label="Employee"
+                        className={`min-w-[12rem] flex-1 ${selectClass}`}
+                      >
+                        <option value="all">All Employees ({employees.length})</option>
+                        {employees.map((emp) => (
+                          <option key={emp.id || emp._id} value={emp.id || emp._id}>
+                            {emp.name} (ID: {emp.employee_id || emp.id})
+                          </option>
+                        ))}
+                      </select>
+                      <Filter className={`hidden sm:block ml-2 h-4 w-4 ${T.muted}`} />
+                      <select
+                        value={selectedStatus}
+                        onChange={(e) => setSelectedStatus(e.target.value)}
+                        aria-label="Status"
+                        className={selectClass}
+                      >
+                        <option value="all">All Status</option>
+                        <option value="Present">Present</option>
+                        <option value="Absent">Absent</option>
+                        <option value="Late">Late</option>
+                        <option value="ML">ML</option>
+                      </select>
+                      <Calendar className={`hidden sm:block ml-2 h-4 w-4 ${T.muted}`} />
                       <select
                         value={selectedMonth}
-                        onChange={(e) =>
-                          setSelectedMonth(parseInt(e.target.value))
-                        }
-                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+                        aria-label="Month"
+                        className={selectClass}
                       >
-                        {[
-                          "Jan",
-                          "Feb",
-                          "Mar",
-                          "Apr",
-                          "May",
-                          "Jun",
-                          "Jul",
-                          "Aug",
-                          "Sep",
-                          "Oct",
-                          "Nov",
-                          "Dec",
-                        ].map((month, idx) => (
-                          <option key={idx} value={idx}>
-                            {month}
-                          </option>
+                        {MONTHS.map((month, idx) => (
+                          <option key={month} value={idx}>{month}</option>
                         ))}
                       </select>
                       <select
                         value={selectedYear}
-                        onChange={(e) =>
-                          setSelectedYear(parseInt(e.target.value))
-                        }
-                        className="w-24 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                        aria-label="Year"
+                        className={selectClass}
                       >
                         {[2023, 2024, 2025, 2026].map((year) => (
-                          <option key={year} value={year}>
-                            {year}
-                          </option>
+                          <option key={year} value={year}>{year}</option>
                         ))}
                       </select>
                     </div>
-                  </div>
-                </div>
 
-                {/* STACKED Bar Chart */}
-                {chartLoading ? (
-                  <div className="flex items-center justify-center h-96">
-                    <div className="text-center">
-                      <RefreshCw className="w-8 h-8 text-blue-500 animate-spin mx-auto mb-4" />
-                      <p className="text-gray-500">
-                        Fetching attendance data from API...
-                      </p>
-                    </div>
-                  </div>
-                ) : monthlyData.length === 0 ? (
-                  <div className="flex items-center justify-center h-96">
-                    <div className="text-center">
-                      <p className="text-gray-500 mb-2">
-                        No attendance data for{" "}
-                        {new Date(selectedYear, selectedMonth).toLocaleString(
-                          "default",
-                          { month: "long" },
-                        )}{" "}
-                        {selectedYear}
-                      </p>
-                      {employees.length > 0 && selectedEmployee !== "all" && (
-                        <p className="text-sm text-gray-400">
-                          Try selecting "All Employees" or a different month
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ width: "100%", height: "450px" }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={monthlyData}
-                        margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-                        barCategoryGap={2}
-                        barGap={0}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                        <XAxis
-                          dataKey="day"
-                          label={{
-                            value: "Day of Month",
-                            position: "insideBottom",
-                            offset: -5,
-                          }}
-                          interval={0}
-                          tick={{ fontSize: 11 }}
-                        />
-                        {/* <YAxis label={{ angle: -90, position: "insideLeft" }} /> */}
-                        <Tooltip content={<CustomTooltip />} />
-                        <Legend
-                          verticalAlign="top"
-                          height={36}
-                          wrapperStyle={{ paddingBottom: 10 }}
-                        />
+                    {/* Month totals — also the chart legend */}
+                    {!chartLoading && monthlyData.length > 0 && (
+                      <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {SERIES.map(({ key, label }) => (
+                          <div key={key} className={`rounded-xl border p-3 ${T.line}`}>
+                            <dt className={`flex items-center gap-2 text-xs font-medium ${T.muted}`}>
+                              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: T.series[key] }} />
+                              Total {label}
+                            </dt>
+                            <dd className={`mt-1 text-2xl tabular-nums ${T.title}`}>
+                              {monthlyData.reduce((sum, d) => sum + d[key], 0)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
 
-                        <Bar
-                          dataKey="present"
-                          name="Present"
-                          fill="#10b981"
-                          stackId="attendance"
-                          radius={[0, 0, 0, 0]}
-                        />
-                        <Bar
-                          dataKey="absent"
-                          name="Absent"
-                          fill="#ef4444"
-                          stackId="attendance"
-                          radius={[0, 0, 0, 0]}
-                        />
-                        <Bar
-                          dataKey="late"
-                          name="Late"
-                          fill="#f59e0b"
-                          stackId="attendance"
-                          radius={[0, 0, 0, 0]}
-                        />
-                        <Bar
-                          dataKey="ml"
-                          name="ML"
-                          fill="#8b5cf6"
-                          stackId="attendance"
-                          radius={[0, 0, 0, 0]}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
+                    {/* Stacked bar chart */}
+                    {chartLoading ? (
+                      <div className="flex h-96 items-center justify-center">
+                        <div className="text-center">
+                          <RefreshCw className={`mx-auto mb-4 h-8 w-8 animate-spin ${T.tones.blue}`} />
+                          <p className={T.muted}>Fetching attendance data from API...</p>
+                        </div>
+                      </div>
+                    ) : monthlyData.length === 0 ? (
+                      <div className="flex h-96 items-center justify-center">
+                        <div className="text-center">
+                          <p className={`mb-2 ${T.muted}`}>
+                            No attendance data for{" "}
+                            {new Date(selectedYear, selectedMonth).toLocaleString("default", { month: "long" })}{" "}
+                            {selectedYear}
+                          </p>
+                          {employees.length > 0 && selectedEmployee !== "all" && (
+                            <p className={`text-sm ${T.faint}`}>
+                              Try selecting "All Employees" or a different month
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <div className="h-96 min-w-[640px]">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={monthlyData} margin={{ top: 8, right: 8, left: -16, bottom: 16 }} barCategoryGap="25%">
+                              <CartesianGrid vertical={false} stroke={T.chart.grid} />
+                              <XAxis
+                                dataKey="day"
+                                interval={0}
+                                tickLine={false}
+                                axisLine={{ stroke: T.chart.grid }}
+                                tick={{ fontSize: 11, fill: T.chart.axis }}
+                                label={{ value: "Day of Month", position: "insideBottom", offset: -10, fill: T.chart.axis, fontSize: 12 }}
+                              />
+                              <YAxis
+                                allowDecimals={false}
+                                tickLine={false}
+                                axisLine={false}
+                                tick={{ fontSize: 11, fill: T.chart.axis }}
+                              />
+                              <Tooltip content={<CustomTooltip />} cursor={{ fill: T.chart.cursor }} />
+                              {SERIES.map(({ key, label }) => (
+                                <Bar
+                                  key={key}
+                                  dataKey={key}
+                                  name={label}
+                                  stackId="attendance"
+                                  fill={T.series[key]}
+                                  stroke={isDark ? "#11151D" : "#ffffff"}
+                                  strokeWidth={1}
+                                  maxBarSize={24}
+                                />
+                              ))}
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
+                </section>
 
-                {/* Summary Stats */}
-                {!chartLoading && monthlyData.length > 0 && (
-                  <div className="grid grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-200">
-                    <div className="text-center p-4 bg-green-50 rounded-lg">
-                      <p className="text-2xl font-bold text-green-600">
-                        {monthlyData.reduce((sum, d) => sum + d.present, 0)}
-                      </p>
-                      <p className="text-sm text-gray-600">Total Present</p>
-                    </div>
-                    <div className="text-center p-4 bg-red-50 rounded-lg">
-                      <p className="text-2xl font-bold text-red-600">
-                        {monthlyData.reduce((sum, d) => sum + d.absent, 0)}
-                      </p>
-                      <p className="text-sm text-gray-600">Total Absent</p>
-                    </div>
-                    <div className="text-center p-4 bg-orange-50 rounded-lg">
-                      <p className="text-2xl font-bold text-orange-600">
-                        {monthlyData.reduce((sum, d) => sum + d.late, 0)}
-                      </p>
-                      <p className="text-sm text-gray-600">Total Late</p>
-                    </div>
-                    <div className="text-center p-4 bg-purple-50 rounded-lg">
-                      <p className="text-2xl font-bold text-purple-600">
-                        {monthlyData.reduce((sum, d) => sum + d.ml, 0)}
-                      </p>
-                      <p className="text-sm text-gray-600">Total ML</p>
-                    </div>
+                {/* ── On break ── */}
+                <aside className={`overflow-hidden rounded-2xl xl:sticky xl:top-0 ${T.card}`}>
+                  <div className={`flex items-center justify-between border-b px-5 py-4 ${T.line}`}>
+                    <h3 className={`flex items-center gap-2 ${T.title}`}>
+                      <Coffee className={`h-4 w-4 ${T.tones.amber}`} /> On Break
+                    </h3>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${T.runningChip}`}>
+                      {activeBreaks.length}
+                    </span>
                   </div>
-                )}
+                  <ul className="max-h-[34rem] overflow-y-auto">
+                    {activeBreaks.length > 0 ? (
+                      activeBreaks.map((breakItem) => {
+                        const employee = employees.find((e) => e.id === breakItem.employee_id);
+                        const name = employee?.name || breakItem.employee_name;
+                        return (
+                          <li key={breakItem.id} className={`flex items-center gap-3 border-b px-5 py-3.5 last:border-b-0 ${T.line}`}>
+                            <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-sm font-semibold ${T.runningChip}`}>
+                              {name?.split(" ").map((n) => n[0]).join("").slice(0, 2) || "?"}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className={`truncate text-sm ${T.title}`}>{name}</p>
+                              <p className={`truncate text-xs ${T.muted}`}>
+                                {breakItem.break_type || "Break"} • Started at {breakItem.break_start_time?.slice(0, 5)}
+                              </p>
+                            </div>
+                            <span className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${T.runningChip}`}>
+                              <Timer className="h-3 w-3" />
+                              {getDuration(breakItem.break_start_time)}
+                            </span>
+                          </li>
+                        );
+                      })
+                    ) : (
+                      <li className="p-8 text-center">
+                        <Coffee className={`mx-auto mb-3 h-10 w-10 ${T.faint}`} />
+                        <p className={`font-medium ${T.text}`}>No breaks</p>
+                        <p className={`mt-1 text-xs ${T.muted}`}>All employees are working</p>
+                      </li>
+                    )}
+                  </ul>
+                </aside>
               </div>
-
-
             </div>
           </PagePreloader>
         </div>

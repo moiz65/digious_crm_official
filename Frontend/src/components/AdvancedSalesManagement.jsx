@@ -1,67 +1,103 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+// AdvancedSalesManagement.jsx — Professional revamp.
+// Rendered inside the existing app layout (no Sidebar here). Light/dark follows useTheme().isDark.
+import React, {
+  useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect,
+} from "react";
 import toast from "react-hot-toast";
 import { confirmDialog } from "../utils/confirm";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTheme } from "../utils/theme";
 import {
-  DollarSign,
-  TrendingUp,
-  Clock,
-  CheckCircle,
-  AlertCircle,
-  Calendar,
-  CreditCard,
-  Plus,
-  Filter,
-  Search,
-  RefreshCw,
-  X,
-  PlusCircle,
-  Wallet,
-  Users,
-  Trash2,
-  Edit,
-  Save,
-  Mail,
-  Phone,
-  User,
-  Loader2,
-  ChevronDown,
-  ArrowUpDown,
-  Flag,
-  Globe,
-  Palette,
-  PenTool,
-  Megaphone,
-  Code,
-  ShoppingCart,
-  Camera,
-  Layout,
-  ShoppingBag,
-  XCircle,
-  CheckSquare,
-  Square,
+  TrendingUp, Clock, CheckCircle, AlertCircle, Calendar, CreditCard,
+  Plus, Filter, Search, RefreshCw, X, Users, Trash2, Edit, Save, Mail,
+  Phone, User, Loader2, ChevronDown, ChevronLeft, ChevronRight, ArrowUpDown, Globe,
+  Palette, PenTool, Megaphone, Code, ShoppingCart, Layout, ShoppingBag, XCircle,
+  RotateCcw, BarChart3,
 } from "lucide-react";
 import {
-  getAllSales,
-  createSale,
-  updateSale,
-  deleteSale as deleteSaleApi,
-  getSalesCategories,
+  getAllSales, createSale, updateSale, deleteSale as deleteSaleApi, getSalesCategories,
 } from "../services/salesService";
-
 import ProtectedModule from "./ProtectedModule";
-import { usePasscode } from "../context/PasscodeContext";
 
-// ─── Icon map used by both main comp and modal ─────────────────────────────
-const ICON_MAP = {
-  Globe,
-  Palette,
-  PenTool,
-  Megaphone,
-  Code,
-  ShoppingCart,
-  Layout,
-};
+/* ═══════════════════════════════════════════════════════════════════════════
+   THEME TOKENS (driven by useTheme().isDark from the app layout)
+   ═══════════════════════════════════════════════════════════════════════════ */
+const THEME_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+.adv{
+  --bg:#EDF0F6; --surface:#FFFFFF; --surface2:#F5F7FB; --hover:#F0F3F9; --line:#DCE2EC;
+  --ink:#10172A; --muted:#5A6479; --faint:#8992A6;
+  --accent:#2B50E6; --accent-ink:#FFFFFF; --accent-soft:#E7ECFF;
+  --s-green:#12986A; --s-amber:#D98E06; --s-blue:#2D8AD9; --s-gray:#8992A6; --s-red:#DC4A5A;
+  --s-orange:#E4672B; --s-purple:#7C4DDB; --s-pink:#D6409F;
+  --backdrop:rgba(10,14,24,.55);
+  --shadow:0 1px 2px rgba(16,23,42,.06),0 8px 24px -12px rgba(16,23,42,.12);
+  --shadow-lg:0 24px 60px -20px rgba(16,23,42,.35);
+  color-scheme:light;
+  font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  background:var(--bg); color:var(--ink);
+}
+.adv[data-theme="dark"]{
+  --bg:#0A0D13; --surface:#11161F; --surface2:#161C28; --hover:#1A2131; --line:#222A39;
+  --ink:#E8ECF4; --muted:#9AA4B8; --faint:#6A7488;
+  --accent:#2B50E6; --accent-ink:#ffffff;
+  --accent-soft:rgba(43,80,230,.22);
+  --s-green:#2FCB8B; --s-amber:#F2B13C; --s-blue:#5BA8F0; --s-gray:#7D869A; --s-red:#F0707E;
+  --s-orange:#F58A52; --s-purple:#A98BFF; --s-pink:#F077C4;
+  --backdrop:rgba(0,0,0,.7);
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -14px rgba(0,0,0,.7);
+  --shadow-lg:0 30px 70px -20px rgba(0,0,0,.8);
+  color-scheme:dark;
+}
+.adv *{ font-variant-numeric:tabular-nums; }
+.a-surface{background:var(--surface)} .a-surface2{background:var(--surface2)} .a-soft{background:var(--accent-soft)}
+.a-line{border-color:var(--line)} .a-divide>*+*{border-color:var(--line)}
+.a-ink{color:var(--ink)} .a-muted{color:var(--muted)} .a-faint{color:var(--faint)} .a-accent{color:var(--accent)}
+.a-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.a-hover:hover{background:var(--hover)}
+.a-input{width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.5rem .75rem;font-size:.875rem}
+.a-input-sm{padding:.3rem .5rem;font-size:.75rem}
+.a-input::placeholder{color:var(--faint)}
+.a-input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+.a-input:disabled{background:var(--surface2);color:var(--faint);cursor:not-allowed}
+.a-input[aria-invalid="true"]{border-color:var(--s-red)}
+.a-num{-moz-appearance:textfield;appearance:textfield}
+.a-num::-webkit-outer-spin-button,.a-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.a-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:.5rem .875rem;border-radius:8px;font-size:.875rem;font-weight:600;transition:background .15s,filter .15s,border-color .15s,color .15s;cursor:pointer}
+.a-btn:hover:not(:disabled){background:var(--hover)} .a-btn:disabled{opacity:.55;cursor:not-allowed}
+.a-btn-primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.a-btn-primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.08)}
+.a-btn-danger:hover:not(:disabled){color:var(--s-red);border-color:var(--s-red)}
+.a-btn-ok{color:var(--s-green);border-color:var(--s-green)}
+.a-icon-btn{padding:.4rem}
+.a-pill{display:inline-flex;align-items:center;gap:.375rem;padding:.2rem .65rem;border-radius:999px;font-size:.72rem;font-weight:700;white-space:nowrap;color:var(--c);background:var(--surface2)}
+@supports (background: color-mix(in srgb, red 10%, transparent)){
+  .a-pill{background:color-mix(in srgb,var(--c) 16%,transparent)}
+}
+.adv[data-theme="dark"] .a-pill{background:color-mix(in srgb,var(--c) 26%,transparent)}
+.a-th{position:sticky;top:0;z-index:1}
+.adv button:focus-visible,.adv select:focus-visible,.adv input:focus-visible,.adv textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.a-track::-webkit-scrollbar{height:8px;width:8px}
+.a-track::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+.a-modal-backdrop{background:var(--backdrop);backdrop-filter:blur(3px)}
+.a-modal{box-shadow:var(--shadow-lg)}
+.a-seg{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);box-sizing:border-box}
+.a-seg > div{flex:0 0 auto;min-width:0}
+.a-row:hover td{background:var(--hover)}
+.a-row[data-selected="true"] td{background:var(--accent-soft)}
+.a-skel{background:linear-gradient(90deg,var(--surface2),var(--hover),var(--surface2));background-size:200% 100%;animation:a-shim 1.2s infinite;border-radius:6px}
+@keyframes a-shim{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes a-pop{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+.a-pop{animation:a-pop .16s ease-out}
+/* Dark-mode readability for soft-background text */
+.adv[data-theme="dark"] .a-soft{ color:var(--ink); }
+.adv[data-theme="dark"] .a-soft.a-accent{ color:#B9C6FF; }
+@media (prefers-reduced-motion:reduce){.a-pop,.a-skel{animation:none}.adv .animate-spin{animation:none}}
+`;
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONSTANTS + HELPERS
+   ═══════════════════════════════════════════════════════════════════════════ */
+const ICON_MAP = { Globe, Palette, PenTool, Megaphone, Code, ShoppingCart, Layout };
 
 const DEFAULT_CATEGORIES = [
   { id: "website-design", name: "Website Design", icon: Globe },
@@ -74,82 +110,163 @@ const DEFAULT_CATEGORIES = [
   { id: "other", name: "Other", icon: Globe },
 ];
 
-const ALL_STATUSES = [
-  "pending",
-  "in-progress",
-  "completed",
-  "cancelled",
-  "refunded",
-];
+const ALL_STATUSES = ["pending", "in-progress", "completed", "cancelled", "refunded"];
+const MERCHANTS = ["Stripe", "Ziffs PayPal", "Innovative PayPal", "Crypto", "Invoice", "CashApp"];
+const PER_PAGE = 15;
+// Sales in these states no longer owe money and have no live deadline.
+const CLOSED = ["cancelled", "refunded"];
 
-const MERCHANTS = [
-  "Stripe",
-  "Ziffs PayPal",
-  "Innovative PayPal",
-  "Crypto",
-  "Invoice",
-  "CashApp"
-];
+const num = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
 
 const formatCurrency = (amount) =>
   new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-  }).format(amount);
+    style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2,
+  }).format(num(amount));
 
-const getStatusCfg = (status) => {
-  const map = {
-    completed: { bg: "bg-green-50 text-green-700", Icon: CheckCircle },
-    "in-progress": { bg: "bg-blue-50 text-blue-700", Icon: TrendingUp },
-    pending: { bg: "bg-yellow-50 text-yellow-700", Icon: Clock },
-    cancelled: { bg: "bg-red-50 text-red-700", Icon: XCircle },
-    refunded: { bg: "bg-purple-50 text-purple-700", Icon: AlertCircle },
-  };
-  return map[status] || { bg: "bg-gray-50 text-gray-700", Icon: Clock };
+const statusLabel = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).replace("-", " ") : "");
+
+// "YYYY-MM-DD" (or ISO string) → local Date at midnight. Avoids UTC shifts.
+const parseDateOnly = (value) => {
+  if (!value) return null;
+  const str = String(value).split("T")[0].split(" ")[0];
+  const [y, m, d] = str.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
 };
+const toISODate = (date) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+const todayISO = () => toISODate(new Date());
+
+const fmtDate = (value) => {
+  const d = parseDateOnly(value);
+  return d ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "\u2014";
+};
+
+const STATUS_CFG = {
+  completed: { color: "var(--s-green)", Icon: CheckCircle },
+  "in-progress": { color: "var(--s-blue)", Icon: TrendingUp },
+  pending: { color: "var(--s-amber)", Icon: Clock },
+  cancelled: { color: "var(--s-red)", Icon: XCircle },
+  refunded: { color: "var(--s-purple)", Icon: RotateCcw },
+};
+const getStatusCfg = (s) => STATUS_CFG[s] || { color: "var(--s-gray)", Icon: Clock };
 
 const CAT_STYLE = {
-  "website-design": { color: "text-blue-600 bg-blue-50", Icon: Globe },
-  "logo-design": { color: "text-purple-600 bg-purple-50", Icon: Palette },
-  branding: { color: "text-indigo-600 bg-indigo-50", Icon: PenTool },
-  marketing: { color: "text-orange-600 bg-orange-50", Icon: Megaphone },
-  development: { color: "text-green-600 bg-green-50", Icon: Code },
-  ecommerce: { color: "text-pink-600 bg-pink-50", Icon: ShoppingCart },
-  "graphic-design": { color: "text-red-600 bg-red-50", Icon: Layout },
-  other: { color: "text-gray-600 bg-gray-50", Icon: Globe },
+  "website-design": { color: "var(--s-blue)", Icon: Globe },
+  "logo-design": { color: "var(--s-purple)", Icon: Palette },
+  branding: { color: "var(--accent)", Icon: PenTool },
+  marketing: { color: "var(--s-orange)", Icon: Megaphone },
+  development: { color: "var(--s-green)", Icon: Code },
+  ecommerce: { color: "var(--s-pink)", Icon: ShoppingCart },
+  "graphic-design": { color: "var(--s-red)", Icon: Layout },
+  other: { color: "var(--s-gray)", Icon: Globe },
+};
+const getCatStyle = (slug) => CAT_STYLE[slug] || { color: "var(--s-gray)", Icon: Globe };
+
+// Whole days from today to the deadline; negative = overdue. Only for live sales.
+const getDeadlineInfo = (deadline, status) => {
+  if (!deadline || status === "completed" || CLOSED.includes(status)) return null;
+  const due = parseDateOnly(deadline);
+  if (!due) return null;
+  const diff = Math.round((due - parseDateOnly(todayISO())) / 86400000);
+  if (diff < 0) return { label: `Overdue ${Math.abs(diff)}d`, color: "var(--s-red)" };
+  if (diff === 0) return { label: "Due today", color: "var(--s-orange)" };
+  if (diff <= 7) return { label: `Due in ${diff}d`, color: "var(--s-orange)" };
+  return { label: `${diff}d left`, color: "var(--s-green)" };
 };
 
-const getCatStyle = (slug) =>
-  CAT_STYLE[slug] || { color: "text-gray-600 bg-gray-50", Icon: Globe };
+const sumBy = (rows, fn) => rows.reduce((t, r) => t + fn(r), 0);
+// Remaining balance only counts sales that are still collectable.
+const owed = (r) => (CLOSED.includes(r.status) ? 0 : Math.max(0, r.remainingBalance));
 
-const getDeadlineInfo = (deadline) => {
-  if (!deadline) return null;
-  const diff = Math.ceil((new Date(deadline) - new Date()) / 86400000);
-  if (diff < 0)
-    return {
-      label: `Overdue (${Math.abs(diff)}d)`,
-      color: "text-red-600 bg-red-50",
+/* ═══════════════════════════════════════════════════════════════════════════
+   SMALL SHARED UI
+   ═══════════════════════════════════════════════════════════════════════════ */
+const Pill = ({ color, Icon, children }) => (
+  <span className="a-pill" style={{ "--c": color }}>
+    {Icon && <Icon size={12} />}{children}
+  </span>
+);
+
+const modalStack = [];
+const Modal = ({ onClose, children, maxWidth = "max-w-3xl", label }) => {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const token = Symbol("modal");
+    modalStack.push(token);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key === "Escape" && modalStack[modalStack.length - 1] === token) closeRef.current?.();
     };
-  if (diff <= 7)
-    return {
-      label: `Due Soon (${diff}d)`,
-      color: "text-orange-600 bg-orange-50",
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      const i = modalStack.indexOf(token);
+      if (i > -1) modalStack.splice(i, 1);
+      if (modalStack.length === 0) document.body.style.overflow = prev;
     };
-  return { label: `On Track (${diff}d)`, color: "text-green-600 bg-green-50" };
+  }, []);
+  return (
+    <div className="a-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div role="dialog" aria-modal="true" aria-label={label}
+        className={`a-card a-modal a-pop relative max-h-[92vh] w-full overflow-y-auto ${maxWidth}`}>
+        {children}
+      </div>
+    </div>
+  );
 };
 
-const fmtDate = (d) =>
-  d
-    ? new Date(d).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    })
-    : "\u2014";
+const Field = ({ label, required, error, htmlFor, children }) => (
+  <div>
+    <label htmlFor={htmlFor} className="a-ink mb-1.5 block text-xs font-semibold">
+      {label} {required && <span className="a-accent">*</span>}
+    </label>
+    {children}
+    {error && <p role="alert" className="mt-1 text-xs font-medium" style={{ color: "var(--s-red)" }}>{error}</p>}
+  </div>
+);
 
-// ─── Main Component ────────────────────────────────────────────────────────
+const Section = ({ icon: Icon, title, children }) => (
+  <div className="a-surface2 a-line rounded-xl border p-5">
+    <h4 className="a-ink mb-4 flex items-center gap-2 text-sm font-bold">
+      <Icon size={15} className="a-accent" /> {title}
+    </h4>
+    {children}
+  </div>
+);
+
+const Avatar = ({ name, size = 28 }) => (
+  <div className="a-soft a-accent flex shrink-0 items-center justify-center rounded-full text-xs font-bold"
+    style={{ width: size, height: size }}>
+    {name ? name.trim().charAt(0).toUpperCase() : "?"}
+  </div>
+);
+
+const IndeterminateCheckbox = ({ checked, indeterminate, onChange, label }) => {
+  const ref = useRef(null);
+  useLayoutEffect(() => { if (ref.current) ref.current.indeterminate = Boolean(indeterminate); }, [indeterminate]);
+  return (
+    <input ref={ref} type="checkbox" checked={checked} onChange={onChange} aria-label={label}
+      className="h-4 w-4 cursor-pointer rounded" style={{ accentColor: "var(--accent)" }} />
+  );
+};
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MAIN COMPONENT
+   ═══════════════════════════════════════════════════════════════════════════ */
 const AdvancedSalesManagement = () => {
+  const { isDark } = useTheme();
+  const theme = isDark ? "dark" : "light";
+
   const [sales, setSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -157,385 +274,289 @@ const AdvancedSalesManagement = () => {
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [employees, setEmployees] = useState([]);
   const [showForm, setShowForm] = useState(false);
+
   const [editingId, setEditingId] = useState(null);
   const [editData, setEditData] = useState({});
+  const [editErr, setEditErr] = useState("");
+
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterCategory, setFilterCategory] = useState("all");
+  const [filterMerchants, setFilterMerchants] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortField, setSortField] = useState("date");
   const [sortDir, setSortDir] = useState("desc");
   const [page, setPage] = useState(1);
-  const PER_PAGE = 15;
 
-  const [dateRange, setDateRange] = useState("monthly"); // 'daily', 'monthly', 'custom'
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [customStartDate, setCustomStartDate] = useState("");
-  const [customEndDate, setCustomEndDate] = useState("");
+  // Period: daily | monthly | custom (custom only changes once "Apply" is pressed)
+  const [dateRange, setDateRange] = useState("monthly");
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [customDraft, setCustomDraft] = useState({ start: "", end: "" });
+  const [customApplied, setCustomApplied] = useState({ start: "", end: "" });
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const [filterMerchants, setFilterMerchants] = useState([]); // Array of selected merchants
   const [showMerchantDropdown, setShowMerchantDropdown] = useState(false);
-  const merchantDropdownRef = useRef(null);
+  const merchantRef = useRef(null);
 
-  const [selectedSalesIds, setSelectedSalesIds] = useState(new Set()); // Track selected sales
-  const [selectAll, setSelectAll] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
 
-  const toggleMerchant = (merchant) => {
-    setFilterMerchants((prev) => {
-      if (prev.includes(merchant)) {
-        return prev.filter((m) => m !== merchant);
-      } else {
-        return [...prev, merchant];
-      }
-    });
-    setPage(1);
-  };
-
-  // Select all merchants
-  const selectAllMerchants = () => {
-    setFilterMerchants([...MERCHANTS]);
-    setPage(1);
-  };
-
-  // Clear all merchants
-  const clearAllMerchants = () => {
-    setFilterMerchants([]);
-    setPage(1);
-  };
-
-  // Close dropdown on outside click
+  /* ── Outside click / Escape for merchant dropdown ────────────────────── */
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (
-        merchantDropdownRef.current &&
-        !merchantDropdownRef.current.contains(event.target)
-      ) {
-        setShowMerchantDropdown(false);
-      }
+    if (!showMerchantDropdown) return undefined;
+    const onDown = (e) => {
+      if (merchantRef.current && !merchantRef.current.contains(e.target)) setShowMerchantDropdown(false);
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    const onKey = (e) => { if (e.key === "Escape") setShowMerchantDropdown(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [showMerchantDropdown]);
 
-  // ── Load categories ──────────────────────────────────────────────────────
+  /* ── Categories ──────────────────────────────────────────────────────── */
   useEffect(() => {
+    let cancelled = false;
     getSalesCategories()
       .then((data) => {
-        if (data && data.length > 0) {
-          setCategories(
-            data.map((c) => ({
-              id: c.slug,
-              dbId: c.id,
-              name: c.name,
-              icon: ICON_MAP[c.icon] || Globe,
-              color: c.color,
-            })),
-          );
-        }
+        if (cancelled || !Array.isArray(data) || data.length === 0) return;
+        setCategories(data.map((c) => ({
+          id: c.slug, dbId: c.id, name: c.name, icon: ICON_MAP[c.icon] || Globe, color: c.color,
+        })));
       })
-      .catch(console.error);
+      .catch((e) => console.error("Failed to load categories", e));
+    return () => { cancelled = true; };
   }, []);
 
-  // ── Load employees (Sales dept only) ────────────────────────────────────
+  /* ── Employees (active, Sales department) ────────────────────────────── */
   useEffect(() => {
+    const controller = new AbortController();
     const token = localStorage.getItem("token");
-    fetch(
-      `${process.env.REACT_APP_API_URL || "http://localhost:5000"}/api/v1/employees`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      },
-    )
+    fetch(`${process.env.REACT_APP_API_URL || "http://localhost:5000"}/api/v1/employees`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
       .then((r) => r.json())
       .then((json) => {
-        if (json.success && json.data) {
-          setEmployees(
-            json.data.filter(
-              (e) =>
-                e.department === "Sales" &&
-                String(e.status || "Active").toLowerCase() === "active",
-            ),
-          );
+        if (json?.success && Array.isArray(json.data)) {
+          setEmployees(json.data.filter(
+            (e) => e.department === "Sales" && String(e.status || "Active").toLowerCase() === "active",
+          ));
         }
       })
-      .catch(console.error);
+      .catch((e) => { if (e.name !== "AbortError") console.error("Failed to load employees", e); });
+    return () => controller.abort();
   }, []);
-  // Add these navigation functions
-  const goToPreviousMonth = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setMonth(newDate.getMonth() - 1);
-    setSelectedDate(newDate);
-  };
 
-  const goToNextMonth = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setMonth(newDate.getMonth() + 1);
-    setSelectedDate(newDate);
-  };
-
-  const goToPreviousDay = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setDate(newDate.getDate() - 1);
-    setSelectedDate(newDate);
-  };
-
-  const goToNextDay = () => {
-    const newDate = new Date(selectedDate);
-    newDate.setDate(newDate.getDate() + 1);
-    setSelectedDate(newDate);
-  };
-
-  const applyCustomDateRange = () => {
-    if (customStartDate && customEndDate) {
-      setDateRange("custom");
-      setShowDatePicker(false);
-    }
-  };
-
-  // ── Fetch sales ──────────────────────────────────────────────────────────
+  /* ── Fetch sales (latest request wins) ───────────────────────────────── */
+  const requestId = useRef(0);
   const fetchSales = useCallback(async () => {
+    const id = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
       const filters = {};
-
-      // Build date filters based on selected range
       if (dateRange === "daily") {
-        const d = selectedDate.toISOString().slice(0, 10);
+        const d = toISODate(selectedDate); // local date — toISOString() shifts by timezone
         filters.from = d;
         filters.to = d;
       } else if (dateRange === "monthly") {
         const y = selectedDate.getFullYear();
         const m = selectedDate.getMonth();
-        filters.from = `${y}-${String(m + 1).padStart(2, "0")}-01`;
-        const lastDay = new Date(y, m + 1, 0).getDate();
-        filters.to = `${y}-${String(m + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-      } else if (dateRange === "custom" && customStartDate && customEndDate) {
-        filters.from = customStartDate;
-        filters.to = customEndDate;
+        filters.from = toISODate(new Date(y, m, 1));
+        filters.to = toISODate(new Date(y, m + 1, 0));
+      } else if (dateRange === "custom" && customApplied.start && customApplied.end) {
+        filters.from = customApplied.start;
+        filters.to = customApplied.end;
       }
-
       const res = await getAllSales(filters);
-      setSales(
-        (res.data || []).map((s) => ({
-          id: s.id,
-          employeeId: s.employee_id,
-          employeeName: s.employee_name || "",
-          employeeEmail: s.employee_email || "",
-          clientName: s.client_name || "",
-          clientEmail: s.client_email || "",
-          clientPhone: s.client_phone || "",
-          category: s.category_slug || "",
-          categoryId: s.category_id,
-          totalAmount: parseFloat(s.total_amount) || 0,
-          upfrontPayment: parseFloat(s.upfront_payment) || 0,
-          remainingBalance: parseFloat(s.remaining_balance) || 0,
-          merchant: s.merchant || "",
-          paymentMethod: s.payment_method || "",
-          accountName: s.account_name || "",
-          status: s.status || "pending",
-          saleDate: s.sale_date ? s.sale_date.slice(0, 10) : "", // Store raw date string
-          date: s.sale_date ? formatDateForFrontend(s.sale_date) : "", // Add formatted date for display
-          deadline: s.deadline ? s.deadline.slice(0, 10) : "",
-          notes: s.notes || "",
-          projectDescription: s.project_description || "",
-        })),
-      );
+      if (id !== requestId.current) return; // a newer request superseded this one
+      setSales((res?.data || []).map((s) => ({
+        id: s.id,
+        employeeId: s.employee_id,
+        employeeName: s.employee_name || "",
+        employeeEmail: s.employee_email || "",
+        clientName: s.client_name || "",
+        clientEmail: s.client_email || "",
+        clientPhone: s.client_phone || "",
+        category: s.category_slug || "",
+        categoryId: s.category_id,
+        totalAmount: num(s.total_amount),
+        upfrontPayment: num(s.upfront_payment),
+        remainingBalance: num(s.remaining_balance),
+        merchant: s.merchant || "",
+        paymentMethod: s.payment_method || "",
+        accountName: s.account_name || "",
+        status: s.status || "pending",
+        saleDate: s.sale_date ? String(s.sale_date).slice(0, 10) : "",
+        deadline: s.deadline ? String(s.deadline).slice(0, 10) : "",
+        notes: s.notes || "",
+        projectDescription: s.project_description || "",
+      })));
     } catch (err) {
-      setError(err.message || "Failed to load sales data");
+      if (id !== requestId.current) return;
+      setError(err?.message || "Failed to load sales data");
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
-  }, [dateRange, selectedDate, customStartDate, customEndDate]);
+  }, [dateRange, selectedDate, customApplied]);
 
-  // Add this useEffect to fetch when date changes
-  useEffect(() => {
-    fetchSales();
-  }, [fetchSales, dateRange, selectedDate, customStartDate, customEndDate]);
+  useEffect(() => { fetchSales(); }, [fetchSales]);
 
-  // Get month/year display text
-  const getMonthYearDisplay = () => {
-    return selectedDate.toLocaleDateString("en-US", {
-      month: "long",
-      year: "numeric",
-    });
+  /* ── Period navigation ───────────────────────────────────────────────── */
+  const shiftMonth = (delta) =>
+    // Day 1 on purpose: setMonth() on the 31st would overflow into the next month.
+    setSelectedDate((d) => new Date(d.getFullYear(), d.getMonth() + delta, 1));
+  const shiftDay = (delta) =>
+    setSelectedDate((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta));
+
+  const periodLabel = () => {
+    if (dateRange === "custom") {
+      return customApplied.start && customApplied.end
+        ? `${fmtDate(customApplied.start)} – ${fmtDate(customApplied.end)}` : "Custom range";
+    }
+    if (dateRange === "daily") return fmtDate(toISODate(selectedDate));
+    return selectedDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
   };
 
-  const getDateDisplay = () => {
-    if (dateRange === "daily") {
-      return selectedDate.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
+  const customInvalid = !customDraft.start || !customDraft.end || customDraft.start > customDraft.end;
+  const applyCustomRange = () => {
+    if (customInvalid) return;
+    setCustomApplied({ ...customDraft });
+    setDateRange("custom");
+    setShowDatePicker(false);
+  };
+
+  /* ── Filter + sort ───────────────────────────────────────────────────── */
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const dir = sortDir === "asc" ? 1 : -1;
+    const ts = (v) => (v ? parseDateOnly(v)?.getTime() ?? 0 : 0);
+    return sales
+      .filter((s) => {
+        if (filterStatus !== "all" && s.status !== filterStatus) return false;
+        if (filterCategory !== "all" && s.category !== filterCategory) return false;
+        if (filterMerchants.length > 0 && !filterMerchants.includes(s.merchant)) return false;
+        if (q) {
+          return [s.clientName, s.employeeName, s.projectDescription, s.merchant, s.clientEmail]
+            .some((v) => (v || "").toLowerCase().includes(q));
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        let cmp;
+        switch (sortField) {
+          case "client": cmp = a.clientName.localeCompare(b.clientName); break;
+          case "employee": cmp = a.employeeName.localeCompare(b.employeeName); break;
+          case "amount": cmp = a.totalAmount - b.totalAmount; break;
+          case "status": cmp = a.status.localeCompare(b.status); break;
+          case "deadline":
+            // Sales without a deadline always sort last, whichever direction.
+            if (!a.deadline && !b.deadline) return 0;
+            if (!a.deadline) return 1;
+            if (!b.deadline) return -1;
+            cmp = ts(a.deadline) - ts(b.deadline);
+            break;
+          default: cmp = ts(a.saleDate) - ts(b.saleDate);
+        }
+        return cmp * dir;
       });
-    }
-    return getMonthYearDisplay();
-  };
+  }, [sales, filterStatus, filterCategory, filterMerchants, searchQuery, sortField, sortDir]);
 
-  const formatDateForFrontend = (dateString) => {
-    if (!dateString) return "-";
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
+  const filterKey = `${filterStatus}|${filterCategory}|${filterMerchants.join(",")}|${searchQuery}|${dateRange}|${+selectedDate}|${customApplied.start}|${customApplied.end}`;
+  useEffect(() => { setPage(1); }, [filterKey, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = filtered.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
+
+  /* ── Selection (always derived from what is currently visible) ───────── */
+  const selectedRows = useMemo(() => filtered.filter((s) => selectedIds.has(s.id)), [filtered, selectedIds]);
+  const hasSelection = selectedRows.length > 0;
+  const pageAllSelected = pageRows.length > 0 && pageRows.every((s) => selectedIds.has(s.id));
+  const pageSomeSelected = pageRows.some((s) => selectedIds.has(s.id));
+
+  const toggleSelect = (id) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
     });
-  };
-
-  // ── Derived totals ───────────────────────────────────────────────────────
-  const totalAmount = sales.reduce((s, r) => s + r.totalAmount, 0);
-  const totalUpfront = sales.reduce((s, r) => s + r.upfrontPayment, 0);
-  const totalRemaining = sales.reduce((s, r) => s + r.remainingBalance, 0);
-  const completedCount = sales.filter((r) => r.status === "completed").length;
-  const refundedSales = sales.filter((r) => r.status === "refunded");
-  const refundedCount = refundedSales.length;
-  const refundedAmount = refundedSales.reduce((sum, r) => sum + r.upfrontPayment, 0);
-
-  // ── Filter + sort + paginate ─────────────────────────────────────────────
-  const filtered = sales
-    .filter((s) => {
-      if (filterStatus !== "all" && s.status !== filterStatus) return false;
-      if (filterCategory !== "all" && s.category !== filterCategory)
-        return false;
-      // Multiple merchant filter
-      if (filterMerchants.length > 0 && !filterMerchants.includes(s.merchant))
-        return false;
-
-      if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        if (
-          !s.clientName.toLowerCase().includes(q) &&
-          !s.employeeName.toLowerCase().includes(q) &&
-          !s.projectDescription.toLowerCase().includes(q) &&
-          !s.merchant.toLowerCase().includes(q)
-        )
-          return false;
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      let cmp = 0;
-      switch (sortField) {
-        case "client":
-          cmp = a.clientName.localeCompare(b.clientName);
-          break;
-        case "employee":
-          cmp = a.employeeName.localeCompare(b.employeeName);
-          break;
-        case "amount":
-          cmp = a.totalAmount - b.totalAmount;
-          break;
-        case "status":
-          cmp = a.status.localeCompare(b.status);
-          break;
-        case "deadline":
-          cmp = new Date(a.deadline) - new Date(b.deadline);
-          break;
-        default:
-          cmp = new Date(b.saleDate) - new Date(a.saleDate);
-          break;
-      }
-      return sortDir === "asc" ? cmp : -cmp;
+  const togglePage = () =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (pageAllSelected) pageRows.forEach((s) => next.delete(s.id));
+      else pageRows.forEach((s) => next.add(s.id));
+      return next;
     });
+  const selectAllMatching = () => setSelectedIds(new Set(filtered.map((s) => s.id)));
+  const clearSelection = () => setSelectedIds(new Set());
 
-  // Add these functions
-  const toggleSelectSale = (id) => {
-    setSelectedSalesIds((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return newSet;
-    });
+  /* ── Summary (selection overrides the filtered set) ──────────────────── */
+  const basis = hasSelection ? selectedRows : filtered;
+  const stats = useMemo(() => {
+    const active = basis.filter((r) => !CLOSED.includes(r.status));
+    const refunded = basis.filter((r) => r.status === "refunded");
+    const total = sumBy(active, (r) => r.totalAmount);
+    const paid = sumBy(active, (r) => r.upfrontPayment);
+    return {
+      count: basis.length,
+      total,
+      paid,
+      remaining: sumBy(basis, owed),
+      completed: basis.filter((r) => r.status === "completed").length,
+      refundedCount: refunded.length,
+      refundedAmount: sumBy(refunded, (r) => r.upfrontPayment),
+      paidPct: total > 0 ? (paid / total) * 100 : 0,
+    };
+  }, [basis]);
+
+  /* ── Merchant filter ─────────────────────────────────────────────────── */
+  const toggleMerchant = (m) =>
+    setFilterMerchants((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]));
+
+  const anyFilter = filterStatus !== "all" || filterCategory !== "all" || filterMerchants.length > 0 || searchQuery;
+  const resetFilters = () => {
+    setFilterStatus("all"); setFilterCategory("all"); setFilterMerchants([]); setSearchQuery("");
   };
-
-  const toggleSelectAll = () => {
-    if (selectAll) {
-      setSelectedSalesIds(new Set());
-    } else {
-      setSelectedSalesIds(new Set(filtered.map((s) => s.id)));
-    }
-    setSelectAll(!selectAll);
-  };
-
-  const clearSelection = () => {
-    setSelectedSalesIds(new Set());
-    setSelectAll(false);
-  };
-
-  // Calculate selected sales totals
-  const selectedTotals = {
-    totalAmount: filtered
-      .filter((s) => selectedSalesIds.has(s.id))
-      .reduce((sum, s) => sum + s.totalAmount, 0),
-    totalUpfront: filtered
-      .filter((s) => selectedSalesIds.has(s.id))
-      .reduce((sum, s) => sum + s.upfrontPayment, 0),
-    totalRemaining: filtered
-      .filter((s) => selectedSalesIds.has(s.id))
-      .reduce((sum, s) => sum + s.remainingBalance, 0),
-    completedCount: filtered.filter(
-      (s) => selectedSalesIds.has(s.id) && s.status === "completed",
-    ).length,
-    count: selectedSalesIds.size,
-  };
-
-  // Update selectAll when selection changes
-  useEffect(() => {
-    if (selectedSalesIds.size === filtered.length && filtered.length > 0) {
-      setSelectAll(true);
-    } else {
-      setSelectAll(false);
-    }
-  }, [selectedSalesIds, filtered]);
 
   const handleSort = (field) => {
     if (sortField === field) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else {
-      setSortField(field);
-      setSortDir("asc");
-    }
+    else { setSortField(field); setSortDir(field === "date" ? "desc" : "asc"); }
   };
 
-  // ── Delete ───────────────────────────────────────────────────────────────
+  /* ── Delete ──────────────────────────────────────────────────────────── */
   const handleDelete = async (id) => {
-    if (!(await confirmDialog("Delete this sale? This cannot be undone.")))
-      return;
+    if (!(await confirmDialog("Delete this sale? This cannot be undone."))) return;
     try {
       await deleteSaleApi(id);
+      setSelectedIds((prev) => { const n = new Set(prev); n.delete(id); return n; });
+      if (editingId === id) setEditingId(null);
+      toast.success("Sale deleted");
       fetchSales();
     } catch (err) {
-      toast.error("Failed to delete: " + (err.message || "Unknown error"));
+      toast.error("Failed to delete: " + (err?.message || "Unknown error"));
     }
   };
 
-  // ── Inline edit ──────────────────────────────────────────────────────────
+  /* ── Inline edit ─────────────────────────────────────────────────────── */
   const startEdit = (sale) => {
     setEditingId(sale.id);
+    setEditErr("");
     setEditData({
-      status: sale.status,
-      merchant: sale.merchant,
-      category: sale.category,
-      totalAmount: sale.totalAmount,
-      upfrontPayment: sale.upfrontPayment,
-      deadline: sale.deadline,
+      status: sale.status, merchant: sale.merchant, category: sale.category,
+      totalAmount: sale.totalAmount, upfrontPayment: sale.upfrontPayment, deadline: sale.deadline,
     });
   };
-
-  const onEditChange = (field, value) => {
-    setEditData((prev) => {
-      const next = { ...prev, [field]: value };
-      if (field === "totalAmount" || field === "upfrontPayment") {
-        next.remaining =
-          (parseFloat(next.totalAmount) || 0) -
-          (parseFloat(next.upfrontPayment) || 0);
-      }
-      return next;
-    });
-  };
+  const cancelEdit = () => { setEditingId(null); setEditErr(""); };
+  const onEditChange = (field, value) => { setEditData((p) => ({ ...p, [field]: value })); setEditErr(""); };
 
   const saveEdit = async (id) => {
+    const total = num(editData.totalAmount);
+    const upfront = num(editData.upfrontPayment);
+    if (total <= 0) { setEditErr("Total must be greater than zero."); return; }
+    if (upfront < 0) { setEditErr("Upfront can't be negative."); return; }
+    if (upfront > total) { setEditErr("Upfront can't exceed the total."); return; }
     setSaving(true);
     try {
       const catEntry = categories.find((c) => c.id === editData.category);
@@ -544,904 +565,525 @@ const AdvancedSalesManagement = () => {
         merchant: editData.merchant,
         category_id: catEntry?.dbId || null,
         category_slug: editData.category,
-        total_amount: parseFloat(editData.totalAmount) || 0,
-        upfront_payment: parseFloat(editData.upfrontPayment) || 0,
+        total_amount: total,
+        upfront_payment: upfront,
         deadline: editData.deadline || null,
       });
       setEditingId(null);
+      toast.success("Sale updated");
       fetchSales();
     } catch (err) {
-      toast.error("Failed to save: " + (err.message || "Unknown error"));
+      toast.error("Failed to save: " + (err?.message || "Unknown error"));
     } finally {
       setSaving(false);
     }
   };
 
-  // ── Add sale ─────────────────────────────────────────────────────────────
-  const handleAddSale = async (formData) => {
+  /* ── Add sale ────────────────────────────────────────────────────────── */
+  const handleAddSale = async (f) => {
     setSaving(true);
     try {
-      const catEntry = categories.find((c) => c.id === formData.category);
+      const catEntry = categories.find((c) => c.id === f.category);
       await createSale({
-        employee_id: formData.employeeId || null,
-        employee_name: formData.employeeName || null,
-        employee_email: formData.employeeEmail || null,
-        client_name: formData.clientName,
-        client_email: formData.clientEmail || "",
-        client_phone: formData.clientPhone || "",
-        project_description: formData.projectDescription || "",
+        employee_id: f.employeeId || null,
+        employee_name: f.employeeName || null,
+        employee_email: f.employeeEmail || null,
+        client_name: f.clientName.trim(),
+        client_email: f.clientEmail || "",
+        client_phone: f.clientPhone || "",
+        project_description: f.projectDescription || "",
         category_id: catEntry?.dbId || null,
-        category_slug: formData.category || null,
-        total_amount: parseFloat(formData.totalAmount) || 0,
-        upfront_payment: parseFloat(formData.upfrontPayment) || 0,
-        merchant: formData.merchant || "",
-        payment_method: formData.paymentMethod || "",
-        account_name: formData.accountName || formData.clientName || "",
-        sale_date: formData.saleDate || new Date().toISOString().slice(0, 10),
-        deadline: formData.deadline || null,
-        status: formData.status || "pending",
-        notes: formData.notes || "",
+        category_slug: f.category || null,
+        total_amount: num(f.totalAmount),
+        upfront_payment: num(f.upfrontPayment),
+        merchant: f.merchant || "",
+        payment_method: f.paymentMethod || "",
+        account_name: f.accountName || f.clientName.trim() || "",
+        sale_date: f.saleDate || todayISO(),
+        deadline: f.deadline || null,
+        status: f.status || "pending",
+        notes: f.notes || "",
       });
-      fetchSales();
+      toast.success("Sale added");
       setShowForm(false);
+      fetchSales();
     } catch (err) {
-      toast.error("Failed to add sale: " + (err.message || "Unknown error"));
+      toast.error("Failed to add sale: " + (err?.message || "Unknown error"));
     } finally {
       setSaving(false);
     }
   };
 
-  // ── Summary cards ────────────────────────────────────────────────────────
-  const cards = [
-    {
-      title: "Total Paid Amount",
-      value: formatCurrency(totalUpfront),
-      Icon: Wallet,
-      grad: "from-green-500 to-emerald-600",
-      sub: `${filtered.length > 0 && totalAmount > 0 ? Math.round((totalUpfront / filtered.reduce((s, r) => s + r.totalAmount, 0)) * 100) : 0}% of total`,
-    },
-    {
-      title: "Remaining Balance",
-      value: formatCurrency(totalRemaining),
-      Icon: Clock,
-      grad: "from-orange-500 to-amber-600",
-      sub: "From filtered sales",
-    },
-    {
-      title: "Completed",
-      value: completedCount,
-      Icon: CheckCircle,
-      grad: "from-purple-500 to-violet-600",
-      sub: `${filtered.length > 0 ? Math.round((completedCount / filtered.length) * 100) : 0}% rate`,
-    },
-    {
-      title: "Refunded",
-      value: formatCurrency(refundedAmount),
-      Icon: AlertCircle,
-      grad: "from-red-500 to-rose-600",
-      sub: `${refundedCount} sale(s) refunded`,
-    },
+  /* ── Render ──────────────────────────────────────────────────────────── */
+  const sortAria = (f) => (sortField === f ? (sortDir === "asc" ? "ascending" : "descending") : undefined);
+  const COLS = [
+    ["Client", "client"], ["Employee", "employee"], ["Category", null], ["Amount", "amount"],
+    ["Merchant", null], ["Status", "status"], ["Date", "date"], ["", null],
   ];
 
-  // ─────────────────────────────────────────────────────────────────────────
+  const segPct = (v) => (stats.total > 0 ? Math.min(100, Math.max(0, (v / stats.total) * 100)) : 0);
+  const paidPctClamped = segPct(stats.paid);
+  const summary = [
+    ["Sales", stats.count, hasSelection ? "selected" : "in this view", ShoppingBag],
+    ["Remaining", formatCurrency(stats.remaining), "still to collect", Clock],
+    ["Completed", stats.completed, `${stats.count ? Math.round((stats.completed / stats.count) * 100) : 0}% of sales`, CheckCircle],
+    ["Refunded", formatCurrency(stats.refundedAmount), `${stats.refundedCount} sale${stats.refundedCount === 1 ? "" : "s"}`, RotateCcw],
+  ];
+
   return (
     <ProtectedModule
       moduleName="salesStats"
       title="Sales Management"
       description="Sensitive sales information. Access requires security verification."
     >
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-4 md:p-6">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl">
-              <ShoppingBag className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-bold text-slate-800">
-                Sales Management
-              </h1>
-              <p className="text-sm text-slate-500">
-                Manage and track all team sales
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={fetchSales}
-              className="px-4 py-2.5 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition flex items-center gap-2 text-sm"
-            >
-              <RefreshCw className="h-4 w-4" /> Refresh
-            </button>
-            {/* <button
-            onClick={() => setShowForm(true)}
-            className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition flex items-center gap-2 text-sm shadow-md"
-          >
-            <PlusCircle className="h-4 w-4" /> Add New Sale
-          </button> */}
-          </div>
-        </div>
+      <div className="adv min-h-screen" data-theme={theme}>
+        <style>{THEME_CSS}</style>
 
-        {/* Summary Cards */}
-        <div
-          className={`grid gap-4 mb-6 ${selectedSalesIds.size > 0
-            ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-            : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-            }`}
-        >
-          {/* Selected Sales Summary Card */}
-
-          {/* Total Paid Amount Card - Using filtered totals */}
-          <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl p-5 text-white shadow-xl">
-            <div className="flex items-center justify-between mb-3">
-              <div className="p-2 bg-white/20 rounded-lg">
-                <Wallet className="h-6 w-6" />
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-bold">
-                  {selectedSalesIds.size > 0
-                    ? formatCurrency(selectedTotals.totalUpfront)
-                    : formatCurrency(
-                      filtered.reduce((sum, s) => sum + s.upfrontPayment, 0),
-                    )}
-                </div>
-                <div className="text-green-100 text-xs">Paid Amount</div>
-              </div>
+        <div className="mx-auto flex flex-col gap-5 p-4 sm:p-6 lg:p-8">
+          {/* Header */}
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <p className="a-accent text-xs font-bold uppercase tracking-[0.14em]">Revenue</p>
+              <h1 className="a-ink mt-1 text-2xl font-extrabold tracking-tight sm:text-[1.75rem]">Sales</h1>
+              <p className="a-muted mt-1 text-sm">Manage and track all team sales</p>
             </div>
-            {selectedSalesIds.size > 0 && (
-              <div className="text-xs text-green-100">
-                From {selectedSalesIds.size} selected sale(s)
-              </div>
-            )}
-          </div>
-
-          {/* Remaining Balance Card - Using filtered totals */}
-          <div className="bg-gradient-to-br from-orange-500 to-amber-600 rounded-2xl p-5 text-white shadow-xl">
-            <div className="flex items-center justify-between mb-3">
-              <div className="p-2 bg-white/20 rounded-lg">
-                <Clock className="h-6 w-6" />
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-bold">
-                  {selectedSalesIds.size > 0
-                    ? formatCurrency(selectedTotals.totalRemaining)
-                    : formatCurrency(
-                      filtered.reduce(
-                        (sum, s) => sum + s.remainingBalance,
-                        0,
-                      ),
-                    )}
-                </div>
-                <div className="text-orange-100 text-xs">Remaining</div>
-              </div>
-            </div>
-          </div>
-
-          {/* REFUNDED CARD */}
-          <div className="bg-gradient-to-br from-red-500 to-rose-600 rounded-2xl p-5 text-white shadow-xl">
-            <div className="flex items-center justify-between mb-3">
-              <div className="p-2 bg-white/20 rounded-lg">
-                <AlertCircle className="h-6 w-6" />
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-bold">
-                  {selectedSalesIds.size > 0
-                    ? formatCurrency(
-                      filtered
-                        .filter((s) => selectedSalesIds.has(s.id) && s.status === "refunded")
-                        .reduce((sum, s) => sum + s.upfrontPayment, 0)
-                    )
-                    : formatCurrency(
-                      filtered
-                        .filter((s) => s.status === "refunded")
-                        .reduce((sum, s) => sum + s.upfrontPayment, 0)
-                    )}
-                </div>
-                <div className="text-red-100 text-xs">Refunded Amount</div>
-              </div>
-            </div>
-            <div className="text-xs text-red-100">
-              {selectedSalesIds.size > 0
-                ? filtered.filter((s) => selectedSalesIds.has(s.id) && s.status === "refunded").length
-                : filtered.filter((s) => s.status === "refunded").length} sale(s) refunded
-            </div>
-          </div>
-
-          {/* Completed Sales Card - Using filtered totals */}
-          <div className="bg-gradient-to-br from-purple-500 to-violet-600 rounded-2xl p-5 text-white shadow-xl">
-            <div className="flex items-center justify-between mb-3">
-              <div className="p-2 bg-white/20 rounded-lg">
-                <CheckCircle className="h-6 w-6" />
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-bold">
-                  {selectedSalesIds.size > 0
-                    ? selectedTotals.completedCount
-                    : filtered.filter((s) => s.status === "completed").length}
-                </div>
-                <div className="text-purple-100 text-xs">Completed</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Selected Sales Card - Using filtered totals */}
-          {selectedSalesIds.size > 0 && (
-            <div className="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl p-5 text-white shadow-xl">
-              <div className="flex items-center justify-between mb-3">
-                <div className="p-2 bg-white/20 rounded-lg">
-                  <CheckSquare className="h-6 w-6" />
-                </div>
-                <div className="text-right">
-                  <div className="text-2xl font-bold">
-                    {selectedSalesIds.size}
-                  </div>
-                  <div className="text-blue-100 text-xs">Selected</div>
-                </div>
-              </div>
-              <div className="text-xs text-blue-100">Click Clear to reset</div>
-            </div>
-          )}
-        </div>
-
-        {/* Selection Actions Bar */}
-        {selectedSalesIds.size > 0 && (
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-medium text-blue-800">
-                {selectedSalesIds.size} sale(s) selected
-              </span>
-              <button
-                onClick={clearSelection}
-                className="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1"
-              >
-                <X className="h-3 w-3" /> Clear Selection
+            <div className="flex flex-wrap gap-2">
+              <button onClick={fetchSales} disabled={loading} className="a-btn">
+                <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Refresh
+              </button>
+              <button onClick={() => setShowForm(true)} className="a-btn a-btn-primary">
+                <Plus size={16} /> Add sale
               </button>
             </div>
-            <div className="text-xs text-blue-600">
-              Stats updated for selected items
+          </header>
+
+          {error && (
+            <div role="alert" className="a-card flex items-center justify-between gap-3 px-4 py-3"
+              style={{ borderColor: "var(--s-red)", color: "var(--s-red)" }}>
+              <span className="flex items-center gap-2 text-sm font-medium"><AlertCircle size={18} /> {error}</span>
+              <button onClick={fetchSales} className="a-btn"><RefreshCw size={14} /> Retry</button>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Date Range Filter */}
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-blue-600" />
-              <span className="text-sm font-medium text-gray-700">
-                Date Range:
-              </span>
+          {/* Summary band */}
+          <section className="a-card overflow-hidden" aria-label="Summary">
+            <div className="a-line flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+              <div className="flex items-center gap-2">
+                <BarChart3 size={16} className="a-accent" />
+                <h2 className="a-ink text-sm font-bold">Overview</h2>
+                <span className="a-muted text-xs">&bull; {periodLabel()}</span>
+              </div>
+              {hasSelection && (
+                <span className="a-soft a-accent rounded-full px-3 py-1 text-xs font-bold">
+                  Showing {selectedRows.length} selected
+                </span>
+              )}
+            </div>
+            <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,2fr)]">
+              <div className="a-line border-b p-5 lg:border-b-0 lg:border-r">
+                <p className="a-muted text-xs font-semibold uppercase tracking-wider">Paid amount</p>
+                <div className="mt-1 flex items-baseline gap-3">
+                  <span className="a-ink text-3xl font-extrabold tracking-tight">{formatCurrency(stats.paid)}</span>
+                  <span className="text-sm font-bold" style={{ color: "var(--s-green)" }}>{stats.paidPct.toFixed(0)}%</span>
+                </div>
+                <div className="a-seg mt-4" role="img"
+                  aria-label={`${stats.paidPct.toFixed(0)} percent of ${formatCurrency(stats.total)} collected`}>
+                  <div style={{ width: `${paidPctClamped}%`, background: "var(--s-green)" }} />
+                  <div style={{ width: `${100 - paidPctClamped}%`, background: "var(--s-amber)" }} />
+                </div>
+                <p className="a-muted mt-3 text-xs">
+                  of {formatCurrency(stats.total)} total (excludes cancelled and refunded)
+                </p>
+              </div>
+              <dl className="a-divide grid grid-cols-2 sm:grid-cols-4 sm:divide-x">
+                {summary.map(([label, value, hint, Icon]) => (
+                  <div key={label} className="a-line min-w-0 border-b p-5 sm:border-b-0">
+                    <dt className="a-muted flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
+                      <Icon size={13} /> {label}
+                    </dt>
+                    <dd className="a-ink mt-2 break-words text-xl font-extrabold">{value}</dd>
+                    <dd className="a-faint mt-1 text-xs">{hint}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
 
-              {/* Segmented Control */}
-              <div className="flex items-center bg-gray-100 rounded-lg p-1 ml-2">
-                <button
-                  onClick={() => {
-                    setDateRange("daily");
-                    setSelectedDate(new Date());
-                  }}
-                  className={`px-4 py-1.5 text-xs font-medium rounded-md transition-all ${dateRange === "daily"
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-gray-600 hover:text-gray-900"
-                    }`}
-                >
-                  Daily
-                </button>
-                <button
-                  onClick={() => {
-                    setDateRange("monthly");
-                    setSelectedDate(new Date());
-                  }}
-                  className={`px-4 py-1.5 text-xs font-medium rounded-md transition-all ${dateRange === "monthly"
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-gray-600 hover:text-gray-900"
-                    }`}
-                >
-                  Monthly
-                </button>
-                <button
-                  onClick={() => setShowDatePicker(!showDatePicker)}
-                  className={`px-4 py-1.5 text-xs font-medium rounded-md transition-all ${dateRange === "custom"
-                    ? "bg-white text-blue-600 shadow-sm"
-                    : "text-gray-600 hover:text-gray-900"
-                    }`}
-                >
+          {/* List panel */}
+          <section className="a-card" aria-label="Sales list">
+            {/* Period row */}
+            <div className="a-line flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
+              <div className="a-surface2 a-line inline-flex self-start rounded-lg border p-0.5" role="group" aria-label="Period">
+                {[["daily", "Daily"], ["monthly", "Monthly"]].map(([k, label]) => (
+                  <button key={k} onClick={() => { setDateRange(k); setShowDatePicker(false); }} aria-pressed={dateRange === k}
+                    className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${dateRange === k ? "a-soft a-accent" : "a-muted a-hover"}`}>
+                    {label}
+                  </button>
+                ))}
+                <button onClick={() => setShowDatePicker((v) => !v)} aria-pressed={dateRange === "custom"} aria-expanded={showDatePicker}
+                  className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${dateRange === "custom" ? "a-soft a-accent" : "a-muted a-hover"}`}>
                   Custom
                 </button>
               </div>
-              {/* Date Navigation */}
-              {dateRange === "daily" && (
-                <div className="flex items-center gap-2 bg-gray-100 rounded-lg px-3 py-1.5">
-                  <button
-                    onClick={goToPreviousDay}
-                    className="p-1 hover:bg-gray-200 rounded-md transition-colors"
-                  >
-                    <ChevronLeft className="h-4 w-4 text-gray-500" />
+
+              {dateRange !== "custom" && (
+                <div className="a-surface2 a-line flex items-center gap-1 self-start rounded-lg border p-0.5">
+                  <button onClick={() => (dateRange === "daily" ? shiftDay(-1) : shiftMonth(-1))}
+                    aria-label={`Previous ${dateRange === "daily" ? "day" : "month"}`} className="a-hover a-muted rounded-md p-1.5">
+                    <ChevronLeft size={15} />
                   </button>
-                  <span className="text-sm font-medium text-gray-700 px-3 min-w-[160px] text-center">
-                    {getDateDisplay()}
-                  </span>
-                  <button
-                    onClick={goToNextDay}
-                    className="p-1 hover:bg-gray-200 rounded-md transition-colors"
-                  >
-                    <ChevronRight className="h-4 w-4 text-gray-500" />
+                  <span className="a-ink min-w-[9rem] px-1 text-center text-sm font-semibold">{periodLabel()}</span>
+                  <button onClick={() => (dateRange === "daily" ? shiftDay(1) : shiftMonth(1))}
+                    aria-label={`Next ${dateRange === "daily" ? "day" : "month"}`} className="a-hover a-muted rounded-md p-1.5">
+                    <ChevronRight size={15} />
                   </button>
                 </div>
               )}
-
-              {dateRange === "monthly" && (
-                <div className="flex items-center gap-2 bg-gray-100 rounded-lg px-3 py-1.5">
-                  <button
-                    onClick={goToPreviousMonth}
-                    className="p-1 hover:bg-gray-200 rounded-md transition-colors"
-                  >
-                    <ChevronLeft className="h-4 w-4 text-gray-500" />
-                  </button>
-                  <span className="text-sm font-medium text-gray-700 px-3 min-w-[140px] text-center">
-                    {getMonthYearDisplay()}
-                  </span>
-                  <button
-                    onClick={goToNextMonth}
-                    className="p-1 hover:bg-gray-200 rounded-md transition-colors"
-                  >
-                    <ChevronRight className="h-4 w-4 text-gray-500" />
-                  </button>
-                </div>
+              {dateRange === "custom" && (
+                <span className="a-soft a-accent inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-xs font-semibold">
+                  <Calendar size={12} /> {periodLabel()}
+                </span>
               )}
+
+              <p className="a-muted text-sm lg:ml-auto">
+                {filtered.length} result{filtered.length !== 1 ? "s" : ""}
+              </p>
             </div>
 
-            {/* Add Sale Button */}
-            <button
-              onClick={() => setShowForm(true)}
-              className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition flex items-center gap-2 text-sm shadow-md"
-            >
-              <PlusCircle className="h-4 w-4" /> Add New Sale
-            </button>
-          </div>
-
-          {/* Custom Date Picker */}
-          {showDatePicker && (
-            <div className="mt-4 pt-4 border-t border-gray-100">
-              <div className="flex flex-wrap items-end gap-3">
+            {showDatePicker && (
+              <div className="a-surface2 a-line flex flex-wrap items-end gap-3 border-b p-4">
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">
-                    Start Date
-                  </label>
-                  <input
-                    type="date"
-                    value={customStartDate}
-                    onChange={(e) => setCustomStartDate(e.target.value)}
-                    className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
-                  />
+                  <label htmlFor="c-start" className="a-muted mb-1 block text-xs font-semibold">Start date</label>
+                  <input id="c-start" type="date" value={customDraft.start} max={customDraft.end || undefined}
+                    onChange={(e) => setCustomDraft((p) => ({ ...p, start: e.target.value }))} className="a-input" />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">
-                    End Date
-                  </label>
-                  <input
-                    type="date"
-                    value={customEndDate}
-                    onChange={(e) => setCustomEndDate(e.target.value)}
-                    className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
-                  />
+                  <label htmlFor="c-end" className="a-muted mb-1 block text-xs font-semibold">End date</label>
+                  <input id="c-end" type="date" value={customDraft.end} min={customDraft.start || undefined}
+                    onChange={(e) => setCustomDraft((p) => ({ ...p, end: e.target.value }))} className="a-input" />
                 </div>
-                <button
-                  onClick={applyCustomDateRange}
-                  disabled={!customStartDate || !customEndDate}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
-                >
-                  Apply
+                <button onClick={applyCustomRange} disabled={customInvalid} className="a-btn a-btn-primary">Apply</button>
+                <button onClick={() => setShowDatePicker(false)} className="a-btn">Cancel</button>
+                {customDraft.start && customDraft.end && customDraft.start > customDraft.end && (
+                  <p role="alert" className="w-full text-xs font-medium" style={{ color: "var(--s-red)" }}>
+                    Start date must be on or before the end date.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Filters */}
+            <div className="flex flex-col gap-3 p-4 lg:flex-row lg:flex-wrap lg:items-center">
+              <div className="relative w-full lg:w-72">
+                <Search className="a-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+                <input type="search" placeholder="Search client, employee, project…" value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)} className="a-input pl-9" aria-label="Search sales" />
+              </div>
+              <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className="a-input lg:!w-auto" aria-label="Filter by category">
+                <option value="all">All categories</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="a-input lg:!w-auto" aria-label="Filter by status">
+                <option value="all">All statuses</option>
+                {ALL_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+              </select>
+
+              <div className="relative" ref={merchantRef}>
+                <button type="button" onClick={() => setShowMerchantDropdown((v) => !v)} aria-expanded={showMerchantDropdown}
+                  aria-haspopup="listbox" className="a-btn w-full justify-between lg:min-w-[11rem]">
+                  <span className="flex items-center gap-2">
+                    <Filter size={14} className="a-faint" />
+                    {filterMerchants.length === 0 ? "All merchants"
+                      : filterMerchants.length === 1 ? filterMerchants[0] : `${filterMerchants.length} merchants`}
+                  </span>
+                  <ChevronDown size={14} className={`a-faint transition-transform ${showMerchantDropdown ? "rotate-180" : ""}`} />
                 </button>
-                <button
-                  onClick={() => setShowDatePicker(false)}
-                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Filters */}
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-6">
-          <div className="flex flex-wrap gap-3 items-center justify-between">
-            <div className="flex flex-wrap gap-3 items-center">
-              {/* Search */}
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search client, employee, project…"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setPage(1);
-                  }}
-                  className="pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-72"
-                />
-              </div>
-
-              {/* Category filter */}
-              <div className="relative">
-                <select
-                  value={filterCategory}
-                  onChange={(e) => {
-                    setFilterCategory(e.target.value);
-                    setPage(1);
-                  }}
-                  className="pl-3 pr-8 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none bg-white"
-                >
-                  <option value="all">All Categories</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-              </div>
-
-              {/* Status filter */}
-              <div className="relative">
-                <select
-                  value={filterStatus}
-                  onChange={(e) => {
-                    setFilterStatus(e.target.value);
-                    setPage(1);
-                  }}
-                  className="pl-3 pr-8 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none bg-white"
-                >
-                  <option value="all">All Status</option>
-                  {ALL_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s[0].toUpperCase() + s.slice(1).replace("-", " ")}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-              </div>
-
-              <div className="relative" ref={merchantDropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => setShowMerchantDropdown(!showMerchantDropdown)}
-                  className="flex items-center justify-between gap-2 px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white min-w-[180px]"
-                >
-                  <div className="flex items-center gap-2">
-                    <Filter className="h-4 w-4 text-gray-400" />
-                    <span className="text-gray-700">
-                      {filterMerchants.length === 0
-                        ? "All Merchants"
-                        : filterMerchants.length === 1
-                          ? filterMerchants[0]
-                          : `${filterMerchants.length} Merchants Selected`}
-                    </span>
-                  </div>
-                  <ChevronDown
-                    className={`h-4 w-4 text-gray-400 transition-transform ${showMerchantDropdown ? "rotate-180" : ""}`}
-                  />
-                </button>
-
                 {showMerchantDropdown && (
-                  <div className="absolute z-50 mt-2 w-64 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden">
-                    <div className="p-2 border-b border-gray-100 bg-gray-50">
-                      <div className="flex items-center justify-between">
-                        <button
-                          onClick={selectAllMerchants}
-                          className="text-xs text-blue-600 hover:text-blue-800 font-medium"
-                        >
-                          Select All
-                        </button>
-                        <button
-                          onClick={clearAllMerchants}
-                          className="text-xs text-gray-500 hover:text-gray-700 font-medium"
-                        >
-                          Clear All
-                        </button>
-                      </div>
+                  <div className="a-card a-pop absolute left-0 z-40 mt-2 w-64 overflow-hidden">
+                    <div className="a-surface2 a-line flex items-center justify-between border-b px-3 py-2">
+                      <button onClick={() => setFilterMerchants([...MERCHANTS])} className="a-accent text-xs font-semibold hover:underline">Select all</button>
+                      <button onClick={() => setFilterMerchants([])} className="a-muted text-xs font-semibold hover:underline">Clear</button>
                     </div>
                     <div className="max-h-60 overflow-y-auto">
-                      {MERCHANTS.map((merchant) => (
-                        <label
-                          key={merchant}
-                          className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 cursor-pointer transition-colors"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={filterMerchants.includes(merchant)}
-                            onChange={() => toggleMerchant(merchant)}
-                            className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
-                          />
-                          <span className="text-sm text-gray-700">
-                            {merchant}
-                          </span>
+                      {MERCHANTS.map((m) => (
+                        <label key={m} className="a-hover flex cursor-pointer items-center gap-3 px-4 py-2.5">
+                          <input type="checkbox" checked={filterMerchants.includes(m)} onChange={() => toggleMerchant(m)}
+                            className="h-4 w-4 rounded" style={{ accentColor: "var(--accent)" }} />
+                          <span className="a-ink text-sm">{m}</span>
                         </label>
                       ))}
                     </div>
-                    {filterMerchants.length > 0 && (
-                      <div className="p-2 border-t border-gray-100 bg-gray-50">
-                        <div className="flex flex-wrap gap-1">
-                          {filterMerchants.slice(0, 3).map((merchant) => (
-                            <span
-                              key={merchant}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-xs"
-                            >
-                              {merchant.length > 15
-                                ? merchant.slice(0, 12) + "..."
-                                : merchant}
-                              <button
-                                onClick={() => toggleMerchant(merchant)}
-                                className="hover:text-blue-900"
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </span>
-                          ))}
-                          {filterMerchants.length > 3 && (
-                            <span className="inline-flex items-center px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full text-xs">
-                              +{filterMerchants.length - 3} more
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
-            </div>
-            <p className="text-sm text-gray-500">
-              {filtered.length} result{filtered.length !== 1 ? "s" : ""}
-            </p>
-          </div>
-        </div>
 
-        {/* Error */}
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm text-red-700">
-              <AlertCircle className="w-5 h-5" />
-              {error}
+              {anyFilter && (
+                <button onClick={resetFilters} className="a-btn a-btn-danger"><X size={14} /> Clear filters</button>
+              )}
             </div>
-            <button
-              onClick={fetchSales}
-              className="text-sm text-red-600 font-medium flex items-center gap-1"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Retry
-            </button>
-          </div>
-        )}
 
-        {/* Table */}
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="px-4 py-3 text-left">
-                    <button
-                      onClick={toggleSelectAll}
-                      className="p-1 hover:bg-gray-200 rounded"
-                      title={selectAll ? "Deselect All" : "Select All"}
-                    >
-                      {selectAll ? (
-                        <CheckSquare className="h-4 w-4 text-blue-600" />
-                      ) : (
-                        <Square className="h-4 w-4 text-gray-400" />
-                      )}
+            {/* Selection bar */}
+            {hasSelection && (
+              <div className="a-soft a-line flex flex-wrap items-center justify-between gap-2 border-y px-4 py-2.5">
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  <span className="a-accent font-bold">{selectedRows.length} selected</span>
+                  {selectedRows.length < filtered.length && (
+                    <button onClick={selectAllMatching} className="a-accent text-xs font-semibold hover:underline">
+                      Select all {filtered.length} matching
                     </button>
-                  </th>
-                  {[
-                    { label: "Employee", field: "employee" },
-                    { label: "Client", field: "client" },
-                    { label: "Contact", field: null },
-                    { label: "Category", field: null },
-                    { label: "Total", field: "amount" },
-                    { label: "Upfront", field: null },
-                    { label: "Merchant", field: null },
-                    { label: "Status", field: "status" },
-                    { label: "Sale Date", field: "date" },
-                    { label: "Actions", field: null },
-                  ].map((col) => (
-                    <th key={col.label} className="px-4 py-3 text-left">
-                      {col.field ? (
-                        <button
-                          onClick={() => handleSort(col.field)}
-                          className="flex items-center gap-1 text-xs font-medium text-gray-600 uppercase tracking-wider hover:text-blue-600"
-                        >
-                          {col.label} <ArrowUpDown className="w-3 h-3" />
-                        </button>
-                      ) : (
-                        <span className="text-xs font-medium text-gray-600 uppercase tracking-wider">
-                          {col.label}
-                        </span>
-                      )}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {filtered.map((sale) => {
-                  const { bg: statusBg, Icon: StatusIcon } = getStatusCfg(
-                    sale.status,
-                  );
-                  const { color: catColor, Icon: CatIcon } = getCatStyle(
-                    sale.category,
-                  );
-                  const dlInfo = getDeadlineInfo(sale.deadline);
-                  const isEdit = editingId === sale.id;
-                  const isSelected = selectedSalesIds.has(sale.id);
-
-                  return (
-                    <tr
-                      key={sale.id}
-                      className={`hover:bg-gray-50 transition-colors ${isSelected ? "bg-blue-50/30" : ""}`}
-                    >
-                      {/* Checkbox */}
-                      <td className="px-4 py-3">
-                        <button
-                          onClick={() => toggleSelectSale(sale.id)}
-                          className="p-1 hover:bg-gray-200 rounded"
-                        >
-                          {isSelected ? (
-                            <CheckSquare className="h-4 w-4 text-blue-600" />
-                          ) : (
-                            <Square className="h-4 w-4 text-gray-400" />
-                          )}
-                        </button>
-                      </td>
-
-                      {/* Employee */}
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center flex-shrink-0">
-                            <span className="text-xs text-white font-bold">
-                              {sale.employeeName
-                                ? sale.employeeName[0].toUpperCase()
-                                : "?"}
-                            </span>
-                          </div>
-                          <span className="font-medium text-gray-900 truncate max-w-[165px]">
-                            {sale.employeeName || "\u2014"}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Client */}
-                      <td className="px-4 py-3">
-                        <span className="font-medium text-gray-900">
-                          {sale.clientName}
-                        </span>
-                      </td>
-
-                      {/* Contact */}
-                      <td className="px-4 py-3">
-                        <div className="space-y-1">
-                          {sale.clientEmail && (
-                            <div className="flex items-center gap-1 text-xs text-gray-600">
-                              <Mail className="w-3 h-3 text-gray-400" />
-                              <span className="truncate max-w-[130px]">
-                                {sale.clientEmail}
-                              </span>
-                            </div>
-                          )}
-                          {sale.clientPhone && (
-                            <div className="flex items-center gap-1 text-xs text-gray-600">
-                              <Phone className="w-3 h-3 text-gray-400" />
-                              {sale.clientPhone}
-                            </div>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Category */}
-                      <td className="px-4 py-3">
-                        {isEdit ? (
-                          <select
-                            value={editData.category}
-                            onChange={(e) =>
-                              onEditChange("category", e.target.value)
-                            }
-                            className="px-2 py-1 border border-gray-300 rounded-lg text-xs"
-                          >
-                            {categories.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span
-                            className={`px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1 w-fit ${catColor}`}
-                          >
-                            <CatIcon className="w-3 h-3" />
-                            {categories.find((c) => c.id === sale.category)
-                              ?.name ||
-                              sale.category ||
-                              "\u2014"}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Total */}
-                      <td className="px-4 py-3 text-left">
-                        {isEdit ? (
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            value={editData.totalAmount}
-                            onChange={(e) =>
-                              onEditChange("totalAmount", e.target.value)
-                            }
-                            onWheel={(e) => e.target.blur()}
-                            className="w-24 px-2 py-1 border border-gray-300 rounded-lg text-right text-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                          />
-                        ) : (
-                          <span className="font-medium text-gray-900">
-                            {formatCurrency(sale.totalAmount)}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Upfront */}
-                      <td className="px-4 py-3 text-left">
-                        {isEdit ? (
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            value={editData.upfrontPayment}
-                            onChange={(e) =>
-                              onEditChange("upfrontPayment", e.target.value)
-                            }
-                            onWheel={(e) => e.target.blur()}
-                            className="w-24 px-2 py-1 border border-gray-300 rounded-lg text-right text-xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                          />
-                        ) : (
-                          <span className="text-xs font-medium text-green-600">
-                            {formatCurrency(sale.upfrontPayment)}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Merchant */}
-                      <td className="px-4 py-3">
-                        {isEdit ? (
-                          <select
-                            value={editData.merchant}
-                            onChange={(e) =>
-                              onEditChange("merchant", e.target.value)
-                            }
-                            className="px-2 py-1 border border-gray-300 rounded-lg text-xs"
-                          >
-                            <option value="">None</option>
-                            {MERCHANTS.map((m) => (
-                              <option key={m} value={m}>
-                                {m}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className="text-xs text-gray-700">
-                            {sale.merchant || "\u2014"}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Status - With Inline Edit */}
-                      <td className="px-4 py-3">
-                        {isEdit ? (
-                          <select
-                            value={editData.status}
-                            onChange={(e) => onEditChange("status", e.target.value)}
-                            className="px-2 py-1 border border-gray-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          >
-                            {ALL_STATUSES.map((s) => (
-                              <option key={s} value={s}>
-                                {s.charAt(0).toUpperCase() + s.slice(1).replace("-", " ")}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1 w-fit ${statusBg}`}>
-                            <StatusIcon className="w-3 h-3" />
-                            {sale.status.charAt(0).toUpperCase() + sale.status.slice(1).replace("-", " ")}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Sale Date */}
-                      <td className="px-4 py-3">
-                        <span className="text-xs text-gray-500">
-                          {sale.date || formatDateForFrontend(sale.saleDate)}
-                        </span>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-center gap-1">
-                          {isEdit ? (
-                            <>
-                              <button
-                                onClick={() => saveEdit(sale.id)}
-                                disabled={saving}
-                                className="p-1.5 bg-green-100 hover:bg-green-200 rounded-lg transition"
-                                title="Save"
-                              >
-                                {saving ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-green-700" />
-                                ) : (
-                                  <Save className="w-3.5 h-3.5 text-green-700" />
-                                )}
-                              </button>
-                              <button
-                                onClick={() => setEditingId(null)}
-                                className="p-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
-                                title="Cancel"
-                              >
-                                <X className="w-3.5 h-3.5 text-gray-600" />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                onClick={() => startEdit(sale)}
-                                className="p-1.5 bg-gray-100 hover:bg-blue-100 rounded-lg transition"
-                                title="Edit"
-                              >
-                                <Edit className="w-3.5 h-3.5 text-gray-700" />
-                              </button>
-                              <button
-                                onClick={() => handleDelete(sale.id)}
-                                className="p-1.5 bg-gray-100 hover:bg-red-100 rounded-lg transition"
-                                title="Delete"
-                              >
-                                <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Loading */}
-          {loading && (
-            <div className="text-center py-16">
-              <Loader2 className="w-8 h-8 text-blue-500 mx-auto mb-3 animate-spin" />
-              <p className="text-gray-500">Loading sales data…</p>
-            </div>
-          )}
-
-          {/* Empty */}
-          {!loading && filtered.length === 0 && (
-            <div className="text-center py-16">
-              <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <ShoppingBag className="w-10 h-10 text-gray-400" />
+                  )}
+                  <button onClick={clearSelection} className="a-muted inline-flex items-center gap-1 text-xs font-semibold hover:underline">
+                    <X size={12} /> Clear selection
+                  </button>
+                </div>
+                <span className="a-muted text-xs">Overview now reflects the selection</span>
               </div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-2">
-                No sales found
-              </h3>
-              <p className="text-gray-500 mb-5 text-sm">
-                Adjust your filters or add a new sale.
-              </p>
-              <button
-                onClick={() => setShowForm(true)}
-                className="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition text-sm inline-flex items-center gap-2"
-              >
-                <PlusCircle className="w-4 h-4" /> Add First Sale
-              </button>
+            )}
+
+            {/* Mobile cards */}
+            <div className="space-y-3 p-4 md:hidden">
+              {!loading && pageRows.map((sale) => {
+                const st = getStatusCfg(sale.status);
+                const dl = getDeadlineInfo(sale.deadline, sale.status);
+                return (
+                  <div key={sale.id} className="a-surface2 a-line rounded-xl border p-4">
+                    <div className="flex items-start gap-3">
+                      <input type="checkbox" checked={selectedIds.has(sale.id)} onChange={() => toggleSelect(sale.id)}
+                        aria-label={`Select sale for ${sale.clientName}`} className="mt-1 h-4 w-4"
+                        style={{ accentColor: "var(--accent)" }} />
+                      <div className="min-w-0 flex-1">
+                        <p className="a-ink truncate font-semibold">{sale.clientName}</p>
+                        <p className="a-muted truncate text-xs">{sale.employeeName || "Unassigned"} &bull; {fmtDate(sale.saleDate)}</p>
+                      </div>
+                      <Pill color={st.color} Icon={st.Icon}>{statusLabel(sale.status)}</Pill>
+                    </div>
+                    <p className="a-ink mt-3 text-lg font-extrabold">{formatCurrency(sale.totalAmount)}</p>
+                    <p className="a-muted text-xs">
+                      Paid {formatCurrency(sale.upfrontPayment)} &bull; Remaining {formatCurrency(owed(sale))}
+                    </p>
+                    {dl && <div className="mt-2"><Pill color={dl.color}>{dl.label}</Pill></div>}
+                    <div className="a-line mt-3 flex justify-end gap-1.5 border-t pt-3">
+                      <button onClick={() => startEdit(sale)} className="a-btn a-icon-btn" aria-label="Edit sale"><Edit size={14} /></button>
+                      <button onClick={() => handleDelete(sale.id)} className="a-btn a-btn-danger a-icon-btn" aria-label="Delete sale"><Trash2 size={14} /></button>
+                    </div>
+                  </div>
+                );
+              })}
+              {editingId && (
+                <p className="a-muted text-center text-xs">Inline editing is available on larger screens.</p>
+              )}
             </div>
-          )}
+
+            {/* Desktop table */}
+            <div className="a-track hidden overflow-x-auto md:block">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="a-line border-b">
+                    <th scope="col" className="a-th a-surface2 w-10 px-4 py-2.5">
+                      <IndeterminateCheckbox checked={pageAllSelected} indeterminate={pageSomeSelected && !pageAllSelected}
+                        onChange={togglePage} label="Select all rows on this page" />
+                    </th>
+                    {COLS.map(([label, field], i) => (
+                      <th key={label || i} scope="col" aria-sort={field ? sortAria(field) : undefined}
+                        className="a-muted a-th a-surface2 px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider">
+                        {field ? (
+                          <button type="button" onClick={() => handleSort(field)} className="inline-flex items-center gap-1 uppercase tracking-wider hover:opacity-80">
+                            {label}
+                            <ArrowUpDown size={11} className={sortField === field ? "a-accent" : "a-faint"} />
+                          </button>
+                        ) : (label || <span className="sr-only">Actions</span>)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="a-divide divide-y">
+                  {loading && Array.from({ length: 6 }).map((_, i) => (
+                    <tr key={`sk-${i}`}>
+                      <td colSpan={COLS.length + 1} className="px-4 py-3"><div className="a-skel h-9 w-full" /></td>
+                    </tr>
+                  ))}
+                  {!loading && pageRows.map((sale) => {
+                    const st = getStatusCfg(sale.status);
+                    const cat = getCatStyle(sale.category);
+                    const dl = getDeadlineInfo(sale.deadline, sale.status);
+                    const isEdit = editingId === sale.id;
+                    const isSel = selectedIds.has(sale.id);
+                    const pct = sale.totalAmount > 0 ? Math.min(100, (sale.upfrontPayment / sale.totalAmount) * 100) : 0;
+                    const onKey = (e) => {
+                      if (!isEdit) return;
+                      if (e.key === "Enter" && e.target.tagName !== "SELECT") { e.preventDefault(); saveEdit(sale.id); }
+                      if (e.key === "Escape") cancelEdit();
+                    };
+                    return (
+                      <React.Fragment key={sale.id}>
+                        <tr className="a-row" data-selected={isSel} onKeyDown={onKey}>
+                          <td className="px-4 py-3">
+                            <input type="checkbox" checked={isSel} onChange={() => toggleSelect(sale.id)}
+                              aria-label={`Select sale for ${sale.clientName}`} className="h-4 w-4 cursor-pointer rounded"
+                              style={{ accentColor: "var(--accent)" }} />
+                          </td>
+
+                          {/* Client */}
+                          <td className="px-4 py-3">
+                            <div className="a-ink max-w-[14rem] truncate font-semibold">{sale.clientName}</div>
+                            <div className="a-muted mt-0.5 flex flex-col gap-0.5 text-xs">
+                              {sale.clientEmail && (
+                                <span className="flex items-center gap-1"><Mail size={11} className="a-faint shrink-0" />
+                                  <span className="max-w-[12rem] truncate">{sale.clientEmail}</span></span>
+                              )}
+                              {sale.clientPhone && (
+                                <span className="flex items-center gap-1"><Phone size={11} className="a-faint shrink-0" />{sale.clientPhone}</span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Employee */}
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <Avatar name={sale.employeeName} />
+                              <span className="a-ink max-w-[10rem] truncate font-medium">{sale.employeeName || "\u2014"}</span>
+                            </div>
+                          </td>
+
+                          {/* Category */}
+                          <td className="px-4 py-3">
+                            {isEdit ? (
+                              <select value={editData.category} onChange={(e) => onEditChange("category", e.target.value)}
+                                className="a-input a-input-sm" aria-label="Category">
+                                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                              </select>
+                            ) : (
+                              <Pill color={cat.color} Icon={cat.Icon}>
+                                {categories.find((c) => c.id === sale.category)?.name || sale.category || "\u2014"}
+                              </Pill>
+                            )}
+                          </td>
+
+                          {/* Amount */}
+                          <td className="whitespace-nowrap px-4 py-3">
+                            {isEdit ? (
+                              <div className="flex flex-col gap-1.5">
+                                <input type="number" min="0" step="0.01" value={editData.totalAmount} aria-label="Total amount"
+                                  onChange={(e) => onEditChange("totalAmount", e.target.value)} onWheel={(e) => e.target.blur()}
+                                  className="a-input a-input-sm a-num w-28 text-right" placeholder="Total" />
+                                <input type="number" min="0" step="0.01" value={editData.upfrontPayment} aria-label="Upfront payment"
+                                  onChange={(e) => onEditChange("upfrontPayment", e.target.value)} onWheel={(e) => e.target.blur()}
+                                  className="a-input a-input-sm a-num w-28 text-right" placeholder="Upfront" />
+                              </div>
+                            ) : (
+                              <>
+                                <div className="a-ink font-bold">{formatCurrency(sale.totalAmount)}</div>
+                                <div className="mt-0.5 text-xs font-semibold" style={{ color: "var(--s-green)" }}>
+                                  {formatCurrency(sale.upfrontPayment)} paid
+                                </div>
+                                <div className="a-seg mt-1 w-24" style={{ height: 5 }} role="progressbar"
+                                  aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Paid percentage">
+                                  <div style={{ width: `${pct}%`, background: "var(--s-green)" }} />
+                                </div>
+                              </>
+                            )}
+                          </td>
+
+                          {/* Merchant */}
+                          <td className="px-4 py-3">
+                            {isEdit ? (
+                              <select value={editData.merchant} onChange={(e) => onEditChange("merchant", e.target.value)}
+                                className="a-input a-input-sm" aria-label="Merchant">
+                                <option value="">None</option>
+                                {MERCHANTS.map((m) => <option key={m} value={m}>{m}</option>)}
+                              </select>
+                            ) : (
+                              <span className="a-muted text-xs">{sale.merchant || "\u2014"}</span>
+                            )}
+                          </td>
+
+                          {/* Status + deadline */}
+                          <td className="px-4 py-3">
+                            {isEdit ? (
+                              <div className="flex flex-col gap-1.5">
+                                <select value={editData.status} onChange={(e) => onEditChange("status", e.target.value)}
+                                  className="a-input a-input-sm" aria-label="Status">
+                                  {ALL_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+                                </select>
+                                <input type="date" value={editData.deadline || ""} aria-label="Deadline"
+                                  onChange={(e) => onEditChange("deadline", e.target.value)} className="a-input a-input-sm" />
+                              </div>
+                            ) : (
+                              <div className="flex flex-col items-start gap-1">
+                                <Pill color={st.color} Icon={st.Icon}>{statusLabel(sale.status)}</Pill>
+                                {dl && <Pill color={dl.color}>{dl.label}</Pill>}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Date */}
+                          <td className="a-muted whitespace-nowrap px-4 py-3 text-xs">{fmtDate(sale.saleDate)}</td>
+
+                          {/* Actions */}
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {isEdit ? (
+                                <>
+                                  <button onClick={() => saveEdit(sale.id)} disabled={saving} className="a-btn a-btn-ok a-icon-btn" title="Save (Enter)" aria-label="Save changes">
+                                    {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                                  </button>
+                                  <button onClick={cancelEdit} disabled={saving} className="a-btn a-icon-btn" title="Cancel (Esc)" aria-label="Cancel editing"><X size={14} /></button>
+                                </>
+                              ) : (
+                                <>
+                                  <button onClick={() => startEdit(sale)} className="a-btn a-icon-btn" title="Edit" aria-label="Edit sale"><Edit size={14} /></button>
+                                  <button onClick={() => handleDelete(sale.id)} className="a-btn a-btn-danger a-icon-btn" title="Delete" aria-label="Delete sale"><Trash2 size={14} /></button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {isEdit && editErr && (
+                          <tr>
+                            <td colSpan={COLS.length + 1} className="px-4 pb-3 pt-0">
+                              <p role="alert" className="text-xs font-medium" style={{ color: "var(--s-red)" }}>{editErr}</p>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Empty */}
+            {!loading && filtered.length === 0 && !error && (
+              <div className="flex flex-col items-center px-6 py-16 text-center">
+                <div className="a-soft a-accent mb-4 flex h-14 w-14 items-center justify-center rounded-2xl"><ShoppingBag size={26} /></div>
+                <h3 className="a-ink text-lg font-bold">No sales found</h3>
+                <p className="a-muted mb-5 mt-1 text-sm">
+                  {anyFilter ? "No sales match your filters." : "Nothing recorded for this period yet."}
+                </p>
+                {anyFilter ? (
+                  <button onClick={resetFilters} className="a-btn"><X size={14} /> Clear filters</button>
+                ) : (
+                  <button onClick={() => setShowForm(true)} className="a-btn a-btn-primary"><Plus size={14} /> Add first sale</button>
+                )}
+              </div>
+            )}
+
+            {/* Pagination */}
+            {!loading && filtered.length > PER_PAGE && (
+              <div className="a-line a-surface2 flex flex-wrap items-center justify-between gap-3 rounded-b-[14px] border-t px-5 py-3">
+                <span className="a-muted text-sm">
+                  Showing {(safePage - 1) * PER_PAGE + 1}&ndash;{Math.min(safePage * PER_PAGE, filtered.length)} of {filtered.length}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => setPage(Math.max(1, safePage - 1))} disabled={safePage === 1} className="a-btn">Previous</button>
+                  <span className="a-muted px-2 text-sm font-semibold">Page {safePage} of {totalPages}</span>
+                  <button onClick={() => setPage(Math.min(totalPages, safePage + 1))} disabled={safePage === totalPages} className="a-btn">Next</button>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
 
-        {/* Add Sale Modal */}
         {showForm && (
           <AddSaleModal
             categories={categories}
@@ -1456,59 +1098,35 @@ const AdvancedSalesManagement = () => {
   );
 };
 
-// ─── Add Sale Modal ────────────────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════════════════
+   ADD SALE MODAL
+   ═══════════════════════════════════════════════════════════════════════════ */
+const empName = (e) => e?.name || `${e?.first_name || ""} ${e?.last_name || ""}`.trim();
+
 const AddSaleModal = ({ categories, employees, saving, onSubmit, onClose }) => {
   const [form, setForm] = useState({
-    employeeId: "",
-    employeeName: "",
-    employeeEmail: "",
-    clientName: "",
-    clientEmail: "",
-    clientPhone: "",
-    projectDescription: "",
+    employeeId: "", employeeName: "", employeeEmail: "",
+    clientName: "", clientEmail: "", clientPhone: "", projectDescription: "",
     category: categories[0]?.id || "website-design",
-    totalAmount: "",
-    upfrontPayment: "",
-    merchant: "Stripe",
-    paymentMethod: "Credit Card",
-    accountName: "",
-    saleDate: new Date().toISOString().slice(0, 10),
-    deadline: "",
-    status: "pending",
-    notes: "",
+    totalAmount: "", upfrontPayment: "",
+    merchant: "Stripe", paymentMethod: "Credit Card", accountName: "",
+    saleDate: todayISO(), deadline: "", status: "pending", notes: "",
   });
-
   const [errs, setErrs] = useState({});
-  // Add these ref and states
-  const employeeDropdownRef = useRef(null);
-  const [employeeSearchTerm, setEmployeeSearchTerm] = useState("");
-  const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
+  const [empQuery, setEmpQuery] = useState("");
+  const [empOpen, setEmpOpen] = useState(false);
+  const empRef = useRef(null);
 
+  const selectedEmp = employees.find((e) => String(e.id) === String(form.employeeId));
+  const q = empQuery.trim().toLowerCase();
   const filteredEmployees = employees.filter(
-    (emp) =>
-      emp.name?.toLowerCase().includes(employeeSearchTerm.toLowerCase()) ||
-      emp.email?.toLowerCase().includes(employeeSearchTerm.toLowerCase()),
+    (e) => !q || empName(e).toLowerCase().includes(q) || (e.email || "").toLowerCase().includes(q),
   );
 
-  const getSelectedEmployeeName = () => {
-    const selected = employees.find(
-      (emp) => String(emp.id) === String(form.employeeId),
-    );
-    return selected ? selected.name : "";
-  };
-
-  // Close dropdown on outside click
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (
-        employeeDropdownRef.current &&
-        !employeeDropdownRef.current.contains(event.target)
-      ) {
-        setShowEmployeeDropdown(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    const onDown = (e) => { if (empRef.current && !empRef.current.contains(e.target)) setEmpOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
   }, []);
 
   const set = (field, value) => {
@@ -1516,409 +1134,195 @@ const AddSaleModal = ({ categories, employees, saving, onSubmit, onClose }) => {
     setErrs((p) => ({ ...p, [field]: null }));
   };
 
-  const pickEmployee = (id) => {
-    const emp = employees.find((e) => String(e.id) === String(id));
+  const pickEmployee = (emp) => {
     setForm((p) => ({
       ...p,
-      employeeId: id,
-      employeeName: emp
-        ? `${emp.first_name || ""} ${emp.last_name || ""}`.trim()
-        : "",
+      employeeId: emp ? emp.id : "",
+      employeeName: emp ? empName(emp) : "",
       employeeEmail: emp?.email || "",
     }));
     setErrs((p) => ({ ...p, employeeId: null }));
+    setEmpQuery("");
+    setEmpOpen(false);
   };
+
+  const total = num(form.totalAmount);
+  const upfront = num(form.upfrontPayment);
+  const remaining = Math.max(0, total - upfront);
 
   const validate = () => {
     const e = {};
     if (!form.employeeId) e.employeeId = "Select an employee";
     if (!form.clientName.trim()) e.clientName = "Client name is required";
-    if (!form.totalAmount || parseFloat(form.totalAmount) <= 0)
-      e.totalAmount = "Enter a valid amount";
-    if (parseFloat(form.upfrontPayment) > parseFloat(form.totalAmount))
-      e.upfrontPayment = "Cannot exceed total";
+    if (total <= 0) e.totalAmount = "Enter an amount greater than zero";
+    if (upfront < 0) e.upfrontPayment = "Can't be negative";
+    else if (upfront > total) e.upfrontPayment = "Cannot exceed the total";
+    if (!form.saleDate) e.saleDate = "Sale date is required";
+    if (form.deadline && form.saleDate && form.deadline < form.saleDate) e.deadline = "Deadline is before the sale date";
     setErrs(e);
     return Object.keys(e).length === 0;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (saving) return;
     if (validate()) onSubmit(form);
   };
 
-  const remaining =
-    (parseFloat(form.totalAmount) || 0) -
-    (parseFloat(form.upfrontPayment) || 0);
-
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl">
-        {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 z-10 flex items-center justify-between">
+    <Modal onClose={onClose} label="Add new sale">
+      <div className="a-line sticky top-0 z-10 flex items-center justify-between gap-3 border-b px-6 py-4" style={{ background: "var(--surface)" }}>
+        <div className="flex items-center gap-3">
+          <div className="a-soft a-accent flex h-10 w-10 items-center justify-center rounded-xl"><ShoppingBag size={18} /></div>
           <div>
-            <h3 className="text-xl font-bold text-gray-900">Add New Sale</h3>
-            <p className="text-sm text-gray-500">
-              Record a new sale and assign it to an employee
-            </p>
+            <h3 className="a-ink text-lg font-extrabold tracking-tight">Add new sale</h3>
+            <p className="a-muted text-xs">Record a sale and assign it to an employee</p>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-xl transition"
-          >
-            <X className="h-5 w-5 text-gray-500" />
-          </button>
         </div>
+        <button onClick={onClose} aria-label="Close" className="a-btn a-icon-btn"><X size={16} /></button>
+      </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* ── Employee ──────────────────────────────────────────────── */}
-          <div className="bg-blue-50 border border-blue-100 rounded-xl p-5">
-            <h4 className="font-semibold text-gray-800 mb-3 flex items-center gap-2 text-sm">
-              <Users className="h-4 w-4 text-blue-600" /> Assign to Employee *
-            </h4>
-            <div className="relative" ref={employeeDropdownRef}>
-              {/* Search Input */}
-              <input
-                type="text"
-                placeholder="Search employee by name or email..."
-                value={employeeSearchTerm || getSelectedEmployeeName()}
-                onChange={(e) => {
-                  setEmployeeSearchTerm(e.target.value);
-                  setShowEmployeeDropdown(true);
-                  if (e.target.value === "") {
-                    pickEmployee("");
-                  }
-                }}
-                onFocus={() => setShowEmployeeDropdown(true)}
-                className={`w-full px-4 py-3 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white ${errs.employeeId ? "border-red-400" : "border-gray-300"}`}
-              />
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-
-              {/* Dropdown List */}
-              {showEmployeeDropdown && (
-                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-60 overflow-y-auto">
-                  {filteredEmployees.length > 0 ? (
-                    filteredEmployees.map((emp) => (
-                      <button
-                        key={emp.id}
-                        type="button"
-                        onClick={() => {
-                          pickEmployee(emp.id);
-                          setEmployeeSearchTerm("");
-                          setShowEmployeeDropdown(false);
-                        }}
-                        className={`w-full px-4 py-3 text-left text-sm hover:bg-blue-50 transition-colors flex items-center justify-between border-b border-gray-100 last:border-0 ${String(form.employeeId) === String(emp.id)
-                          ? "bg-blue-50 text-blue-600"
-                          : "text-gray-700"
-                          }`}
-                      >
-                        <div className="flex-1">
-                          <div className="font-medium">{emp.name}</div>
-                          <div className="text-xs text-gray-500">
-                            {emp.email || emp.employee_id}
-                          </div>
-                        </div>
-                        {String(form.employeeId) === String(emp.id) && (
-                          <CheckCircle className="h-4 w-4 text-blue-500" />
-                        )}
-                      </button>
-                    ))
-                  ) : (
-                    <div className="px-4 py-3 text-sm text-gray-500 text-center">
-                      No employees found
-                    </div>
-                  )}
+      <form onSubmit={handleSubmit} noValidate className="space-y-5 p-6">
+        <Section icon={Users} title="Assign to employee *">
+          <div className="relative" ref={empRef}>
+            {selectedEmp ? (
+              <div className="a-surface a-line flex items-center gap-3 rounded-lg border px-3 py-2.5">
+                <Avatar name={empName(selectedEmp)} size={32} />
+                <div className="min-w-0 flex-1">
+                  <div className="a-ink truncate text-sm font-semibold">{empName(selectedEmp)}</div>
+                  <div className="a-muted truncate text-xs">{selectedEmp.email || selectedEmp.employee_id}</div>
                 </div>
-              )}
-            </div>
-            {errs.employeeId && (
-              <p className="text-red-500 text-xs mt-1">{errs.employeeId}</p>
+                <button type="button" onClick={() => pickEmployee(null)} className="a-btn a-icon-btn" aria-label="Change employee"><X size={14} /></button>
+              </div>
+            ) : (
+              <>
+                <Search className="a-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+                <input type="text" placeholder="Search employee by name or email…" value={empQuery} autoComplete="off"
+                  aria-label="Search employee" aria-invalid={Boolean(errs.employeeId)}
+                  onChange={(e) => { setEmpQuery(e.target.value); setEmpOpen(true); }}
+                  onFocus={() => setEmpOpen(true)}
+                  onKeyDown={(e) => { if (e.key === "Escape" && empOpen) { e.stopPropagation(); setEmpOpen(false); } }}
+                  className="a-input pl-9" />
+                {empOpen && (
+                  <div className="a-card absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto">
+                    {filteredEmployees.length > 0 ? filteredEmployees.map((emp) => (
+                      <button key={emp.id} type="button" onMouseDown={(e) => { e.preventDefault(); pickEmployee(emp); }}
+                        className="a-hover a-line flex w-full items-center gap-3 border-b px-4 py-2.5 text-left last:border-0">
+                        <Avatar name={empName(emp)} size={30} />
+                        <div className="min-w-0 flex-1">
+                          <div className="a-ink truncate text-sm font-medium">{empName(emp)}</div>
+                          <div className="a-muted truncate text-xs">{emp.email || emp.employee_id}</div>
+                        </div>
+                      </button>
+                    )) : (
+                      <div className="a-muted px-4 py-4 text-center text-sm">
+                        {employees.length === 0 ? "No active Sales employees available" : "No employees found"}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </div>
+          {errs.employeeId && <p role="alert" className="mt-1.5 text-xs font-medium" style={{ color: "var(--s-red)" }}>{errs.employeeId}</p>}
+        </Section>
 
-          {/* ── Client Info ───────────────────────────────────────────── */}
-          <div className="bg-gray-50 rounded-xl p-5">
-            <h4 className="font-semibold text-gray-800 mb-4 flex items-center gap-2 text-sm">
-              <User className="h-4 w-4 text-blue-600" /> Client Information
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Client Name *
-                </label>
-                <input
-                  type="text"
-                  value={form.clientName}
-                  onChange={(e) => set("clientName", e.target.value)}
-                  placeholder="Acme Corp"
-                  className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${errs.clientName ? "border-red-400" : "border-gray-300"}`}
-                />
-                {errs.clientName && (
-                  <p className="text-red-500 text-xs mt-1">{errs.clientName}</p>
-                )}
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Client Email
-                </label>
-                <input
-                  type="email"
-                  value={form.clientEmail}
-                  onChange={(e) => set("clientEmail", e.target.value)}
-                  placeholder="client@company.com"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Client Phone
-                </label>
-                <input
-                  type="tel"
-                  value={form.clientPhone}
-                  onChange={(e) => set("clientPhone", e.target.value)}
-                  placeholder="+1 (555) 000-0000"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Category
-                </label>
-                <div className="relative">
-                  <select
-                    value={form.category}
-                    onChange={(e) => set("category", e.target.value)}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none bg-white"
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-                </div>
-              </div>
-            </div>
+        <Section icon={User} title="Client information">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="Client name" required error={errs.clientName} htmlFor="f-client">
+              <input id="f-client" type="text" value={form.clientName} aria-invalid={Boolean(errs.clientName)}
+                onChange={(e) => set("clientName", e.target.value)} placeholder="Acme Corp" className="a-input" />
+            </Field>
+            <Field label="Client email" htmlFor="f-email">
+              <input id="f-email" type="email" value={form.clientEmail}
+                onChange={(e) => set("clientEmail", e.target.value)} placeholder="client@company.com" className="a-input" />
+            </Field>
+            <Field label="Client phone" htmlFor="f-phone">
+              <input id="f-phone" type="tel" value={form.clientPhone}
+                onChange={(e) => set("clientPhone", e.target.value)} placeholder="+1 (555) 000-0000" className="a-input" />
+            </Field>
+            <Field label="Category" htmlFor="f-cat">
+              <select id="f-cat" value={form.category} onChange={(e) => set("category", e.target.value)} className="a-input">
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </Field>
           </div>
+        </Section>
 
-          {/* ── Project Details ───────────────────────────────────────── */}
-          <div className="bg-gray-50 rounded-xl p-5">
-            <h4 className="font-semibold text-gray-800 mb-4 flex items-center gap-2 text-sm">
-              <Filter className="h-4 w-4 text-blue-600" /> Project Details
-            </h4>
-            <textarea
-              rows={3}
-              value={form.projectDescription}
-              onChange={(e) => set("projectDescription", e.target.value)}
-              placeholder="Describe the project or service…"
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4 resize-none"
-            />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Sale Date *
-                </label>
-                <input
-                  type="date"
-                  value={form.saleDate}
-                  onChange={(e) => set("saleDate", e.target.value)}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Deadline
-                </label>
-                <input
-                  type="date"
-                  value={form.deadline}
-                  onChange={(e) => set("deadline", e.target.value)}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Status
-                </label>
-                <div className="relative">
-                  <select
-                    value={form.status}
-                    onChange={(e) => set("status", e.target.value)}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none bg-white"
-                  >
-                    {ALL_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s[0].toUpperCase() + s.slice(1).replace("-", " ")}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-                </div>
-              </div>
-            </div>
+        <Section icon={Filter} title="Project details">
+          <textarea rows={3} value={form.projectDescription} aria-label="Project description"
+            onChange={(e) => set("projectDescription", e.target.value)}
+            placeholder="Describe the project or service…" className="a-input mb-4 resize-none" />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Field label="Sale date" required error={errs.saleDate} htmlFor="f-sdate">
+              <input id="f-sdate" type="date" value={form.saleDate} aria-invalid={Boolean(errs.saleDate)}
+                onChange={(e) => set("saleDate", e.target.value)} className="a-input" />
+            </Field>
+            <Field label="Deadline" error={errs.deadline} htmlFor="f-deadline">
+              <input id="f-deadline" type="date" value={form.deadline} min={form.saleDate || undefined}
+                aria-invalid={Boolean(errs.deadline)} onChange={(e) => set("deadline", e.target.value)} className="a-input" />
+            </Field>
+            <Field label="Status" htmlFor="f-status">
+              <select id="f-status" value={form.status} onChange={(e) => set("status", e.target.value)} className="a-input">
+                {ALL_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+              </select>
+            </Field>
           </div>
+        </Section>
 
-          {/* ── Payment ───────────────────────────────────────────────── */}
-          <div className="bg-gray-50 rounded-xl p-5">
-            <h4 className="font-semibold text-gray-800 mb-4 flex items-center gap-2 text-sm">
-              <CreditCard className="h-4 w-4 text-blue-600" /> Payment Details
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Total Amount ($) *
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.totalAmount}
-                  onChange={(e) => set("totalAmount", e.target.value)}
-                  onWheel={(e) => e.target.blur()}
-                  placeholder="0.00"
-                  className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${errs.totalAmount ? "border-red-400" : "border-gray-300"}`}
-                />
-                {errs.totalAmount && (
-                  <p className="text-red-500 text-xs mt-1">
-                    {errs.totalAmount}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Upfront Payment ($)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.upfrontPayment}
-                  onChange={(e) => set("upfrontPayment", e.target.value)}
-                  onWheel={(e) => e.target.blur()}
-                  placeholder="0.00"
-                  className={`w-full px-4 py-2.5 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${errs.upfrontPayment ? "border-red-400" : "border-gray-300"}`}
-                />
-                {errs.upfrontPayment && (
-                  <p className="text-red-500 text-xs mt-1">
-                    {errs.upfrontPayment}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Remaining Balance
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={`$${Math.max(0, remaining).toFixed(2)}`}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm bg-gray-100 text-gray-500"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Merchant
-                </label>
-                <div className="relative">
-                  <select
-                    value={form.merchant}
-                    onChange={(e) => set("merchant", e.target.value)}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none bg-white"
-                  >
-                    <option value="">None</option>
-                    {MERCHANTS.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Account Name
-                </label>
-                <input
-                  type="text"
-                  value={form.accountName}
-                  onChange={(e) => set("accountName", e.target.value)}
-                  placeholder="Account holder name"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
+        <Section icon={CreditCard} title="Payment details">
+          <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Field label="Total amount ($)" required error={errs.totalAmount} htmlFor="f-total">
+              <input id="f-total" type="number" min="0" step="0.01" value={form.totalAmount} placeholder="0.00"
+                aria-invalid={Boolean(errs.totalAmount)} onChange={(e) => set("totalAmount", e.target.value)}
+                onWheel={(e) => e.target.blur()} className="a-input a-num" />
+            </Field>
+            <Field label="Upfront payment ($)" error={errs.upfrontPayment} htmlFor="f-upfront">
+              <input id="f-upfront" type="number" min="0" step="0.01" value={form.upfrontPayment} placeholder="0.00"
+                aria-invalid={Boolean(errs.upfrontPayment)} onChange={(e) => set("upfrontPayment", e.target.value)}
+                onWheel={(e) => e.target.blur()} className="a-input a-num" />
+            </Field>
+            <Field label="Remaining balance" htmlFor="f-rem">
+              <input id="f-rem" type="text" disabled value={formatCurrency(remaining)} className="a-input" />
+            </Field>
           </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="Merchant" htmlFor="f-merchant">
+              <select id="f-merchant" value={form.merchant} onChange={(e) => set("merchant", e.target.value)} className="a-input">
+                <option value="">None</option>
+                {MERCHANTS.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </Field>
+            <Field label="Account name" htmlFor="f-acct">
+              <input id="f-acct" type="text" value={form.accountName} onChange={(e) => set("accountName", e.target.value)}
+                placeholder="Defaults to client name" className="a-input" />
+            </Field>
+          </div>
+        </Section>
 
-          {/* Notes */}
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Notes
-            </label>
-            <textarea
-              rows={2}
-              value={form.notes}
-              onChange={(e) => set("notes", e.target.value)}
-              placeholder="Any additional notes…"
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-            />
-          </div>
+        <Field label="Notes" htmlFor="f-notes">
+          <textarea id="f-notes" rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)}
+            placeholder="Any additional notes…" className="a-input resize-none" />
+        </Field>
 
-          {/* Summary + Submit */}
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap gap-6 text-center">
-              <div>
-                <p className="text-xs text-blue-600">Total</p>
-                <p className="text-base font-bold text-blue-800">
-                  ${(parseFloat(form.totalAmount) || 0).toFixed(2)}
-                </p>
+        <div className="a-soft a-line flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
+          <div className="flex flex-wrap gap-6">
+            {[["Total", total, "var(--accent)"], ["Upfront", upfront, "var(--s-green)"], ["Remaining", remaining, "var(--s-amber)"]].map(([l, v, c]) => (
+              <div key={l}>
+                <p className="a-muted text-xs font-semibold">{l}</p>
+                <p className="text-base font-extrabold" style={{ color: c }}>{formatCurrency(v)}</p>
               </div>
-              <div>
-                <p className="text-xs text-green-600">Upfront</p>
-                <p className="text-base font-bold text-green-700">
-                  ${(parseFloat(form.upfrontPayment) || 0).toFixed(2)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-orange-600">Remaining</p>
-                <p className="text-base font-bold text-orange-700">
-                  ${Math.max(0, remaining).toFixed(2)}
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl transition text-sm font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-xl transition text-sm font-medium flex items-center gap-2 disabled:opacity-50"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Saving…
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-4 w-4" />
-                    Add Sale
-                  </>
-                )}
-              </button>
-            </div>
+            ))}
           </div>
-        </form>
-      </div>
-    </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="a-btn">Cancel</button>
+            <button type="submit" disabled={saving} className="a-btn a-btn-primary">
+              {saving ? <><Loader2 size={14} className="animate-spin" /> Saving…</> : <><Plus size={14} /> Add sale</>}
+            </button>
+          </div>
+        </div>
+      </form>
+    </Modal>
   );
 };
 

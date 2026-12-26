@@ -1,8 +1,15 @@
 // contexts/PasscodeContext.jsx
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
 import toast from "react-hot-toast";
 import { X, Lock, Key, Mail } from "lucide-react";
 import { useAuth } from "./AuthContext";
+import { useTheme, tokens } from "../utils/theme";
 
 const PasscodeContext = createContext();
 
@@ -34,7 +41,10 @@ const readSessionUnlock = () => {
     if (!raw) return { modules: {}, all: false };
     const parsed = JSON.parse(raw);
     return {
-      modules: parsed.modules && typeof parsed.modules === "object" ? parsed.modules : {},
+      modules:
+        parsed.modules && typeof parsed.modules === "object"
+          ? parsed.modules
+          : {},
       all: !!parsed.all,
     };
   } catch {
@@ -75,6 +85,9 @@ const buildLockedFromSession = () => {
 
 export const PasscodeProvider = ({ children }) => {
   const { token } = useAuth();
+  const { isDark } = useTheme();
+  const t = isDark ? tokens.dark : tokens.light;
+
   const [lockedModules, setLockedModules] = useState(buildLockedFromSession);
   const [showPasscodeModal, setShowPasscodeModal] = useState(false);
   const [showSetupModal, setShowSetupModal] = useState(false);
@@ -83,6 +96,16 @@ export const PasscodeProvider = ({ children }) => {
   const [tempUnlocked, setTempUnlocked] = useState({});
   const [hasPasscode, setHasPasscode] = useState(false);
   const [failedAttempts, setFailedAttempts] = useState(0);
+
+  // Reusable dark/light input class
+  const inputCls = `
+    w-full px-4 py-2.5 rounded-xl border outline-none transition-colors
+    ${
+      isDark
+        ? "bg-[#0A0D13] border-white/15 text-slate-100 placeholder-slate-500 focus:border-sky-400"
+        : "bg-white border-[#D6E3F1] text-[#10243C] placeholder-[#8A9AAD] focus:border-[#1670C9]"
+    }
+  `;
 
   // Re-hydrate if sessionStorage was updated in another tab
   useEffect(() => {
@@ -161,7 +184,6 @@ export const PasscodeProvider = ({ children }) => {
 
       if (data.success) {
         if (permanent) {
-          // Session unlock: all confidential modules stay open until logout / tab close
           const allUnlocked = { ...DEFAULT_LOCKED };
           Object.keys(allUnlocked).forEach((k) => {
             allUnlocked[k] = false;
@@ -254,7 +276,9 @@ export const PasscodeProvider = ({ children }) => {
       return null;
     } catch (error) {
       console.error("Error requesting passcode reset code:", error);
-      toast.error("Failed to send verification code. Please check your connection.");
+      toast.error(
+        "Failed to send verification code. Please check your connection.",
+      );
       return null;
     }
   };
@@ -303,7 +327,6 @@ export const PasscodeProvider = ({ children }) => {
 
     const saved = readSessionUnlock();
     if (saved.all) {
-      // Downgrade full-session unlock to per-module map (all except this one)
       const modules = {};
       Object.keys(DEFAULT_LOCKED).forEach((k) => {
         if (k !== moduleName) modules[k] = true;
@@ -388,18 +411,24 @@ export const PasscodeProvider = ({ children }) => {
     };
 
     return (
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200]">
-        <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
+        <div className={`rounded-2xl p-6 max-w-md w-full shadow-2xl ${t.card}`}>
           <div className="flex items-center gap-3 mb-4">
-            <div className="p-2 bg-blue-100 rounded-xl">
-              <Key className="h-6 w-6 text-blue-600" />
+            <div
+              className={`p-2 rounded-xl ${
+                isDark
+                  ? "bg-sky-400/10 text-sky-400"
+                  : "bg-blue-100 text-blue-600"
+              }`}
+            >
+              <Key className="h-6 w-6" />
             </div>
-            <h3 className="text-xl font-bold text-slate-800">
+            <h3 className={`text-xl font-bold ${t.title}`}>
               Set Security Passcode
             </h3>
           </div>
 
-          <p className="text-sm text-slate-600 mb-4">
+          <p className={`text-sm mb-4 ${t.muted}`}>
             Please set a security passcode to protect confidential modules.
             You'll need this passcode to access payroll, expenses, and other
             sensitive information. If you forget it, you can reset it using a
@@ -408,7 +437,7 @@ export const PasscodeProvider = ({ children }) => {
 
           <form onSubmit={handleSubmit}>
             <div className="mb-4">
-              <label className="block text-sm font-medium text-slate-700 mb-2">
+              <label className={`block text-sm font-medium mb-2 ${t.text}`}>
                 Security Passcode (4-10 characters)
               </label>
               <input
@@ -416,7 +445,7 @@ export const PasscodeProvider = ({ children }) => {
                 value={passcode}
                 onChange={(e) => setPasscodeLocal(e.target.value)}
                 placeholder="Enter passcode"
-                className="w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500"
+                className={inputCls}
                 required
                 autoFocus
                 disabled={isLoading}
@@ -424,7 +453,7 @@ export const PasscodeProvider = ({ children }) => {
             </div>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-slate-700 mb-2">
+              <label className={`block text-sm font-medium mb-2 ${t.text}`}>
                 Confirm Passcode
               </label>
               <input
@@ -432,7 +461,7 @@ export const PasscodeProvider = ({ children }) => {
                 value={confirmPasscode}
                 onChange={(e) => setConfirmPasscode(e.target.value)}
                 placeholder="Confirm passcode"
-                className="w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500"
+                className={inputCls}
                 required
                 disabled={isLoading}
               />
@@ -441,7 +470,7 @@ export const PasscodeProvider = ({ children }) => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed"
+              className={`w-full px-4 py-2.5 rounded-xl font-medium transition-colors ${t.endBtn} disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               {isLoading ? "Setting Passcode..." : "Set Passcode & Continue"}
             </button>
@@ -474,14 +503,20 @@ export const PasscodeProvider = ({ children }) => {
     };
 
     return (
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100]">
-        <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+        <div className={`rounded-2xl p-6 max-w-md w-full shadow-2xl ${t.card}`}>
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-100 rounded-xl">
-                <Lock className="h-5 w-5 text-blue-600" />
+              <div
+                className={`p-2 rounded-xl ${
+                  isDark
+                    ? "bg-sky-400/10 text-sky-400"
+                    : "bg-blue-100 text-blue-600"
+                }`}
+              >
+                <Lock className="h-5 w-5" />
               </div>
-              <h3 className="text-xl font-bold text-slate-800">
+              <h3 className={`text-xl font-bold ${t.title}`}>
                 Confidential Module Access
               </h3>
             </div>
@@ -490,20 +525,24 @@ export const PasscodeProvider = ({ children }) => {
                 setShowPasscodeModal(false);
                 setPasscodeLocal("");
               }}
-              className="p-1 hover:bg-gray-100 rounded-lg"
+              className={`p-1.5 rounded-lg ${t.iconBtn}`}
+              aria-label="Close"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          <p className="text-sm text-slate-600 mb-4">
+          <p className={`text-sm mb-4 ${t.muted}`}>
             This module contains confidential information. Please enter your
             security passcode to continue.
           </p>
 
           {failedAttempts > 0 && (
-            <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <p className="text-xs text-yellow-700">
+            <div
+              className={`mb-4 p-3 rounded-lg ${t.banner}`}
+              role="alert"
+            >
+              <p className="text-xs">
                 ⚠️ {failedAttempts} failed attempt(s). After 5 attempts, account
                 will be locked for 15 minutes.
               </p>
@@ -512,7 +551,7 @@ export const PasscodeProvider = ({ children }) => {
 
           <form onSubmit={handleSubmit}>
             <div className="mb-4">
-              <label className="block text-sm font-medium text-slate-700 mb-2">
+              <label className={`block text-sm font-medium mb-2 ${t.text}`}>
                 Security Passcode
               </label>
               <input
@@ -521,18 +560,22 @@ export const PasscodeProvider = ({ children }) => {
                 onChange={(e) => setPasscodeLocal(e.target.value)}
                 placeholder="Enter passcode"
                 autoFocus
-                className="w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500"
+                className={inputCls}
               />
             </div>
 
-            <label className="flex items-center gap-2 mb-4">
+            <label className="flex items-center gap-2 mb-4 cursor-pointer">
               <input
                 type="checkbox"
                 checked={unlockPermanent}
                 onChange={(e) => setUnlockPermanent(e.target.checked)}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                className={`w-4 h-4 rounded ${
+                  isDark
+                    ? "border-white/20 bg-white/5 text-sky-400 focus:ring-sky-400"
+                    : "border-slate-300 text-blue-600 focus:ring-blue-500"
+                }`}
               />
-              <span className="text-sm text-slate-600">
+              <span className={`text-sm ${t.muted}`}>
                 Keep unlocked for this session (all confidential modules)
               </span>
             </label>
@@ -544,13 +587,13 @@ export const PasscodeProvider = ({ children }) => {
                   setShowPasscodeModal(false);
                   setPasscodeLocal("");
                 }}
-                className="flex-1 px-4 py-2 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-50"
+                className={`flex-1 px-4 py-2.5 rounded-xl font-medium transition-colors ${t.iconBtn}`}
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700"
+                className={`flex-1 px-4 py-2.5 rounded-xl font-medium transition-colors ${t.endBtn}`}
               >
                 Unlock
               </button>
@@ -563,7 +606,7 @@ export const PasscodeProvider = ({ children }) => {
               setShowPasscodeModal(false);
               setShowResetModal(true);
             }}
-            className="mt-3 w-full text-xs text-slate-500 hover:text-blue-600"
+            className={`mt-4 w-full text-xs hover:underline ${t.faint}`}
           >
             Forgot passcode? Reset with email code
           </button>
@@ -623,18 +666,24 @@ export const PasscodeProvider = ({ children }) => {
     };
 
     return (
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200]">
-        <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
+        <div className={`rounded-2xl p-6 max-w-md w-full shadow-2xl ${t.card}`}>
           <div className="flex items-center gap-3 mb-4">
-            <div className="p-2 bg-amber-100 rounded-xl">
-              <Mail className="h-6 w-6 text-amber-600" />
+            <div
+              className={`p-2 rounded-xl ${
+                isDark
+                  ? "bg-amber-400/10 text-amber-400"
+                  : "bg-amber-100 text-amber-600"
+              }`}
+            >
+              <Mail className="h-6 w-6" />
             </div>
-            <h3 className="text-xl font-bold text-slate-800">Reset Passcode</h3>
+            <h3 className={`text-xl font-bold ${t.title}`}>Reset Passcode</h3>
           </div>
 
           {!otpRequested ? (
             <div>
-              <p className="text-sm text-slate-600 mb-5">
+              <p className={`text-sm mb-5 ${t.muted}`}>
                 We’ll send a one-time verification code to the email address
                 registered to your account.
               </p>
@@ -642,19 +691,20 @@ export const PasscodeProvider = ({ children }) => {
                 type="button"
                 onClick={handleRequestCode}
                 disabled={isLoading}
-                className="w-full px-4 py-2 bg-amber-600 text-white rounded-xl hover:bg-amber-700 disabled:opacity-50"
+                className={`w-full px-4 py-2.5 rounded-xl font-medium transition-colors ${t.endBtn} disabled:opacity-50`}
               >
                 {isLoading ? "Sending code..." : "Send email verification code"}
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
-              <p className="text-sm text-slate-600 mb-4">
-                Enter the 6-digit code sent to <strong>{maskedEmail}</strong>.
-                The code expires in 10 minutes.
+              <p className={`text-sm mb-4 ${t.muted}`}>
+                Enter the 6-digit code sent to{" "}
+                <strong className={t.title}>{maskedEmail}</strong>. The code
+                expires in 10 minutes.
               </p>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-slate-700 mb-2">
+                <label className={`block text-sm font-medium mb-2 ${t.text}`}>
                   Email verification code
                 </label>
                 <input
@@ -664,32 +714,32 @@ export const PasscodeProvider = ({ children }) => {
                   maxLength={6}
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500"
+                  className={inputCls}
                   required
                 />
               </div>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-slate-700 mb-2">
+                <label className={`block text-sm font-medium mb-2 ${t.text}`}>
                   New Passcode
                 </label>
                 <input
                   type="password"
                   value={newPasscode}
                   onChange={(e) => setNewPasscode(e.target.value)}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500"
+                  className={inputCls}
                   required
                   disabled={isLoading}
                 />
               </div>
               <div className="mb-6">
-                <label className="block text-sm font-medium text-slate-700 mb-2">
+                <label className={`block text-sm font-medium mb-2 ${t.text}`}>
                   Confirm New Passcode
                 </label>
                 <input
                   type="password"
                   value={confirmPasscode}
                   onChange={(e) => setConfirmPasscode(e.target.value)}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500"
+                  className={inputCls}
                   required
                   disabled={isLoading}
                 />
@@ -700,14 +750,14 @@ export const PasscodeProvider = ({ children }) => {
                   type="button"
                   onClick={handleRequestCode}
                   disabled={isLoading}
-                  className="flex-1 px-4 py-2 border border-amber-300 rounded-xl text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+                  className={`flex-1 px-4 py-2.5 rounded-xl font-medium transition-colors ${t.iconBtn} disabled:opacity-50`}
                 >
                   Resend code
                 </button>
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="flex-1 px-4 py-2 bg-amber-600 text-white rounded-xl hover:bg-amber-700 disabled:opacity-50"
+                  className={`flex-1 px-4 py-2.5 rounded-xl font-medium transition-colors ${t.endBtn} disabled:opacity-50`}
                 >
                   {isLoading ? "Resetting..." : "Reset Passcode"}
                 </button>
@@ -727,7 +777,7 @@ export const PasscodeProvider = ({ children }) => {
                 setNewPasscode("");
                 setConfirmPasscode("");
               }}
-              className="flex-1 px-4 py-2 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-50"
+              className={`flex-1 px-4 py-2.5 rounded-xl font-medium transition-colors ${t.iconBtn}`}
             >
               Cancel
             </button>

@@ -1,24 +1,114 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { confirmDialog } from '../utils/confirm';
-import { LogOut, LayoutDashboard, Briefcase, Users, FileText, Activity, Calendar, User, ChartBar, ClipboardList, LogOut as LogOutIcon } from 'lucide-react';
+import { useTheme } from '../utils/theme';
+import {
+  LayoutDashboard,
+  Briefcase,
+  Users,
+  FileText,
+  Activity,
+  Calendar,
+  User,
+  ClipboardList,
+  X,
+} from 'lucide-react';
 
 // Placeholder image URL
-const PLACEHOLDER_IMAGE = 'https://res.cloudinary.com/dmxf2mega/image/upload/q_auto/f_auto/v1775678503/Portrait_Placeholder_wg1pzs.png';
+const PLACEHOLDER_IMAGE =
+  'https://res.cloudinary.com/dmxf2mega/image/upload/q_auto/f_auto/v1775678503/Portrait_Placeholder_wg1pzs.png';
+
+/* ------------------------------------------------------------------ */
+/* theme classes (blue / cyan in light and dark)                       */
+/* ------------------------------------------------------------------ */
+
+const T = {
+  light: {
+    bar: 'bg-white/80 backdrop-blur-md border-slate-200',
+    title: 'text-slate-900',
+    sub: 'text-slate-500',
+    userCard: 'bg-slate-50 border border-slate-200',
+    userName: 'text-slate-900',
+    userMeta: 'text-slate-500',
+    dotRing: 'ring-white',
+    badge: {
+      admin: 'bg-red-100 text-red-700',
+      hr: 'bg-blue-100 text-blue-700',
+      employee: 'bg-emerald-100 text-emerald-700',
+    },
+    // Nav Tabs
+    tabOff: 'text-slate-500 hover:text-slate-900 hover:bg-slate-100',
+    tabIconOff: 'text-slate-400 group-hover:text-blue-500',
+    tabTextOff: 'text-slate-600 group-hover:text-slate-900',
+    tabActive: 'bg-blue-50 text-blue-700 border border-blue-200 shadow-sm',
+    tabIconActive: 'text-blue-600',
+    tabTextActive: 'text-blue-700',
+    // Mobile Sheet
+    sheet: 'bg-white',
+    sheetItemOff: 'text-slate-700 hover:bg-slate-50',
+    sheetItemOn: 'bg-blue-50 text-blue-700 font-semibold',
+    sheetIconOff: 'text-slate-400',
+    sheetIconOn: 'text-blue-600',
+    sheetDivider: 'border-slate-100',
+    sheetCopy: 'text-slate-400',
+  },
+  dark: {
+    bar: 'bg-slate-900/80 backdrop-blur-md border-slate-800',
+    title: 'text-slate-50',
+    sub: 'text-slate-400',
+    userCard: 'bg-slate-800/50 border border-slate-700',
+    userName: 'text-slate-50',
+    userMeta: 'text-slate-400',
+    dotRing: 'ring-slate-900',
+    badge: {
+      admin: 'bg-red-500/15 text-red-300',
+      hr: 'bg-blue-500/15 text-blue-300',
+      employee: 'bg-emerald-500/15 text-emerald-300',
+    },
+    // Nav Tabs
+    tabOff: 'text-slate-400 hover:text-white hover:bg-slate-800',
+    tabIconOff: 'text-slate-500 group-hover:text-cyan-400',
+    tabTextOff: 'text-slate-400 group-hover:text-white',
+    tabActive: 'bg-slate-800 text-cyan-300 border border-slate-700 shadow-sm',
+    tabIconActive: 'text-cyan-400',
+    tabTextActive: 'text-cyan-300',
+    // Mobile Sheet
+    sheet: 'bg-slate-900',
+    sheetItemOff: 'text-slate-300 hover:bg-slate-800',
+    sheetItemOn: 'bg-slate-800 text-cyan-300',
+    sheetIconOff: 'text-slate-500',
+    sheetIconOn: 'text-cyan-400',
+    sheetDivider: 'border-slate-800',
+    sheetCopy: 'text-slate-500',
+  },
+};
+
+const getInitialsOf = (name) => {
+  if (!name) return '?';
+  if (name.includes(' ')) {
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  }
+  return name.charAt(0).toUpperCase();
+};
+
+/* ------------------------------------------------------------------ */
+/* DashboardHeader                                                     */
+/* ------------------------------------------------------------------ */
 
 export const DashboardHeader = ({ title, subtitle }) => {
-  const { user, role, logoutNoCheckout } = useAuth();
+  const { user, role } = useAuth();
+  const { isDark } = useTheme();
+  const t = isDark ? T.dark : T.light;
+
   const [profileImage, setProfileImage] = useState(null);
   const [employeeData, setEmployeeData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
-
-  const roleInfo = {
-    admin: { color: 'from-red-500 to-pink-600', label: 'Administrator', badgeColor: 'bg-red-100 text-red-700' },
-    hr: { color: 'from-blue-500 to-cyan-600', label: 'HR Manager', badgeColor: 'bg-blue-100 text-blue-700' },
-    employee: { color: 'from-green-500 to-emerald-600', label: 'Employee', badgeColor: 'bg-green-100 text-green-700' }
-  };
 
   // Fetch employee data including profile photo
   useEffect(() => {
@@ -27,25 +117,33 @@ export const DashboardHeader = ({ title, subtitle }) => {
         setLoading(false);
         return;
       }
-      
+
       try {
         const token = localStorage.getItem('token');
         const employeeId = user?.employeeId || user?.id;
-        
-        // Fetch employee details from your employees API
-        const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/v1/employees/${employeeId}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        });
-        
+
+        const response = await fetch(
+          `${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/v1/employees/${employeeId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+          },
+        );
+
         if (response.ok) {
           const data = await response.json();
-          console.log('Employee data fetched:', data);
-          
           if (data.success && data.data) {
             setEmployeeData(data.data);
+            setProfileImage(data.data.profile_photo || PLACEHOLDER_IMAGE);
+          }
+        } else {
+          setProfileImage(PLACEHOLDER_IMAGE);
+        }
+      } catch (error) {
+        console.error('Error fetching employee data:', error);
+        setProfileImage(PLACEHOLDER_IMAGE);
             // Set profile photo from the response (if exists)
             if (data.data.profile_photo) {
               setProfileImage(data.data.profile_photo);
@@ -67,62 +165,58 @@ export const DashboardHeader = ({ title, subtitle }) => {
         setLoading(false);
       }
     };
-    
+
     fetchEmployeeData();
   }, [user]);
 
-  const handleLogout = async () => {
-    if (!await confirmDialog('Are you sure you want to logout?', { confirmText: 'Logout', type: 'warning' })) return;
-
-    try {
-      const token = localStorage.getItem('token') || localStorage.getItem('authToken');
-      await logoutNoCheckout(!!token);
-    } catch (err) {
-      console.error('Logout failed:', err);
-    } finally {
-      window.location.href = '/login';
-    }
-  };
-
-  // Get user initials for ultimate fallback
   const getUserInitials = () => {
     const name = user?.name || employeeData?.name || user?.email || 'User';
-    if (name.includes(' ')) {
-      return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-    }
-    return name.charAt(0).toUpperCase();
+    return getInitialsOf(name);
   };
+  const getUserName = () => user?.name || employeeData?.name || user?.email || 'User';
+  const getUserEmail = () => user?.email || employeeData?.email || '';
+  const getUserDesignation = () => user?.designation || employeeData?.designation || '';
 
-  // Get user name
-  const getUserName = () => {
-    return user?.name || employeeData?.name || user?.email || 'User';
-  };
-
-  // Get user email
-  const getUserEmail = () => {
-    return user?.email || employeeData?.email || '';
-  };
-  // Get user designation
-  const getUserDesignation = () => {
-    return user?.designation || employeeData?.designation || '';
-  };
-
-  // Handle image load error
   const handleImageError = () => {
-    console.error('Image failed to load:', profileImage);
     if (!imageError) {
       setImageError(true);
-      // If the current image is not the placeholder, try placeholder
       if (profileImage !== PLACEHOLDER_IMAGE) {
         setProfileImage(null);
       } else {
-        // If even placeholder fails, we'll show initials
         setProfileImage(null);
       }
     }
   };
 
   return (
+    <header className={`border-b ${t.bar}`}>
+      <div className="mx-auto flex  items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+        
+        {/* Left Side: Title and Subtitle */}
+        <div className="min-w-0">
+          <h1 className={`truncate text-xl font-bold tracking-tight sm:text-2xl ${t.title}`}>
+            {title}
+          </h1>
+          {subtitle && (
+            <p className={`mt-1 truncate text-xs font-medium sm:text-sm ${t.sub}`}>
+              {subtitle}
+            </p>
+          )}
+        </div>
+
+        {/* Right Side: User Profile (Hidden on very small screens) */}
+        <div className={`hidden items-center gap-3 rounded-full px-4 py-1.5 md:flex ${t.userCard}`}>
+          <div className="relative shrink-0">
+            {!loading && profileImage && !imageError ? (
+              <img
+                src={profileImage}
+                alt={getUserName()}
+                className="h-9 w-9 rounded-full object-cover shadow-sm"
+                onError={handleImageError}
+              />
+            ) : (
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-cyan-600 text-xs font-bold text-white shadow-sm">
+                {loading ? '...' : getUserInitials()}
     <div className="bg-gradient-to-r from-white via-white to-blue-50 border-b border-blue-100 px-4 py-4 md:px-8 shadow-sm">
       <div className="max-w-8xl mx-auto">
         <div className="flex items-center justify-between">
@@ -163,23 +257,46 @@ export const DashboardHeader = ({ title, subtitle }) => {
                   {getUserDesignation()}
                 </span>
               </div>
-            </div>
+            )}
+            <div className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ${t.dotRing}`} />
+          </div>
+
+          <div className="min-w-0 pr-2">
+            <p className={`truncate text-sm font-semibold leading-tight ${t.userName}`}>
+              {getUserName()}
+            </p>
+            {getUserDesignation() ? (
+              <p className={`truncate text-[11px] font-medium leading-tight ${t.userMeta}`}>
+                {getUserDesignation()}
+              </p>
+            ) : (
+              <p className={`truncate text-[11px] leading-tight ${t.userMeta}`}>
+                {getUserEmail()}
+              </p>
+            )}
           </div>
         </div>
+
       </div>
-    </div>
+    </header>
   );
 };
 
-// ProfileImage Component for reuse anywhere in the app
-export const ProfileImage = ({ 
-  employeeId, 
-  name, 
-  size = 'md', 
-  className = '', 
+/* ------------------------------------------------------------------ */
+/* ProfileImage (reusable anywhere in the app)                         */
+/* ------------------------------------------------------------------ */
+
+export const ProfileImage = ({
+  employeeId,
+  name,
+  size = 'md',
+  className = '',
   showStatus = false,
-  usePlaceholder = true 
+  usePlaceholder = true,
 }) => {
+  const { isDark } = useTheme();
+  const t = isDark ? T.dark : T.light;
+
   const [profileImage, setProfileImage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
@@ -188,36 +305,29 @@ export const ProfileImage = ({
     sm: 'w-8 h-8 text-sm',
     md: 'w-12 h-12 text-lg',
     lg: 'w-16 h-16 text-2xl',
-    xl: 'w-24 h-24 text-3xl'
-  };
-
-  const getUserInitials = () => {
-    if (!name) return '?';
-    if (name.includes(' ')) {
-      return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-    }
-    return name.charAt(0).toUpperCase();
+    xl: 'w-24 h-24 text-3xl',
   };
 
   useEffect(() => {
     const fetchEmployeePhoto = async () => {
       if (!employeeId) {
-        if (usePlaceholder) {
-          setProfileImage(PLACEHOLDER_IMAGE);
-        }
+        if (usePlaceholder) setProfileImage(PLACEHOLDER_IMAGE);
         setLoading(false);
         return;
       }
-      
+
       try {
         const token = localStorage.getItem('token');
-        const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/v1/employees/${employeeId}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        });
-        
+        const response = await fetch(
+          `${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/v1/employees/${employeeId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+          },
+        );
+
         if (response.ok) {
           const data = await response.json();
           if (data.success && data.data) {
@@ -234,14 +344,12 @@ export const ProfileImage = ({
         }
       } catch (error) {
         console.error('Error fetching employee photo:', error);
-        if (usePlaceholder) {
-          setProfileImage(PLACEHOLDER_IMAGE);
-        }
+        if (usePlaceholder) setProfileImage(PLACEHOLDER_IMAGE);
       } finally {
         setLoading(false);
       }
     };
-    
+
     fetchEmployeePhoto();
   }, [employeeId, usePlaceholder]);
 
@@ -257,30 +365,36 @@ export const ProfileImage = ({
   };
 
   return (
-    <div className={`${sizeClasses[size]} ${className} relative`}>
+    <div className={`${sizeClasses[size]} ${className} relative shrink-0`}>
       {!loading && profileImage && !imageError ? (
         <img
           src={profileImage}
           alt={name || 'Profile'}
-          className="w-full h-full rounded-full object-cover ring-2 ring-blue-500/20 shadow-lg"
+          className="h-full w-full rounded-full object-cover shadow-sm ring-2 ring-blue-500/20"
           onError={handleImageError}
         />
       ) : (
-        <div className="w-full h-full bg-gradient-to-br from-blue-500 to-cyan-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
-          {loading ? '...' : getUserInitials()}
+        <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-cyan-600 font-bold text-white shadow-sm">
+          {loading ? '...' : getInitialsOf(name)}
         </div>
       )}
-      
+
       {showStatus && (
-        <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full ring-2 ring-white"></div>
+        <div className={`absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 ring-2 ${t.dotRing}`} />
       )}
     </div>
   );
 };
 
-// Simplified Logo component with placeholder support
+/* ------------------------------------------------------------------ */
+/* LogoWithProfile                                                     */
+/* ------------------------------------------------------------------ */
+
 export const LogoWithProfile = ({ title, subtitle }) => {
   const { user } = useAuth();
+  const { isDark } = useTheme();
+  const t = isDark ? T.dark : T.light;
+
   const [profileImage, setProfileImage] = useState(null);
   const [employeeName, setEmployeeName] = useState('');
   const [loading, setLoading] = useState(true);
@@ -294,24 +408,23 @@ export const LogoWithProfile = ({ title, subtitle }) => {
         setLoading(false);
         return;
       }
-      
+
       try {
         const token = localStorage.getItem('token');
-        const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/v1/employees/${employeeId}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        });
-        
+        const response = await fetch(
+          `${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/v1/employees/${employeeId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+          },
+        );
+
         if (response.ok) {
           const data = await response.json();
           if (data.success && data.data) {
-            if (data.data.profile_photo) {
-              setProfileImage(data.data.profile_photo);
-            } else {
-              setProfileImage(PLACEHOLDER_IMAGE);
-            }
+            setProfileImage(data.data.profile_photo || PLACEHOLDER_IMAGE);
             setEmployeeName(data.data.name || '');
           } else {
             setProfileImage(PLACEHOLDER_IMAGE);
@@ -326,17 +439,9 @@ export const LogoWithProfile = ({ title, subtitle }) => {
         setLoading(false);
       }
     };
-    
+
     fetchEmployeeData();
   }, [user]);
-
-  const getInitials = () => {
-    const name = employeeName || user?.name || 'User';
-    if (name.includes(' ')) {
-      return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-    }
-    return name.charAt(0).toUpperCase();
-  };
 
   const handleImageError = () => {
     if (!imageError) {
@@ -346,173 +451,159 @@ export const LogoWithProfile = ({ title, subtitle }) => {
   };
 
   return (
-    <div className="flex items-center space-x-4">
-      <div className="relative">
+    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+      <div className="relative shrink-0">
         {!loading && profileImage && !imageError ? (
           <img
             src={profileImage}
             alt={employeeName || 'Profile'}
-            className="w-14 h-14 rounded-xl object-cover shadow-lg ring-2 ring-blue-500/20"
+            className="h-10 w-10 rounded-xl object-cover shadow-lg ring-2 ring-blue-500/20 sm:h-14 sm:w-14"
             onError={handleImageError}
           />
         ) : (
-          <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg ring-2 ring-blue-500/20">
-            {loading ? '...' : getInitials()}
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-cyan-600 text-base font-bold text-white shadow-lg ring-2 ring-blue-500/20 sm:h-14 sm:w-14 sm:text-xl">
+            {loading ? '...' : getInitialsOf(employeeName || user?.name || 'User')}
           </div>
         )}
-        <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full ring-2 ring-white"></div>
+        <div className={`absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-green-500 ring-2 sm:h-4 sm:w-4 ${t.dotRing}`} />
       </div>
-      
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900 tracking-tight">{title}</h1>
-        {subtitle && <p className="text-gray-500 mt-1 text-sm font-medium">{subtitle}</p>}
+
+      <div className="min-w-0">
+        <h1 className={`truncate text-lg font-bold tracking-tight sm:text-3xl ${t.title}`}>{title}</h1>
+        {subtitle && <p className={`mt-0.5 truncate text-xs font-medium sm:mt-1 sm:text-sm ${t.sub}`}>{subtitle}</p>}
       </div>
     </div>
   );
 };
 
-// Rest of your components (RoleBasedNav, MobileNav) remain the same...
+/* ------------------------------------------------------------------ */
+/* RoleBasedNav (Horizontal Pills)                                     */
+/* ------------------------------------------------------------------ */
+
 export const RoleBasedNav = ({ role }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logoutNoCheckout, user } = useAuth();
+  const { user } = useAuth();
+  const { isDark } = useTheme();
+  const t = isDark ? T.dark : T.light;
+  const scrollerRef = useRef(null);
+
+  const isOps = user?.designation?.trim().toLowerCase() === 'operations manager';
 
   const navItems = {
     admin: [
-      { id: 'dashboard', label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard, color: 'blue' },
-      { id: 'sales', label: 'Sales Management', path: '/admin/sales', icon: Briefcase, color: 'green' },
-      { id: 'attendance', label: 'Attendance', path: '/admin/attendance', icon: Calendar, color: 'orange' },
-      { id: 'employees', label: 'Employees', path: '/admin/employees', icon: Users, color: 'purple' },
-      { id: 'applications', label: 'Applications', path: '/admin/applications', icon: FileText, color: 'pink' },
-      { id: 'activity', label: 'Activity Tracker', path: '/admin/activity', icon: Activity, color: 'teal' },
-      { id: 'desktop-monitor', label: 'Desktop Monitor', path: '/admin/desktop-monitor', icon: Activity, color: 'teal' }
+      { id: 'dashboard', label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
+      { id: 'sales', label: 'Sales Management', path: '/admin/sales', icon: Briefcase },
+      { id: 'attendance', label: 'Attendance', path: '/admin/attendance', icon: Calendar },
+      { id: 'employees', label: 'Employees', path: '/admin/employees', icon: Users },
+      { id: 'applications', label: 'Applications', path: '/admin/applications', icon: FileText },
+      { id: 'activity', label: 'Activity Tracker', path: '/admin/activity', icon: Activity },
+      { id: 'desktop-monitor', label: 'Desktop Monitor', path: '/admin/desktop-monitor', icon: Activity },
     ],
     hr: [
-      { id: 'dashboard', label: 'Dashboard', path: '/hr/dashboard', icon: LayoutDashboard, color: 'blue' },
-      { id: 'my_attendance', label: 'My Attendance', path: '/hr/my-attendance', icon: Calendar, color: 'orange' },
-      { id: 'employees', label: 'Team', path: '/hr/employee-management', icon: Users, color: 'purple' },
-      { id: 'desktop-monitor', label: 'Desktop Monitor', path: '/hr/desktop-monitor', icon: Activity, color: 'teal' },
-      { id: 'leaves', label: 'Leave Management', path: '/hr/attendance-corrections', icon: Calendar, color: 'green' },
-      { id: 'attendance', label: 'Attendance', path: '/hr/attendance/overview', icon: ClipboardList, color: 'orange' },
-      { id: 'applications', label: 'Applications', path: '/hr/applications', icon: FileText, color: 'pink' },
-      // { id: 'reports', label: 'Reports', path: '/hr/reports', icon: ChartBar, color: 'teal' }
+      { id: 'dashboard', label: 'Dashboard', path: '/hr/dashboard', icon: LayoutDashboard },
+      { id: 'my_attendance', label: 'My Attendance', path: '/hr/my-attendance', icon: Calendar },
+      { id: 'employees', label: 'Team', path: '/hr/employee-management', icon: Users },
+      { id: 'desktop-monitor', label: 'Desktop Monitor', path: '/hr/desktop-monitor', icon: Activity },
+      { id: 'leaves', label: 'Leave Management', path: '/hr/attendance-corrections', icon: Calendar },
+      { id: 'attendance', label: 'Attendance', path: '/hr/attendance/overview', icon: ClipboardList },
+      { id: 'applications', label: 'Applications', path: '/hr/applications', icon: FileText },
     ],
     employee: [
-      { id: 'dashboard', label: 'My Dashboard', path: user?.designation?.trim().toLowerCase() === 'operations manager'
-        ? '/operations-manager/dashboard'
-        : '/employee/dashboard', icon: LayoutDashboard, color: 'blue' },
-      { id: 'attendance', label: 'My Attendance', path: '/employee/attendance', icon: Calendar, color: 'orange' },
-      { id: 'profile', label: 'My Profile', path: '/employee/profile', icon: User, color: 'green' },
-      { id: 'applications', label: 'My Applications', path: '/employee/applications', icon: FileText, color: 'pink' },
-      ...(user?.designation?.trim().toLowerCase() === 'operations manager'
-        ? [{ id: 'desktop-monitor', label: 'Desktop Monitor', path: '/operations-manager/desktop-monitor', icon: Activity, color: 'teal' }]
-        : [])
-    ]
+      {
+        id: 'dashboard',
+        label: 'My Dashboard',
+        path: isOps ? '/operations-manager/dashboard' : '/employee/dashboard',
+        icon: LayoutDashboard,
+      },
+      { id: 'attendance', label: 'My Attendance', path: '/employee/attendance', icon: Calendar },
+      { id: 'profile', label: 'My Profile', path: '/employee/profile', icon: User },
+      { id: 'applications', label: 'My Applications', path: '/employee/applications', icon: FileText },
+      ...(isOps
+        ? [{ id: 'desktop-monitor', label: 'Desktop Monitor', path: '/operations-manager/desktop-monitor', icon: Activity }]
+        : []),
+    ],
   };
 
   const items = navItems[role] || [];
 
-  const getIconColor = (color) => {
-    const colors = {
-      blue: 'text-blue-500',
-      green: 'text-green-500',
-      orange: 'text-orange-500',
-      purple: 'text-purple-500',
-      pink: 'text-pink-500',
-      teal: 'text-teal-500'
-    };
-    return colors[color] || 'text-gray-500';
-  };
+  const checkActive = (item) =>
+    item.id === 'attendance'
+      ? [
+          '/admin/attendance',
+          '/hr/attendance/overview',
+          '/hr/attendance/calendar',
+          '/hr/attendance/employee',
+          '/employee/attendance',
+        ].includes(location.pathname)
+      : item.id === 'applications' && role === 'hr'
+        ? ['/hr/applications', '/hr/applications-memos'].includes(location.pathname)
+        : item.id === 'applications' && role === 'admin'
+          ? ['/admin/applications', '/application-memos'].includes(location.pathname)
+          : location.pathname === item.path;
 
-  const getActiveColor = (color) => {
-    const colors = {
-      blue: 'from-blue-500 to-cyan-600',
-      green: 'from-green-500 to-emerald-600',
-      orange: 'from-orange-500 to-red-600',
-      purple: 'from-purple-500 to-indigo-600',
-      pink: 'from-pink-500 to-rose-600',
-      teal: 'from-teal-500 to-cyan-600'
-    };
-    return colors[color] || 'from-blue-500 to-cyan-600';
-  };
+  // Keep the active tab visible when the strip is scrollable
+  useEffect(() => {
+    const el = scrollerRef.current?.querySelector('[data-active="true"]');
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    }
+  }, [location.pathname]);
 
   return (
-    <nav className="bg-white border-b border-gray-200 shadow-md sticky top-0 z-10">
-      <div className="px-6">
-        <div className="flex items-center space-x-1 overflow-x-auto scrollbar-hide">
-          {items.map((item) => {
-            const Icon = item.icon;
-            const isActive = item.id === 'attendance'
-              ? ['/admin/attendance', '/hr/attendance/overview','/hr/attendance/calendar', '/hr/attendance/employee', '/employee/attendance'].includes(location.pathname)
-              : item.id === 'applications' && role === 'hr'
-                ? ['/hr/applications', '/hr/applications-memos'].includes(location.pathname)
-              : item.id === 'applications' && role === 'admin'
-                ? ['/admin/applications', '/application-memos'].includes(location.pathname)
-              : location.pathname === item.path;
-            const activeColor = getActiveColor(item.color);
-            
-            return (
-              <button
-                key={item.id}
-                onClick={() => navigate(item.path)}
-                className={`
-                  group relative px-5 py-4 transition-all duration-300
-                  ${isActive 
-                    ? 'text-white' 
-                    : 'text-gray-600 hover:text-gray-900'
-                  }
-                `}
+    <nav className={`sticky top-0 z-10 border-b px-3 py-2 sm:px-6 sm:py-3 ${t.bar}`} aria-label="Section navigation">
+      <div ref={scrollerRef} className="scrollbar-hide mx-auto flex items-center gap-2 overflow-x-auto">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const isActive = checkActive(item);
+
+          return (
+            <button
+              key={item.id}
+              data-active={isActive ? 'true' : 'false'}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => navigate(item.path)}
+              className={`group flex shrink-0 items-center gap-2 rounded-full px-4 py-2 transition-all duration-200 ${
+                isActive ? t.tabActive : t.tabOff
+              }`}
+            >
+              <Icon
+                className={`h-4 w-4 transition-colors ${
+                  isActive ? t.tabIconActive : t.tabIconOff
+                }`}
+              />
+              <span
+                className={`whitespace-nowrap text-xs font-medium sm:text-sm ${
+                  isActive ? t.tabTextActive : t.tabTextOff
+                }`}
               >
-                {isActive && (
-                  <div className={`absolute inset-0 bg-gradient-to-r ${activeColor} rounded-t-xl shadow-lg`} />
-                )}
-                
-                <div className="relative z-10 flex items-center space-x-3">
-                  <Icon className={`
-                    w-5 h-5 transition-all duration-300
-                    ${isActive 
-                      ? 'text-white' 
-                      : `text-gray-400 group-hover:${getIconColor(item.color)}`
-                    }
-                  `} />
-                  <span className={`
-                    text-sm font-semibold tracking-wide whitespace-nowrap
-                    ${isActive ? 'text-white' : 'text-gray-700 group-hover:text-gray-900'}
-                  `}>
-                    {item.label}
-                  </span>
-                </div>
-                
-                {isActive && (
-                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-white rounded-full mx-4" />
-                )}
-                
-                {!isActive && (
-                  <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-0 group-hover:w-12 h-1 bg-gradient-to-r from-blue-400 to-cyan-500 rounded-full transition-all duration-300" />
-                )}
-              </button>
-            );
-          })}
-        </div>
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
-      
+
       <style>{`
-        .scrollbar-hide::-webkit-scrollbar {
-          display: none;
-        }
-        .scrollbar-hide {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
     </nav>
   );
 };
 
-// Mobile Navigation Component
+/* ------------------------------------------------------------------ */
+/* MobileNav (Modern Slide-in)                                         */
+/* ------------------------------------------------------------------ */
+
 export const MobileNav = ({ role, isOpen, onClose }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const { isDark } = useTheme();
+  const t = isDark ? T.dark : T.light;
+
+  const isOps = user?.designation?.trim().toLowerCase() === 'operations manager';
 
   const navItems = {
     admin: [
@@ -524,75 +615,112 @@ export const MobileNav = ({ role, isOpen, onClose }) => {
     ],
     hr: [
       { id: 'dashboard', label: 'Dashboard', path: '/hr/dashboard', icon: LayoutDashboard },
-      { id: 'my_attendance', label: 'My Attendance', path: '/hr/my-attendance', icon: Calendar, color: 'orange' },
+      { id: 'my_attendance', label: 'My Attendance', path: '/hr/my-attendance', icon: Calendar },
       { id: 'employees', label: 'Team', path: '/hr/employee-management', icon: Users },
       { id: 'leaves', label: 'Leaves', path: '/hr/attendance-corrections', icon: Calendar },
       { id: 'attendance', label: 'Attendance', path: '/hr/attendance/overview', icon: ClipboardList },
       { id: 'applications', label: 'Applications', path: '/hr/applications', icon: FileText },
     ],
     employee: [
-      { id: 'dashboard', label: 'Dashboard', path: '/employee/dashboard', icon: LayoutDashboard },
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: isOps ? '/operations-manager/dashboard' : '/employee/dashboard',
+        icon: LayoutDashboard,
+      },
       { id: 'attendance', label: 'Attendance', path: '/employee/attendance', icon: Calendar },
       { id: 'profile', label: 'Profile', path: '/employee/profile', icon: User },
       { id: 'applications', label: 'Applications', path: '/employee/applications', icon: FileText },
-    ]
+    ],
   };
 
   const items = navItems[role] || [];
 
+  // Close on Escape and lock page scroll while open
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => e.key === 'Escape' && onClose && onClose();
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
+
+  const checkActive = (item) =>
+    item.id === 'attendance'
+      ? [
+          '/admin/attendance',
+          '/hr/attendance/overview',
+          '/hr/attendance/employee',
+          '/hr/attendance/calendar',
+          '/employee/attendance',
+        ].includes(location.pathname)
+      : item.id === 'applications' && role === 'hr'
+        ? ['/hr/applications', '/hr/applications-memos'].includes(location.pathname)
+        : item.id === 'applications' && role === 'admin'
+          ? ['/admin/applications', '/application-memos'].includes(location.pathname)
+          : location.pathname === item.path;
 
   return (
     <>
-      <div 
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 lg:hidden"
-        onClick={onClose}
-      />
-      
-      <div className="fixed left-0 top-0 bottom-0 w-72 bg-white shadow-2xl z-50 lg:hidden transform transition-transform duration-300">
-        <div className="flex flex-col h-full">
-          <div className="p-6 bg-gradient-to-r from-blue-600 to-cyan-600">
-            <h2 className="text-xl font-bold text-white">Menu</h2>
-            <p className="text-blue-100 text-sm mt-1">Navigate through the portal</p>
+      <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm lg:hidden" onClick={onClose} />
+
+      <div
+        className={`fixed bottom-0 right-0 top-0 z-50 w-[85%] max-w-sm transform rounded-l-3xl shadow-2xl transition-transform duration-300 ease-out lg:hidden ${t.sheet}`}
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <div className="flex h-full flex-col">
+          <div
+            className={`flex items-center justify-between border-b px-6 py-5 ${t.sheetDivider}`}
+            style={{ paddingTop: 'calc(1.25rem + env(safe-area-inset-top))' }}
+          >
+            <div>
+              <h2 className={`text-xl font-bold ${t.title}`}>Navigation</h2>
+              <p className={`mt-1 text-xs ${t.sub}`}>Go to any section quickly</p>
+            </div>
+            <button
+              aria-label="Close menu"
+              onClick={onClose}
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+                isDark ? 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900'
+              }`}
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-          
-          <div className="flex-1 py-4">
-            {items.map((item) => {
-              const Icon = item.icon;
-              const isActive = item.id === 'attendance'
-                ? ['/admin/attendance', '/hr/attendance/overview', '/hr/attendance/employee', '/hr/attendance/calendar', '/employee/attendance'].includes(location.pathname)
-                : item.id === 'applications' && role === 'hr'
-                  ? ['/hr/applications', '/hr/applications-memos'].includes(location.pathname)
-                : item.id === 'applications' && role === 'admin'
-                  ? ['/admin/applications', '/application-memos'].includes(location.pathname)
-                : location.pathname === item.path;
-              
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    navigate(item.path);
-                    onClose();
-                  }}
-                  className={`
-                    w-full flex items-center space-x-3 px-6 py-3 transition-all duration-200
-                    ${isActive 
-                      ? 'bg-blue-50 text-blue-600 border-r-4 border-blue-600' 
-                      : 'text-gray-700 hover:bg-gray-50'
-                    }
-                  `}
-                >
-                  <Icon className={`w-5 h-5 ${isActive ? 'text-blue-600' : 'text-gray-400'}`} />
-                  <span className="font-medium">{item.label}</span>
-                </button>
-              );
-            })}
+
+          <div className="flex-1 overflow-y-auto px-4 py-6">
+            <div className="space-y-2">
+              {items.map((item) => {
+                const Icon = item.icon;
+                const isActive = checkActive(item);
+
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      navigate(item.path);
+                      onClose();
+                    }}
+                    className={`flex w-full items-center gap-4 rounded-2xl px-4 py-3.5 transition-all duration-200 ${
+                      isActive ? t.sheetItemOn : t.sheetItemOff
+                    }`}
+                  >
+                    <Icon className={`h-5 w-5 ${isActive ? t.sheetIconOn : t.sheetIconOff}`} />
+                    <span className={`text-sm ${isActive ? 'font-bold' : 'font-medium'}`}>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          
-          <div className="p-4 border-t border-gray-200">
-            <p className="text-xs text-gray-500 text-center">
-              © 2024 HR Management System
-            </p>
+
+          <div className={`border-t p-6 ${t.sheetDivider}`}>
+            <p className={`text-center text-[11px] font-medium ${t.sheetCopy}`}>© 2024 HR Management System</p>
           </div>
         </div>
       </div>

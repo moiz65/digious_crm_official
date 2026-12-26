@@ -1,12 +1,59 @@
-import React, { useState, useEffect, useCallback } from "react";
+// AdminAdvances.jsx — revamped: bug fixes, validation, safer actions, polished UI
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import toast from "react-hot-toast";
 import Sidebar from "../../components/Sidebar";
-import { confirmDialog } from '../../utils/confirm';
+import { confirmDialog } from "../../utils/confirm";
+import { useTheme } from "../../utils/theme";
+import { DashboardHeader } from "../../components/DashboardComponents";
 import {
-  DollarSign, Search, Filter, Plus, Edit, Trash2, Eye, X,
-  RefreshCw, TrendingUp, TrendingDown, Calendar, Check,
-  CreditCard, Clock, CheckCircle, XCircle, ChevronDown, ChevronUp,
-  Users, AlertCircle, Banknote, PauseCircle, PlayCircle,
+  Search, Plus, Pencil, Trash2, X, RefreshCw, AlertCircle, PauseCircle, PlayCircle,
+  Ban, Users, Sun, Moon, ChevronLeft, Banknote, Clock, CheckCircle, Loader2,
 } from "lucide-react";
+
+// ─── Theme tokens (no Tailwind dark-mode config needed) ───────────────────
+const THEME_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+.adv{
+  --bg:#EDF0F6; --surface:#FFFFFF; --surface2:#F5F7FB; --hover:#F0F3F9; --line:#DCE2EC;
+  --ink:#10172A; --muted:#5A6479; --faint:#8992A6;
+  --accent:#2B50E6; --accent-ink:#FFFFFF; --accent-soft:#E7ECFF;
+  --s-active:#12986A; --s-on_hold:#D98E06; --s-pending_approval:#2D8AD9; --s-completed:#8992A6; --s-cancelled:#DC4A5A;
+  --shadow:0 1px 2px rgba(16,23,42,.06),0 8px 24px -12px rgba(16,23,42,.12);
+  color-scheme:light;
+  font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  background:var(--bg); color:var(--ink);
+}
+.adv[data-theme="dark"]{
+  --bg:#0A0D13; --surface:#11161F; --surface2:#161C28; --hover:#1A2131; --line:#222A39;
+  --ink:#E8ECF4; --muted:#9AA4B8; --faint:#6A7488;
+  --accent:#7D99FF; --accent-ink:#0A1024; --accent-soft:#18213F;
+  --s-active:#2FCB8B; --s-on_hold:#F2B13C; --s-pending_approval:#5BA8F0; --s-completed:#7D869A; --s-cancelled:#F0707E;
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -14px rgba(0,0,0,.7);
+  color-scheme:dark;
+}
+.adv *{ font-variant-numeric:tabular-nums; }
+.a-bg{background:var(--bg)} .a-surface{background:var(--surface)} .a-surface2{background:var(--surface2)}
+.a-soft{background:var(--accent-soft)}
+.a-line{border-color:var(--line)} .a-divide>*+*{border-color:var(--line)}
+.a-ink{color:var(--ink)} .a-muted{color:var(--muted)} .a-faint{color:var(--faint)} .a-accent{color:var(--accent)}
+.a-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.a-hover:hover{background:var(--hover)}
+.a-input{width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.5rem .75rem;font-size:.875rem}
+.a-input.with-icon{padding-left:2.25rem}
+.a-input::placeholder{color:var(--faint)}
+.a-input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+.a-input:disabled{background:var(--surface2);color:var(--faint);cursor:not-allowed}
+.a-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:.5rem .875rem;border-radius:8px;font-size:.875rem;font-weight:600;transition:background .15s,filter .15s;white-space:nowrap}
+.a-btn:hover:not(:disabled){background:var(--hover)} .a-btn:disabled{opacity:.55;cursor:not-allowed}
+.a-btn-primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.a-btn-primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.08)}
+.a-btn-danger:hover:not(:disabled){color:var(--s-cancelled);border-color:var(--s-cancelled)}
+.a-btn-success:hover:not(:disabled){color:var(--s-active);border-color:var(--s-active)}
+.adv button:focus-visible,.adv select:focus-visible,.adv input:focus-visible,.adv textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.a-track::-webkit-scrollbar{height:8px;width:8px}
+.a-track::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+.kpi-label{font-size:.75rem;font-weight:600;color:var(--muted)}
+`;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 const API_BASE = process.env.REACT_APP_API_URL
@@ -19,92 +66,240 @@ const apiFetch = async (url, opts = {}) => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 30000);
   try {
+    const { headers, ...rest } = opts;
     const r = await fetch(url, {
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
+      ...rest,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}`, ...(headers || {}) },
       signal: controller.signal,
-      ...opts,
     });
-    clearTimeout(timeoutId);
     const text = await r.text();
+    if (r.status === 401) return { success: false, message: "Your session has expired. Please sign in again." };
     if (!text.trim()) return { success: false, message: `Empty response (${r.status})` };
     try { return JSON.parse(text); }
     catch { return { success: false, message: `Server error (${r.status})` }; }
   } catch (err) {
-    clearTimeout(timeoutId);
-    if (err.name === 'AbortError') return { success: false, message: 'Request timed out - please try again' };
+    if (err.name === "AbortError") return { success: false, message: "Request timed out - please try again" };
     throw err;
+  } finally {
+    clearTimeout(timeoutId);
   }
 };
 
-const formatCurrency = (amount) =>
-  new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", minimumFractionDigits: 0 })
-    .format(amount || 0).replace("PKR", "Rs.");
+const toNum = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
 
-const formatDate = (dateStr) => {
-  if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+const formatCurrency = (amount) => {
+  const rounded = Math.round(toNum(amount));
+  return `${rounded < 0 ? "-" : ""}Rs. ${Math.abs(rounded).toLocaleString("en-PK")}`;
 };
 
-const TYPE_LABELS = { advance: "Advance", short_term_loan: "Short-Term Loan", long_term_loan: "Long-Term Loan" };
-const TYPE_COLORS = { advance: "bg-blue-100 text-blue-700", short_term_loan: "bg-amber-100 text-amber-700", long_term_loan: "bg-purple-100 text-purple-700" };
-const STATUS_COLORS = {
-  active: "bg-emerald-100 text-emerald-700",
-  completed: "bg-slate-100 text-slate-600",
-  cancelled: "bg-rose-100 text-rose-700",
-  on_hold: "bg-amber-100 text-amber-700",
-  pending_approval: "bg-sky-100 text-sky-700",
+// Local-time date helpers (toISOString shifts dates back a day in UTC+ time zones such as Pakistan)
+const toYMD = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const parseDate = (v) => {
+  if (!v) return null;
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v));
+  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v);
+  return isNaN(d) ? null : d;
 };
+const toInputDate = (v) => { const d = parseDate(v); return d ? toYMD(d) : ""; };
+const formatDate = (v) => {
+  const d = parseDate(v);
+  return d ? d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+};
+
+const addMonthsYMD = (ymd, n) => {
+  const d = new Date(ymd + "T00:00:00");
+  const day = d.getDate();
+  const t = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+  t.setDate(Math.min(day, last));
+  return toYMD(t);
+};
+
+const TYPE_LABELS = { advance: "Advance", short_term_loan: "Short-term loan", long_term_loan: "Long-term loan" };
+const TYPE_SHORT = { advance: "Advance", short_term_loan: "Short-term", long_term_loan: "Long-term" };
 const STATUS_LABELS = {
-  active: "Active",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  on_hold: "On Hold",
-  pending_approval: "Pending Approval",
+  active: "Active", on_hold: "On hold", pending_approval: "Pending approval", completed: "Completed", cancelled: "Cancelled",
 };
+const STATUS_ORDER = ["active", "on_hold", "pending_approval", "completed", "cancelled"];
 const REASON_OPTIONS = [
-  "Medical Emergency",
-  "Personal Needs",
-  "Education",
-  "House Rent / Deposit",
-  "Family Emergency",
-  "Wedding / Event",
-  "Vehicle Purchase",
-  "Home Renovation",
-  "Other",
+  "Medical Emergency", "Personal Needs", "Education", "House Rent / Deposit",
+  "Family Emergency", "Wedding / Event", "Vehicle Purchase", "Home Renovation", "Other",
 ];
+const START_OPTIONS = [
+  { value: "same_month", label: "Same month as disbursement", desc: "Deduct from this month's payroll" },
+  { value: "next_month", label: "Next month", desc: "Start with the following month's payroll" },
+  { value: "grace_period", label: "After a grace period", desc: "Wait a set number of months first" },
+  { value: "custom", label: "Custom date", desc: "Pick the exact start date" },
+];
+const SORT_OPTIONS = [
+  { value: "default", label: "Default order" },
+  { value: "amount", label: "Amount (high → low)" },
+  { value: "balance", label: "Balance (high → low)" },
+  { value: "progress", label: "Progress (low → high)" },
+  { value: "name", label: "Employee (A → Z)" },
+];
+const MONTH_NAMES = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const MONTH_NAMES = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const makeDefaultForm = () => ({
+  employee_id: "",
+  type: "advance",
+  amount: "",
+  repayment_months: "1",
+  disbursement_date: toYMD(new Date()),
+  repayment_start_option: "same_month",
+  repayment_start_date: "",
+  grace_period_months: "1",
+  reason: "",
+  reason_custom: "",
+  notes: "",
+});
 
-// Calculate when first deduction will happen based on form inputs
-const computeFirstDeduction = (form) => {
+// First month deductions begin, as {y, m} (m is 0-based)
+const computeFirstMonth = (form) => {
   if (!form.disbursement_date) return null;
-  const disb = new Date(form.disbursement_date + 'T00:00:00');
+  const disb = new Date(form.disbursement_date + "T00:00:00");
+  const norm = (y, m) => { const d = new Date(y, m, 1); return { y: d.getFullYear(), m: d.getMonth() }; };
   switch (form.repayment_start_option) {
-    case 'same_month':
-      return `${MONTH_NAMES[disb.getMonth() + 1]} ${disb.getFullYear()}`;
-    case 'next_month': {
-      const d = new Date(disb); d.setMonth(d.getMonth() + 1);
-      return `${MONTH_NAMES[d.getMonth() + 1]} ${d.getFullYear()}`;
-    }
-    case 'grace_period': {
-      const g = parseInt(form.grace_period_months) || 0;
-      const d = new Date(disb); d.setMonth(d.getMonth() + g);
-      return `${MONTH_NAMES[d.getMonth() + 1]} ${d.getFullYear()}`;
-    }
-    case 'custom':
+    case "same_month": return norm(disb.getFullYear(), disb.getMonth());
+    case "next_month": return norm(disb.getFullYear(), disb.getMonth() + 1);
+    case "grace_period": return norm(disb.getFullYear(), disb.getMonth() + (parseInt(form.grace_period_months, 10) || 0));
+    case "custom": {
       if (!form.repayment_start_date) return null;
-      const c = new Date(form.repayment_start_date + 'T00:00:00');
-      return `${MONTH_NAMES[c.getMonth() + 1]} ${c.getFullYear()}`;
-    default:
-      return null;
+      const c = new Date(form.repayment_start_date + "T00:00:00");
+      return norm(c.getFullYear(), c.getMonth());
+    }
+    default: return null;
   }
+};
+
+const buildSchedule = (f) => {
+  const disbDate = f.disbursement_date;
+  switch (f.repayment_start_option) {
+    case "same_month": return { start: disbDate, grace: 0 };
+    case "next_month": return { start: addMonthsYMD(disbDate, 1), grace: 0 };
+    case "grace_period": return { start: null, grace: parseInt(f.grace_period_months, 10) || 0 };
+    case "custom": return { start: f.repayment_start_date || null, grace: 0 };
+    default: return { start: disbDate, grace: 0 };
+  }
+};
+
+// Returns an error message, or null when the form is valid
+const validateForm = (f, locked) => {
+  if (locked) return null;
+  if (!f.employee_id) return "Select an employee.";
+  if (!(parseFloat(f.amount) > 0)) return "Enter a total amount greater than 0.";
+  const m = Number(f.repayment_months);
+  if (!Number.isInteger(m) || m < 1 || m > 60) return "Repayment period must be a whole number between 1 and 60 months.";
+  if (!f.disbursement_date) return "Choose a disbursement date.";
+  if (f.repayment_start_option === "grace_period") {
+    const g = Number(f.grace_period_months);
+    if (!Number.isInteger(g) || g < 1 || g > 24) return "Grace period must be between 1 and 24 months.";
+  }
+  if (f.repayment_start_option === "custom") {
+    if (!f.repayment_start_date) return "Pick a deduction start date.";
+    if (f.repayment_start_date < f.disbursement_date) return "Deductions cannot start before the disbursement date.";
+  }
+  return null;
+};
+
+const progressOf = (a) => {
+  const amt = toNum(a.amount);
+  return amt > 0 ? Math.max(0, Math.min(100, Math.round((toNum(a.total_repaid) / amt) * 100))) : 0;
+};
+
+const statusVar = (s) => `var(--s-${s})`;
+
+// ─── Small UI pieces ──────────────────────────────────────────────────────
+const StatusDot = ({ status, children }) => (
+  <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: statusVar(status) }}>
+    <span className="h-2 w-2 rounded-full" style={{ background: statusVar(status) }} />
+    {children || STATUS_LABELS[status] || status}
+  </span>
+);
+
+const TypeChip = ({ type }) => (
+  <span className="a-surface2 a-line a-muted inline-block rounded-md border px-1.5 py-0.5 text-[11px] font-semibold">
+    {TYPE_SHORT[type] || type}
+  </span>
+);
+
+const Avatar = ({ name, size = 36 }) => (
+  <span className="a-soft a-accent flex flex-shrink-0 items-center justify-center rounded-full font-bold"
+    style={{ width: size, height: size, fontSize: size * 0.38 }}>
+    {name?.charAt(0)?.toUpperCase() || "?"}
+  </span>
+);
+
+const ProgressBar = ({ pct, status, height = 6 }) => (
+  <div className="a-surface2 a-line overflow-hidden rounded-full border" style={{ height }}
+    role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+    <div className="h-full rounded-full transition-all"
+      style={{ width: `${Math.min(Math.max(pct, 0), 100)}%`, background: status === "active" ? "var(--accent)" : statusVar(status) }} />
+  </div>
+);
+
+const Field = ({ label, required, hint, children }) => (
+  <div>
+    <label className="a-ink mb-1.5 block text-sm font-semibold">
+      {label}{required && <span className="a-accent"> *</span>}
+    </label>
+    {children}
+    {hint && <p className="a-faint mt-1 text-xs">{hint}</p>}
+  </div>
+);
+
+// Sidebar owns the global theme; this is a quick light/dark switch kept in sync via useTheme
+const ThemeToggle = ({ value, onChange }) => (
+  <div role="group" aria-label="Theme" className="a-surface a-line inline-flex rounded-lg border p-0.5">
+    {[["light", Sun, "Light"], ["dark", Moon, "Dark"]].map(([k, Icon, label]) => (
+      <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k} title={`${label} theme`}
+        className={`rounded-md p-1.5 transition ${value === k ? "a-soft a-accent" : "a-faint a-hover"}`}>
+        <Icon size={15} />
+      </button>
+    ))}
+  </div>
+);
+
+const Timeline = ({ installments, advanceStatus }) => {
+  const live = advanceStatus === "active";
+  const paused = advanceStatus === "on_hold";
+  const closed = advanceStatus === "cancelled" || advanceStatus === "completed";
+  const nextId = live ? installments.find((i) => i.status !== "deducted" && i.status !== "skipped")?.id : undefined;
+  return (
+    <div className="a-track flex gap-2 overflow-x-auto pb-2">
+      {installments.map((i) => {
+        const done = i.status === "deducted";
+        const skipped = i.status === "skipped" || (closed && !done);
+        const next = i.id === nextId;
+        const label = done ? "Deducted" : skipped ? "Skipped" : next ? "Next up" : paused ? "Paused" : "Scheduled";
+        return (
+          <div key={i.id}
+            className={`min-w-[104px] flex-shrink-0 rounded-xl border p-3 ${done ? "a-soft" : "a-surface2"} ${skipped ? "opacity-50" : ""}`}
+            style={{ borderColor: done || next ? "var(--accent)" : "var(--line)", boxShadow: next ? "0 0 0 2px var(--accent-soft)" : "none" }}>
+            <p className="a-faint text-[11px] font-semibold">#{i.installment_no}</p>
+            <p className="a-ink mt-0.5 text-sm font-bold">{MONTH_NAMES[i.month]} {i.year}</p>
+            <p className={`a-muted mt-1 text-xs font-semibold ${skipped ? "line-through" : ""}`}>{formatCurrency(i.amount)}</p>
+            <p className="mt-2 text-[11px] font-bold"
+              style={{ color: done ? "var(--accent)" : next ? "var(--s-on_hold)" : "var(--faint)" }}>
+              {label}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
 };
 
 // ─── Main Component ───────────────────────────────────────────────────────
 const AdminAdvances = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState("advances");
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const { isDark, setTheme } = useTheme();
+  const theme = isDark ? "dark" : "light";
 
   // Data
   const [advances, setAdvances] = useState([]);
@@ -112,1201 +307,888 @@ const AdminAdvances = () => {
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
+
+  // Selection / detail
+  const [selectedId, setSelectedId] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterType, setFilterType] = useState("all");
+  const [sortBy, setSortBy] = useState("default");
 
-  // Modals
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showViewModal, setShowViewModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [selectedAdvance, setSelectedAdvance] = useState(null);
+  // Form modal
+  const [formMode, setFormMode] = useState(null); // 'create' | 'edit' | null
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState(null);
+  const [form, setForm] = useState(makeDefaultForm);
+  const [editForm, setEditForm] = useState(() => ({ ...makeDefaultForm(), status: "active" }));
 
-  // Form
-  const defaultForm = {
-    employee_id: "",
-    type: "advance",
-    amount: "",
-    repayment_months: "1",
-    disbursement_date: new Date().toISOString().slice(0, 10),
-    repayment_start_option: "same_month",   // same_month | next_month | grace_period | custom
-    repayment_start_date: "",               // only used when option is "custom"
-    grace_period_months: "0",               // only used when option is "grace_period"
-    reason: "",
-    reason_custom: "",
-    notes: "",
-  };
-  const [form, setForm] = useState({ ...defaultForm });
-  const [editForm, setEditForm] = useState({ ...defaultForm, status: 'active' });
+  const listReq = useRef(0);
+  const detailReq = useRef(0);
 
-  // ─── Fetchers ───────────────────────────────────────────────────────────
+  // ─── Fetchers (each guarded against stale responses / thrown errors) ─────
   const fetchAdvances = useCallback(async () => {
+    const id = ++listReq.current;
     setLoading(true); setError(null);
     try {
       const params = new URLSearchParams();
-      if (filterStatus !== "all") params.append("status", filterStatus);
       if (filterType !== "all") params.append("type", filterType);
       const data = await apiFetch(`${API_BASE}/advances?${params}`);
+      if (id !== listReq.current) return;
       if (data.success) setAdvances(data.data || []);
-      else setError(data.message);
-    } catch (err) { setError(err.message); }
-    finally { setLoading(false); }
-  }, [filterStatus, filterType]);
+      else setError(data.message || "Failed to load advances");
+    } catch (err) {
+      if (id === listReq.current) setError(err.message || "Network error");
+    } finally {
+      if (id === listReq.current) setLoading(false);
+    }
+  }, [filterType]);
 
   const fetchEmployees = useCallback(async () => {
-    const data = await apiFetch(`${API_BASE}/advances/employees`);
-    if (data.success) setEmployees(data.data || []);
+    try {
+      const data = await apiFetch(`${API_BASE}/advances/employees`);
+      if (data.success) setEmployees(data.data || []);
+    } catch (err) { console.error("Failed to load employees:", err); }
   }, []);
 
   const fetchSummary = useCallback(async () => {
-    const data = await apiFetch(`${API_BASE}/advances/summary`);
-    if (data.success) setSummary(data.data || {});
+    try {
+      const data = await apiFetch(`${API_BASE}/advances/summary`);
+      if (data.success) setSummary(data.data || {});
+    } catch (err) { console.error("Failed to load summary:", err); }
+  }, []);
+
+  const loadDetail = useCallback(async (id) => {
+    const req = ++detailReq.current;
+    if (!id) { setDetail(null); setDetailLoading(false); return; }
+    setDetailLoading(true);
+    try {
+      const data = await apiFetch(`${API_BASE}/advances/${id}`);
+      if (req !== detailReq.current) return;
+      if (data.success) setDetail(data.data);
+      else setError(data.message || "Failed to load details");
+    } catch (err) {
+      if (req === detailReq.current) setError(err.message || "Network error");
+    } finally {
+      if (req === detailReq.current) setDetailLoading(false);
+    }
   }, []);
 
   useEffect(() => { fetchAdvances(); }, [fetchAdvances]);
   useEffect(() => { fetchEmployees(); fetchSummary(); }, [fetchEmployees, fetchSummary]);
+  useEffect(() => { setDetail(null); loadDetail(selectedId); }, [selectedId, loadDetail]);
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([fetchAdvances(), fetchSummary(), selectedId ? loadDetail(selectedId) : null]);
+  }, [fetchAdvances, fetchSummary, loadDetail, selectedId]);
+
+  // Close the mobile detail overlay with Esc
+  useEffect(() => {
+    if (!mobileDetailOpen || formMode) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setMobileDetailOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileDetailOpen, formMode]);
+
+  // ─── Computed ───────────────────────────────────────────────────────────
+  const composition = useMemo(() => {
+    const rows = STATUS_ORDER.map((s) => ({ s, count: 0, amount: 0 }));
+    advances.forEach((a) => {
+      const r = rows.find((x) => x.s === a.status);
+      if (r) { r.count += 1; r.amount += toNum(a.amount); }
+    });
+    return { rows, total: rows.reduce((t, r) => t + r.amount, 0) };
+  }, [advances]);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = advances.filter((a) => {
+      if (filterStatus !== "all" && a.status !== filterStatus) return false;
+      return !q
+        || a.employee_name?.toLowerCase().includes(q)
+        || String(a.employee_code || "").toLowerCase().includes(q)
+        || a.reason?.toLowerCase().includes(q)
+        || a.notes?.toLowerCase().includes(q);
+    });
+    const sorters = {
+      amount: (a, b) => toNum(b.amount) - toNum(a.amount),
+      balance: (a, b) => toNum(b.remaining_balance) - toNum(a.remaining_balance),
+      progress: (a, b) => progressOf(a) - progressOf(b),
+      name: (a, b) => String(a.employee_name || "").localeCompare(String(b.employee_name || "")),
+    };
+    return sorters[sortBy] ? [...list].sort(sorters[sortBy]) : list;
+  }, [advances, searchQuery, filterStatus, sortBy]);
+
+  // Keep a valid selection (desktop shows the first match automatically)
+  useEffect(() => {
+    if (loading) return;
+    if (!filtered.some((a) => a.id === selectedId)) {
+      setSelectedId(filtered[0]?.id ?? null);
+      if (!filtered.length) setMobileDetailOpen(false);
+    }
+  }, [filtered, selectedId, loading]);
+
+  const recoveredPct = (() => {
+    const rec = toNum(summary.total_recovered);
+    const rem = toNum(summary.total_remaining);
+    return rec + rem > 0 ? Math.round((rec / (rec + rem)) * 100) : 0;
+  })();
+
+  const activeCount = composition.rows.find((r) => r.s === "active")?.count || 0;
 
   // ─── Handlers ───────────────────────────────────────────────────────────
+  const openCreate = () => { setForm(makeDefaultForm()); setFormError(null); setFormMode("create"); };
+
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!form.employee_id || !form.amount || !form.repayment_months) return;
-    setSaving(true); setError(null);
+    const problem = validateForm(form, false);
+    if (problem) { setFormError(problem); return; }
+    setSaving(true); setFormError(null);
     try {
-      // Calculate repayment_start_date based on option
-      let repayStartDate = null;
-      let gracePeriod = 0;
-      const disbDate = form.disbursement_date;
-      const disbD = new Date(disbDate + 'T00:00:00');
-
-      switch (form.repayment_start_option) {
-        case 'same_month':
-          // First deduction in the same month as disbursement
-          repayStartDate = disbDate;
-          break;
-        case 'next_month': {
-          const next = new Date(disbD);
-          next.setMonth(next.getMonth() + 1);
-          repayStartDate = next.toISOString().slice(0, 10);
-          break;
-        }
-        case 'grace_period':
-          gracePeriod = parseInt(form.grace_period_months) || 0;
-          // Backend will compute: disbursement_date + grace_period_months
-          break;
-        case 'custom':
-          repayStartDate = form.repayment_start_date;
-          break;
-        default:
-          repayStartDate = disbDate;
-      }
-
+      const { start, grace } = buildSchedule(form);
       const body = {
         employee_id: +form.employee_id,
         type: form.type,
         amount: +form.amount,
         repayment_months: +form.repayment_months,
-        disbursement_date: disbDate,
-        repayment_start_date: repayStartDate,
-        grace_period_months: gracePeriod,
-        reason: form.reason === 'Other' ? (form.reason_custom || 'Other') : (form.reason || null),
+        disbursement_date: form.disbursement_date,
+        repayment_start_date: start,
+        grace_period_months: grace,
+        reason: form.reason === "Other" ? (form.reason_custom.trim() || "Other") : (form.reason || null),
         notes: form.notes,
       };
       const data = await apiFetch(`${API_BASE}/advances`, { method: "POST", body: JSON.stringify(body) });
       if (data.success) {
-        await fetchAdvances();
-        await fetchSummary();
-        setShowCreateModal(false);
-        setForm({ ...defaultForm });
-      } else setError(data.message || "Failed to create");
-    } catch (err) { setError(err.message); }
+        // make sure the new record is visible
+        setFilterStatus("all"); setSearchQuery("");
+        if (filterType !== "all" && filterType !== form.type) setFilterType("all");
+        else await fetchAdvances();
+        fetchSummary();
+        setFormMode(null);
+        if (data.data?.id) setSelectedId(data.data.id);
+        toast.success("Advance / loan created.");
+      } else setFormError(data.message || "Failed to create");
+    } catch (err) { setFormError(err.message || "Network error"); }
     finally { setSaving(false); }
+  };
+
+  const openEdit = () => {
+    if (!detail) return;
+    const a = detail;
+    const repayDate = toInputDate(a.repayment_start_date);
+    let option = "same_month";
+    if (repayDate) option = "custom";
+    else if (toNum(a.grace_period_months) > 0) option = "grace_period";
+    const knownReason = REASON_OPTIONS.includes(a.reason);
+    setEditForm({
+      employee_id: String(a.employee_id || ""),
+      type: a.type || "advance",
+      amount: String(a.amount ?? ""),
+      repayment_months: String(a.repayment_months || "1"),
+      disbursement_date: toInputDate(a.disbursement_date) || toInputDate(a.start_date),
+      repayment_start_option: option,
+      repayment_start_date: repayDate,
+      grace_period_months: String(Math.max(1, toNum(a.grace_period_months) || 1)),
+      reason: a.reason ? (knownReason ? a.reason : "Other") : "",
+      reason_custom: a.reason && !knownReason ? a.reason : "",
+      notes: a.notes || "",
+      status: a.status || "active",
+    });
+    setFormError(null);
+    setFormMode("edit");
+  };
+
+  const handleEditSave = async (e) => {
+    e.preventDefault();
+    if (!detail) return;
+    const locked = detail.installments?.some((i) => i.status === "deducted") || false;
+    const u = editForm;
+    const problem = validateForm(u, locked);
+    if (problem) { setFormError(problem); return; }
+    setSaving(true); setFormError(null);
+    try {
+      const reason = u.reason === "Other" ? (u.reason_custom.trim() || "Other") : (u.reason || null);
+      let body;
+      if (locked) {
+        // Core terms are locked once deductions have started
+        body = { type: u.type, reason, notes: u.notes, status: u.status };
+      } else {
+        const s = buildSchedule(u);
+        body = {
+          employee_id: +u.employee_id,
+          type: u.type,
+          amount: +u.amount,
+          repayment_months: +u.repayment_months,
+          disbursement_date: u.disbursement_date,
+          repayment_start_date: s.start,
+          grace_period_months: s.grace,
+          reason,
+          notes: u.notes,
+          status: u.status,
+        };
+      }
+      const data = await apiFetch(`${API_BASE}/advances/${detail.id}`, { method: "PUT", body: JSON.stringify(body) });
+      if (data.success) {
+        await refreshAll();
+        setFormMode(null);
+        toast.success("Changes saved.");
+      } else setFormError(data.message || "Failed to update");
+    } catch (err) { setFormError(err.message || "Network error"); }
+    finally { setSaving(false); }
+  };
+
+  const updateStatus = async (id, status, successMsg) => {
+    setActionBusy(true);
+    try {
+      const data = await apiFetch(`${API_BASE}/advances/${id}`, { method: "PUT", body: JSON.stringify({ status }) });
+      if (data.success) { toast.success(successMsg); await refreshAll(); }
+      else toast.error(data.message || "Action failed");
+    } catch (err) { toast.error(err.message || "Network error"); }
+    finally { setActionBusy(false); }
   };
 
   const handleCancel = async (id) => {
-    if (!await confirmDialog('Cancel this advance/loan? Remaining installments will be skipped.', { confirmText: 'Cancel Advance', type: 'warning' })) return;
-    const data = await apiFetch(`${API_BASE}/advances/${id}`, { method: "PUT", body: JSON.stringify({ status: "cancelled" }) });
-    if (data.success) { fetchAdvances(); fetchSummary(); }
-    else setError(data.message);
+    if (!await confirmDialog("Cancel this advance/loan? Remaining installments will be skipped.", { confirmText: "Cancel Advance", type: "warning" })) return;
+    updateStatus(id, "cancelled", "Advance cancelled.");
   };
 
   const handleToggleHold = async (adv) => {
-    const newStatus = adv.status === 'on_hold' ? 'active' : 'on_hold';
-    const msg = newStatus === 'on_hold'
+    const newStatus = adv.status === "on_hold" ? "active" : "on_hold";
+    const msg = newStatus === "on_hold"
       ? "Put this advance on hold? Deductions will be paused."
       : "Resume this advance? Deductions will restart.";
-    if (!await confirmDialog(msg, { type: 'warning' })) return;
-    const data = await apiFetch(`${API_BASE}/advances/${adv.id}`, { method: "PUT", body: JSON.stringify({ status: newStatus }) });
-    if (data.success) { fetchAdvances(); fetchSummary(); }
-    else setError(data.message);
+    if (!await confirmDialog(msg, { type: "warning" })) return;
+    updateStatus(adv.id, newStatus, newStatus === "on_hold" ? "Advance put on hold." : "Advance resumed.");
   };
 
-  const handleDelete = async (id) => {
-    if (!await confirmDialog('Delete this advance/loan? This cannot be undone.')) return;
-    const data = await apiFetch(`${API_BASE}/advances/${id}`, { method: "DELETE" });
-    if (data.success) { fetchAdvances(); fetchSummary(); }
-    else setError(data.message);
+  const handleApprove = async (adv) => {
+    if (!await confirmDialog("Approve this advance/loan? Payroll deductions will begin per the schedule.", { confirmText: "Approve", type: "warning" })) return;
+    updateStatus(adv.id, "active", "Advance approved.");
   };
 
-  const openView = async (adv) => {
-    const data = await apiFetch(`${API_BASE}/advances/${adv.id}`);
-    if (data.success) { setSelectedAdvance(data.data); setShowViewModal(true); }
-    else setError(data.message);
-  };
-
-  const openEdit = async (adv) => {
-    const data = await apiFetch(`${API_BASE}/advances/${adv.id}`);
-    if (data.success) {
-      setSelectedAdvance(data.data);
-      // Pre-populate the edit form
-      const a = data.data;
-      const disbDate = a.disbursement_date
-        ? new Date(a.disbursement_date).toISOString().slice(0, 10)
-        : (a.start_date ? new Date(a.start_date).toISOString().slice(0, 10) : '');
-      const repayDate = a.repayment_start_date
-        ? new Date(a.repayment_start_date).toISOString().slice(0, 10)
-        : '';
-      setEditForm({
-        employee_id: String(a.employee_id || ''),
-        type: a.type || 'advance',
-        amount: String(a.amount || ''),
-        repayment_months: String(a.repayment_months || '1'),
-        disbursement_date: disbDate,
-        repayment_start_option: 'custom',
-        repayment_start_date: repayDate,
-        grace_period_months: String(a.grace_period_months || '0'),
-        reason: a.reason || '',
-        reason_custom: '',
-        notes: a.notes || '',
-        status: a.status || 'active',
-      });
-      setShowEditModal(true);
-    } else setError(data.message);
-  };
-
-  const handleEditSave = async (id, updates) => {
-    setSaving(true); setError(null);
+  const handleDelete = async (adv) => {
+    const repaid = toNum(adv.total_repaid);
+    const msg = repaid > 0
+      ? `${formatCurrency(repaid)} has already been repaid through payroll. Deleting this record removes its history and cannot be undone.`
+      : "Delete this advance/loan? This cannot be undone.";
+    if (!await confirmDialog(msg, { confirmText: "Delete", type: "danger" })) return;
+    setActionBusy(true);
     try {
-      // Calculate repayment_start_date from the option
-      let repayStartDate = updates.repayment_start_date || null;
-      let gracePeriod = parseInt(updates.grace_period_months) || 0;
-      const disbDate = updates.disbursement_date;
-
-      if (updates.repayment_start_option && disbDate) {
-        const disbD = new Date(disbDate + 'T00:00:00');
-        switch (updates.repayment_start_option) {
-          case 'same_month':
-            repayStartDate = disbDate;
-            gracePeriod = 0;
-            break;
-          case 'next_month': {
-            const next = new Date(disbD);
-            next.setMonth(next.getMonth() + 1);
-            repayStartDate = next.toISOString().slice(0, 10);
-            gracePeriod = 0;
-            break;
-          }
-          case 'grace_period':
-            repayStartDate = null; // backend calculates from grace
-            break;
-          case 'custom':
-            // repayStartDate is already set
-            gracePeriod = 0;
-            break;
-          default:
-            break;
-        }
-      }
-
-      const body = {
-        employee_id: updates.employee_id ? +updates.employee_id : undefined,
-        type: updates.type,
-        amount: updates.amount ? +updates.amount : undefined,
-        repayment_months: updates.repayment_months ? +updates.repayment_months : undefined,
-        disbursement_date: disbDate,
-        repayment_start_date: repayStartDate,
-        grace_period_months: gracePeriod,
-        reason: updates.reason === 'Other' ? (updates.reason_custom || 'Other') : (updates.reason || null),
-        notes: updates.notes,
-        status: updates.status,
-      };
-
-      const data = await apiFetch(`${API_BASE}/advances/${id}`, { method: "PUT", body: JSON.stringify(body) });
+      const data = await apiFetch(`${API_BASE}/advances/${adv.id}`, { method: "DELETE" });
       if (data.success) {
-        await fetchAdvances();
-        await fetchSummary();
-        setShowEditModal(false);
-        setSelectedAdvance(null);
-      } else setError(data.message || "Failed to update");
-    } catch (err) { setError(err.message); }
-    finally { setSaving(false); }
+        setSelectedId(null); setDetail(null); setMobileDetailOpen(false);
+        await Promise.all([fetchAdvances(), fetchSummary()]);
+        toast.success("Advance deleted.");
+      } else toast.error(data.message || "Failed to delete");
+    } catch (err) { toast.error(err.message || "Network error"); }
+    finally { setActionBusy(false); }
   };
 
-  // ─── Computed ───────────────────────────────────────────────────────────
-  const monthlyDeductionPreview = form.amount && form.repayment_months
-    ? Math.round((parseFloat(form.amount) / parseInt(form.repayment_months)) * 100) / 100
-    : 0;
+  const pickAdvance = (id) => { setSelectedId(id); setMobileDetailOpen(true); };
 
-  const filtered = advances.filter((a) => {
-    const q = searchQuery.toLowerCase();
-    return (!q || a.employee_name?.toLowerCase().includes(q) || a.employee_code?.toLowerCase().includes(q) || a.reason?.toLowerCase().includes(q) || a.notes?.toLowerCase().includes(q));
-  });
-
+  // ─── Render ─────────────────────────────────────────────────────────────
   return (
-    <div className="flex h-screen bg-gray-50">
-      <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} activeItem={activeItem} setActiveItem={setActiveItem} />
+    <div className="adv flex h-[100dvh] overflow-hidden" data-theme={theme}>
+      <style>{THEME_CSS}</style>
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Mobile Header */}
-        <header className="lg:hidden bg-white border-b border-gray-200 p-4">
-          <div className="flex items-center justify-between">
-            <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="p-2 rounded-lg bg-gray-100">
-              <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
-            <h1 className="text-lg font-bold text-blue-600">Digious CRM</h1>
-            <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-sm font-semibold">A</div>
+      <Sidebar
+        isCollapsed={isSidebarCollapsed}
+        setIsCollapsed={setIsSidebarCollapsed}
+        activeItem={activeItem}
+        setActiveItem={setActiveItem}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Header — same DashboardHeader used in SuperAdminDashboard */}
+        <DashboardHeader
+          title="Advances & Loans"
+          subtitle="Money owed by employees and how payroll recovers it"
+        />
+
+        {/* Slim toolbar: search + theme toggle + refresh + new */}
+        <div className="a-surface a-line flex flex-wrap items-center gap-3 border-b px-4 py-2.5 pl-14 lg:px-6 lg:pl-6">
+          <div className="relative order-last w-full md:order-none md:w-72">
+            <Search className="a-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+            <input type="text" placeholder="Search employee, code or reason" value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)} className="a-input with-icon" aria-label="Search" />
           </div>
-        </header>
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle value={theme} onChange={setTheme} />
+            <button onClick={refreshAll} disabled={loading} className="a-btn" aria-label="Refresh">
+              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <button onClick={openCreate} className="a-btn a-btn-primary">
+              <Plus size={16} /> New
+            </button>
+          </div>
+        </div>
 
-        <main className="flex-1 overflow-y-auto bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100">
-          <div className="p-8 max-w-[1600px] mx-auto">
-
-            {/* Page Header */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-              <div>
-                <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent mb-1">
-                  Advances & Loans
-                </h1>
-                <p className="text-slate-500 text-sm flex items-center gap-2">
-                  <Banknote className="h-4 w-4" />
-                  Manage employee advances, short-term & long-term loans with automatic payroll deductions
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <button onClick={() => { fetchAdvances(); fetchSummary(); }} className="flex items-center gap-2 px-4 py-2.5 border rounded-xl font-semibold bg-white border-blue-200 text-blue-600 hover:bg-blue-50 transition">
-                  <RefreshCw className="h-4 w-4" /> Refresh
-                </button>
-                <button onClick={() => { setForm({ ...defaultForm }); setShowCreateModal(true); }}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition hover:scale-105">
-                  <Plus className="h-4 w-4" /> New Advance / Loan
-                </button>
-              </div>
-            </div>
-
-            {/* Error */}
+        <main className="flex-1 overflow-y-auto lg:overflow-hidden">
+          <div className="flex h-full flex-col gap-4 p-4 lg:p-6">
             {error && (
-              <div className="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 flex items-center gap-3">
-                <AlertCircle className="h-5 w-5 flex-shrink-0" />
-                <span className="text-sm font-medium">{error}</span>
-                <button onClick={() => setError(null)} className="ml-auto"><X className="h-4 w-4" /></button>
+              <div role="alert" className="flex flex-shrink-0 items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium"
+                style={{ borderColor: "var(--s-cancelled)", color: "var(--s-cancelled)", background: "var(--surface)" }}>
+                <AlertCircle size={18} className="flex-shrink-0" />
+                <span>{error}</span>
+                <button onClick={refreshAll} className="a-btn ml-auto !px-2.5 !py-1 !text-xs">Retry</button>
+                <button onClick={() => setError(null)} aria-label="Dismiss"><X size={16} /></button>
               </div>
             )}
 
-            {/* Stats Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-              <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-5 text-white shadow-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="p-2 bg-white/20 rounded-lg"><CreditCard className="h-5 w-5" /></div>
-                  <div className="text-right">
-                    <div className="text-2xl font-bold">{summary.active_count || 0}</div>
-                    <div className="text-blue-100 text-xs">Active</div>
-                  </div>
+            {/* Portfolio band */}
+            <section className="a-card grid flex-shrink-0 gap-6 p-5 lg:grid-cols-[minmax(260px,340px)_1fr]" aria-label="Portfolio summary">
+              <div>
+                <p className="kpi-label">Outstanding balance</p>
+                <p className="a-ink mt-1 text-3xl font-extrabold tracking-tight">{formatCurrency(summary.total_remaining)}</p>
+                <div className="mt-3 flex items-center gap-2">
+                  <div className="flex-1"><ProgressBar pct={recoveredPct} status="active" height={6} /></div>
+                  <span className="a-muted text-xs font-semibold">{recoveredPct}% recovered</span>
                 </div>
-                <div className="text-blue-100 text-xs">{formatCurrency(summary.total_active_amount)} total</div>
-              </div>
-              <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-5 text-white shadow-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="p-2 bg-white/20 rounded-lg"><TrendingUp className="h-5 w-5" /></div>
-                  <div className="text-right">
-                    <div className="text-2xl font-bold">{formatCurrency(summary.total_recovered)}</div>
-                    <div className="text-emerald-100 text-xs">Recovered</div>
-                  </div>
-                </div>
-                <div className="text-emerald-100 text-xs">{formatCurrency(summary.total_remaining)} remaining</div>
-              </div>
-              <div className="bg-gradient-to-br from-amber-500 to-amber-600 rounded-2xl p-5 text-white shadow-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="p-2 bg-white/20 rounded-lg"><Clock className="h-5 w-5" /></div>
-                  <div className="text-right">
-                    <div className="text-2xl font-bold">{formatCurrency(summary.pending_this_month)}</div>
-                    <div className="text-amber-100 text-xs">Due This Month</div>
-                  </div>
-                </div>
-                <div className="text-amber-100 text-xs">pending deductions</div>
-              </div>
-              <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-5 text-white shadow-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="p-2 bg-white/20 rounded-lg"><PauseCircle className="h-5 w-5" /></div>
-                  <div className="text-right">
-                    <div className="text-2xl font-bold">{summary.on_hold_count || 0}</div>
-                    <div className="text-orange-100 text-xs">On Hold</div>
-                  </div>
-                </div>
-                <div className="text-orange-100 text-xs">paused deductions</div>
-              </div>
-              <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl p-5 text-white shadow-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="p-2 bg-white/20 rounded-lg"><CheckCircle className="h-5 w-5" /></div>
-                  <div className="text-right">
-                    <div className="text-2xl font-bold">{summary.completed_count || 0}</div>
-                    <div className="text-purple-100 text-xs">Completed</div>
-                  </div>
-                </div>
-                <div className="text-purple-100 text-xs">
-                  {(summary.active_advances || 0)} adv &bull; {(summary.active_short_term || 0)} ST &bull; {(summary.active_long_term || 0)} LT
+                <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
+                  <div><p className="a-faint">Recovered</p><p className="a-ink text-sm font-bold">{formatCurrency(summary.total_recovered)}</p></div>
+                  <div><p className="a-faint">Due this month</p><p className="text-sm font-bold" style={{ color: "var(--s-on_hold)" }}>{formatCurrency(summary.pending_this_month)}</p></div>
+                  <div><p className="a-faint">Active</p><p className="a-ink text-sm font-bold">{activeCount}</p></div>
                 </div>
               </div>
-            </div>
 
-            {/* Filters */}
-            <div className="bg-white rounded-2xl p-5 shadow border border-slate-200 mb-6">
-              <div className="flex items-center gap-2 mb-4">
-                <Filter className="h-5 w-5 text-blue-600" />
-                <h3 className="font-bold text-slate-800">Filters</h3>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="relative">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
-                  <input type="text" placeholder="Search by employee name, code or reason…" value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 text-sm" />
+              <div className="min-w-0">
+                <div className="mb-2 flex items-baseline justify-between">
+                  <p className="a-muted text-xs font-semibold">Portfolio by status · {formatCurrency(composition.total)} total value</p>
+                  {filterStatus !== "all" && (
+                    <button onClick={() => setFilterStatus("all")} className="a-accent text-xs font-semibold hover:underline">Clear filter</button>
+                  )}
                 </div>
-                <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}
-                  className="w-full px-3 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white text-sm">
-                  <option value="all">All Status</option>
-                  <option value="active">Active</option>
-                  <option value="on_hold">On Hold</option>
-                  <option value="pending_approval">Pending Approval</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
-                <select value={filterType} onChange={(e) => setFilterType(e.target.value)}
-                  className="w-full px-3 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white text-sm">
-                  <option value="all">All Types</option>
-                  <option value="advance">Advance</option>
-                  <option value="short_term_loan">Short-Term Loan</option>
-                  <option value="long_term_loan">Long-Term Loan</option>
-                </select>
+                <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Amount by status">
+                  {composition.total === 0 ? <div className="a-surface2 h-full w-full" /> : composition.rows.filter((r) => r.amount > 0).map((r) => (
+                    <button key={r.s} onClick={() => setFilterStatus(filterStatus === r.s ? "all" : r.s)}
+                      title={`${STATUS_LABELS[r.s]}: ${formatCurrency(r.amount)}`} aria-label={`Filter ${STATUS_LABELS[r.s]}`}
+                      className="h-full transition-opacity"
+                      style={{ width: `${(r.amount / composition.total) * 100}%`, background: statusVar(r.s), opacity: filterStatus === "all" || filterStatus === r.s ? 1 : 0.25 }} />
+                  ))}
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+                  {composition.rows.map((r) => {
+                    const on = filterStatus === r.s;
+                    return (
+                      <button key={r.s} onClick={() => setFilterStatus(on ? "all" : r.s)} aria-pressed={on}
+                        className={`rounded-lg border px-3 py-2 text-left transition ${on ? "a-soft" : "a-hover"}`}
+                        style={{ borderColor: on ? statusVar(r.s) : "var(--line)" }}>
+                        <StatusDot status={r.s} />
+                        <p className="a-ink mt-1 text-sm font-bold">{r.count}<span className="a-faint ml-1.5 text-xs font-medium">{formatCurrency(r.amount)}</span></p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            </section>
 
-            {/* Table */}
-            <div className="bg-white rounded-2xl shadow border border-slate-200 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[1100px]">
-                  <thead className="bg-slate-100">
-                    <tr>
-                      {["Employee", "Type", "Amount", "Monthly Ded.", "Progress", "Status", "Disbursed", "1st Deduction", "Reason", "Actions"].map(h => (
-                        <th key={h} className="px-4 py-3 text-left text-xs font-bold text-slate-700 uppercase tracking-wider">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {loading ? (
-                      <tr><td colSpan="10" className="py-16 text-center">
-                        <RefreshCw className="h-8 w-8 text-blue-600 animate-spin mx-auto mb-2" />
-                        <p className="text-slate-500">Loading…</p>
-                      </td></tr>
-                    ) : filtered.length === 0 ? (
-                      <tr><td colSpan="10" className="py-16 text-center">
-                        <Banknote className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-                        <p className="text-slate-500 font-medium">No advances or loans found</p>
-                        <p className="text-sm text-slate-400">Click "New Advance / Loan" to get started.</p>
-                      </td></tr>
-                    ) : filtered.map((a) => {
-                      const progress = a.amount > 0 ? Math.round((parseFloat(a.total_repaid) / parseFloat(a.amount)) * 100) : 0;
-                      return (
-                        <tr key={a.id} className="hover:bg-slate-50 transition">
-                          <td className="px-4 py-4">
-                            <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold text-sm flex-shrink-0">
-                                {a.employee_name?.charAt(0)?.toUpperCase() || "?"}
-                              </div>
-                              <div>
-                                <p className="font-semibold text-slate-800 text-sm">{a.employee_name}</p>
-                                <p className="text-xs text-slate-400">{a.employee_code} &bull; {a.department}</p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-4">
-                            <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${TYPE_COLORS[a.type] || "bg-slate-100 text-slate-600"}`}>
-                              {TYPE_LABELS[a.type] || a.type}
-                            </span>
-                          </td>
-                          <td className="px-4 py-4 font-bold text-slate-800">{formatCurrency(a.amount)}</td>
-                          <td className="px-4 py-4 text-sm text-slate-600">{formatCurrency(a.monthly_deduction)}<span className="text-xs text-slate-400"> /mo</span></td>
-                          <td className="px-4 py-4">
-                            <div className="flex items-center gap-2">
-                              <div className="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
-                                <div className={`h-full rounded-full transition-all ${a.status === 'completed' ? 'bg-emerald-500' : a.status === 'cancelled' ? 'bg-rose-400' : a.status === 'on_hold' ? 'bg-amber-400' : 'bg-blue-500'}`}
-                                  style={{ width: `${Math.min(progress, 100)}%` }} />
-                              </div>
-                              <span className="text-xs font-semibold text-slate-500 w-10 text-right">{progress}%</span>
-                            </div>
-                            <p className="text-xs text-slate-400 mt-0.5">{formatCurrency(a.total_repaid)} / {formatCurrency(a.amount)}</p>
-                          </td>
-                          <td className="px-4 py-4">
-                            <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLORS[a.status] || "bg-slate-100"}`}>
-                              {STATUS_LABELS[a.status] || a.status}
-                            </span>
-                          </td>
-                          <td className="px-4 py-4 text-sm text-slate-600">{formatDate(a.disbursement_date || a.start_date)}</td>
-                          <td className="px-4 py-4 text-sm text-slate-600">
-                            {formatDate(a.repayment_start_date || a.start_date)}
-                            {a.grace_period_months > 0 && (
-                              <span className="block text-xs text-amber-600 font-medium">{a.grace_period_months}mo grace</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-4 text-sm text-slate-500 max-w-[120px] truncate" title={a.reason}>{a.reason || "—"}</td>
-                          <td className="px-4 py-4">
-                            <div className="flex gap-1">
-                              <button onClick={() => openView(a)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="View Details"><Eye size={15} /></button>
-                              <button onClick={() => openEdit(a)} className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition" title="Edit"><Edit size={15} /></button>
-                              {(a.status === 'active' || a.status === 'on_hold') && (
-                                <button onClick={() => handleToggleHold(a)}
-                                  className={`p-2 rounded-lg transition ${a.status === 'on_hold' ? 'text-emerald-600 hover:bg-emerald-50' : 'text-amber-600 hover:bg-amber-50'}`}
-                                  title={a.status === 'on_hold' ? 'Resume' : 'Hold'}>
-                                  {a.status === 'on_hold' ? <PlayCircle size={15} /> : <PauseCircle size={15} />}
-                                </button>
-                              )}
-                              {a.status === 'active' && (
-                                <button onClick={() => handleCancel(a.id)} className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Cancel"><XCircle size={15} /></button>
-                              )}
-                              <button onClick={() => handleDelete(a.id)} className="p-2 text-slate-400 hover:bg-slate-50 rounded-lg transition" title="Delete"><Trash2 size={15} /></button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              {filtered.length > 0 && (
-                <div className="border-t border-slate-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-6 py-4 flex items-center justify-between">
-                  <span className="text-sm text-slate-600"><strong>{filtered.length}</strong> records shown</span>
-                  <span className="text-sm font-semibold text-blue-600">
-                    Total: {formatCurrency(filtered.reduce((s, a) => s + parseFloat(a.amount || 0), 0))}
-                  </span>
+            {/* Workspace: list + detail */}
+            <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
+              {/* List */}
+              <section className="a-card flex flex-col lg:w-[400px] lg:flex-shrink-0 lg:overflow-hidden">
+                <div className="a-line flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+                  <p className="a-ink text-sm font-bold">{filtered.length} <span className="a-muted font-medium">of {advances.length}</span></p>
+                  <div className="flex gap-2">
+                    <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sort" className="a-input !w-auto !py-1.5">
+                      {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                    <select value={filterType} onChange={(e) => setFilterType(e.target.value)} aria-label="Filter by type" className="a-input !w-auto !py-1.5">
+                      <option value="all">All types</option>
+                      <option value="advance">Advance</option>
+                      <option value="short_term_loan">Short-term loan</option>
+                      <option value="long_term_loan">Long-term loan</option>
+                    </select>
+                  </div>
                 </div>
-              )}
+                <ul className="a-track a-divide divide-y lg:flex-1 lg:overflow-y-auto">
+                  {loading ? (
+                    <li className="py-14 text-center"><RefreshCw className="a-accent mx-auto mb-2 h-6 w-6 animate-spin" /><p className="a-muted text-sm">Loading…</p></li>
+                  ) : filtered.length === 0 ? (
+                    <li className="px-6 py-14 text-center">
+                      <Banknote className="a-faint mx-auto mb-2 h-8 w-8" />
+                      <p className="a-ink text-sm font-semibold">{advances.length ? "Nothing matches" : "No advances or loans yet"}</p>
+                      <p className="a-muted mt-0.5 text-xs">{advances.length ? "Clear a filter or search to see more." : "Create the first one with the New button."}</p>
+                    </li>
+                  ) : filtered.map((a) => {
+                    const sel = a.id === selectedId;
+                    const pct = progressOf(a);
+                    return (
+                      <li key={a.id}>
+                        <button onClick={() => pickAdvance(a.id)} aria-current={sel ? "true" : undefined}
+                          className={`w-full px-4 py-3.5 text-left transition ${sel ? "a-soft" : "a-hover"}`}
+                          style={{ boxShadow: sel ? "inset 3px 0 0 var(--accent)" : "none" }}>
+                          <div className="flex items-center gap-3">
+                            <Avatar name={a.employee_name} />
+                            <div className="min-w-0 flex-1">
+                              <p className="a-ink truncate text-sm font-bold">{a.employee_name}</p>
+                              <p className="a-muted truncate text-xs">{a.employee_code}{a.department ? ` · ${a.department}` : ""}</p>
+                            </div>
+                            <div className="text-right">
+                              <p className="a-ink text-sm font-extrabold">{formatCurrency(a.amount)}</p>
+                              <p className="a-faint text-[11px]">{formatCurrency(a.monthly_deduction)}/mo</p>
+                            </div>
+                          </div>
+                          <div className="mt-2.5 flex items-center gap-2">
+                            <TypeChip type={a.type} />
+                            <StatusDot status={a.status} />
+                            <div className="ml-auto flex w-24 items-center gap-1.5">
+                              <div className="flex-1"><ProgressBar pct={pct} status={a.status} height={4} /></div>
+                              <span className="a-muted w-8 text-right text-[11px] font-semibold">{pct}%</span>
+                            </div>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+
+              {/* Detail */}
+              <section className={`${mobileDetailOpen ? "fixed inset-0 z-40 flex" : "hidden lg:flex"} a-bg min-w-0 flex-1 flex-col overflow-y-auto p-4 lg:static lg:z-auto lg:bg-transparent lg:p-0`}>
+                {!selectedId ? (
+                  <div className="a-card flex flex-1 flex-col items-center justify-center p-10 text-center">
+                    <Banknote className="a-faint mb-3 h-10 w-10" />
+                    <p className="a-ink font-bold">Select an advance or loan</p>
+                    <p className="a-muted mt-1 text-sm">Its repayment timeline and actions will show here.</p>
+                  </div>
+                ) : !detail ? (
+                  <div className="a-card flex flex-1 items-center justify-center p-10">
+                    <div className="text-center">
+                      <button onClick={() => setMobileDetailOpen(false)} className="a-btn mb-4 lg:hidden"><ChevronLeft size={16} /> Back</button>
+                      <RefreshCw className="a-accent mx-auto h-6 w-6 animate-spin" />
+                    </div>
+                  </div>
+                ) : (
+                  <DetailPane
+                    advance={detail} refreshing={detailLoading} busy={actionBusy}
+                    onBack={() => setMobileDetailOpen(false)}
+                    onEdit={openEdit}
+                    onHold={() => handleToggleHold(detail)}
+                    onApprove={() => handleApprove(detail)}
+                    onCancel={() => handleCancel(detail.id)}
+                    onDelete={() => handleDelete(detail)}
+                  />
+                )}
+              </section>
             </div>
           </div>
         </main>
       </div>
 
-      {/* Mobile Sidebar Overlay */}
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setIsMobileMenuOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-64 bg-white">
-            <Sidebar isCollapsed={false} setIsCollapsed={setIsMobileMenuOpen} activeItem={activeItem} setActiveItem={setActiveItem} />
-          </div>
-        </div>
+      {formMode === "create" && (
+        <AdvanceFormModal mode="create" formId="advance-create-form" form={form} setForm={setForm}
+          employees={employees} saving={saving} error={formError}
+          onClose={() => setFormMode(null)} onSubmit={handleCreate} />
       )}
-
-      {/* Create Modal */}
-      {showCreateModal && (
-        <CreateAdvanceModal
-          form={form} setForm={setForm} employees={employees}
-          saving={saving} error={error} monthlyPreview={monthlyDeductionPreview}
-          onClose={() => setShowCreateModal(false)} onSubmit={handleCreate}
-        />
-      )}
-
-      {/* View Modal */}
-      {showViewModal && selectedAdvance && (
-        <ViewAdvanceModal
-          advance={selectedAdvance}
-          onClose={() => { setShowViewModal(false); setSelectedAdvance(null); }}
-        />
-      )}
-
-      {/* Edit Modal */}
-      {showEditModal && selectedAdvance && (
-        <EditAdvanceModal
-          advance={selectedAdvance}
-          form={editForm}
-          setForm={setEditForm}
-          employees={employees}
-          saving={saving}
-          error={error}
-          onClose={() => { setShowEditModal(false); setSelectedAdvance(null); }}
-          onSave={handleEditSave}
-        />
+      {formMode === "edit" && detail && (
+        <AdvanceFormModal mode="edit" formId="advance-edit-form" advance={detail} form={editForm} setForm={setEditForm}
+          employees={employees} saving={saving} error={formError}
+          onClose={() => setFormMode(null)} onSubmit={handleEditSave} />
       )}
     </div>
   );
 };
 
-// ─── Create Modal ──────────────────────────────────────────────────────────
-const CreateAdvanceModal = ({ form, setForm, employees, saving, error, monthlyPreview, onClose, onSubmit }) => {
-  const [empSearch, setEmpSearch] = useState("");
-  const [showEmpDropdown, setShowEmpDropdown] = useState(false);
-  const empRef = React.useRef(null);
-  const filteredEmps = employees.filter(e => e.name.toLowerCase().includes(empSearch.toLowerCase()) || (e.employee_code || "").toLowerCase().includes(empSearch.toLowerCase())).slice(0, 8);
-  const selectedEmpName = form.employee_id ? employees.find(e => e.id === +form.employee_id)?.name : "";
+// ─── Detail pane ───────────────────────────────────────────────────────────
+const DetailPane = ({ advance, refreshing, busy, onBack, onEdit, onHold, onApprove, onCancel, onDelete }) => {
+  const pct = progressOf(advance);
+  const installments = advance.installments || [];
+  const deducted = installments.filter((i) => i.status === "deducted").length;
+  const total = installments.length;
+  const canHold = advance.status === "active" || advance.status === "on_hold";
+  const canCancel = ["active", "on_hold", "pending_approval"].includes(advance.status);
+  const pending = advance.status === "pending_approval";
 
-  const firstDeduction = computeFirstDeduction(form);
-
-  React.useEffect(() => {
-    const handler = (e) => { if (empRef.current && !empRef.current.contains(e.target)) setShowEmpDropdown(false); };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  const facts = [
+    ["Type", TYPE_LABELS[advance.type] || advance.type],
+    ["Disbursed", formatDate(advance.disbursement_date || advance.start_date)],
+    ["First deduction", formatDate(advance.repayment_start_date || advance.start_date)],
+    ["Last deduction", formatDate(advance.end_date)],
+    ["Repayment period", `${advance.repayment_months} month${toNum(advance.repayment_months) === 1 ? "" : "s"}`],
+    ...(toNum(advance.grace_period_months) > 0 ? [["Grace period", `${advance.grace_period_months} months`]] : []),
+    ["Approved by", advance.approved_by_name || "—"],
+    ["Reason", advance.reason || "—"],
+  ];
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto" onMouseDown={e => e.stopPropagation()}>
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-5 rounded-t-2xl flex items-center justify-between sticky top-0 z-10">
-          <div>
-            <h2 className="text-xl font-bold">New Advance / Loan</h2>
-            <p className="text-blue-100 text-sm mt-0.5">Set up repayment plan for automatic payroll deductions</p>
+    <div className={`flex flex-col gap-4 ${refreshing ? "opacity-80" : ""}`}>
+      <div className="a-card p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <button onClick={onBack} className="a-btn !p-2 lg:hidden" aria-label="Back to list"><ChevronLeft size={16} /></button>
+          <Avatar name={advance.employee_name} size={44} />
+          <div className="min-w-0 flex-1">
+            <h2 className="a-ink truncate text-lg font-extrabold tracking-tight">{advance.employee_name}</h2>
+            <p className="a-muted truncate text-xs">{advance.employee_code}{advance.department ? ` · ${advance.department}` : ""}</p>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-white/20 rounded-lg"><X size={20} /></button>
+          <StatusDot status={advance.status} />
         </div>
-        <form onSubmit={onSubmit} className="p-6 space-y-5">
-          {error && <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm">{error}</div>}
-
-          {/* Employee Select */}
-          <div ref={empRef}>
-            <label className="block text-gray-700 font-medium mb-2">Employee <span className="text-blue-600">*</span></label>
-            <div className="relative">
-              <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
-              <input type="text" placeholder="Search employee…"
-                value={empSearch || selectedEmpName}
-                onChange={(e) => { setEmpSearch(e.target.value); setForm({ ...form, employee_id: "" }); setShowEmpDropdown(true); }}
-                onFocus={() => setShowEmpDropdown(true)}
-                className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500"
-                required={!form.employee_id} />
-              {showEmpDropdown && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl z-50 max-h-48 overflow-y-auto">
-                  {filteredEmps.length === 0 ? (
-                    <div className="px-4 py-3 text-slate-500 text-sm">No employees found</div>
-                  ) : filteredEmps.map(emp => (
-                    <button key={emp.id} type="button"
-                      className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-blue-50 text-left transition border-b border-slate-100 last:border-0"
-                      onMouseDown={() => { setForm({ ...form, employee_id: emp.id.toString() }); setEmpSearch(""); setShowEmpDropdown(false); }}>
-                      <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold text-xs flex-shrink-0">
-                        {emp.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-slate-700">{emp.name}</p>
-                        <p className="text-xs text-slate-400">{emp.employee_code} &bull; {emp.department}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Type */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Type <span className="text-blue-600">*</span></label>
-            <div className="grid grid-cols-3 gap-2">
-              {[["advance", "Advance"], ["short_term_loan", "Short-Term"], ["long_term_loan", "Long-Term"]].map(([val, label]) => (
-                <button key={val} type="button" onClick={() => setForm({ ...form, type: val })}
-                  className={`py-2.5 rounded-xl text-sm font-semibold border transition ${form.type === val ? "bg-blue-600 text-white border-blue-600 shadow" : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Amount + Repayment Months side by side */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-gray-700 font-medium mb-2">Total Amount <span className="text-blue-600">*</span></label>
-              <div className="relative">
-                <span className="absolute left-3 top-3 text-gray-500 font-medium text-sm">Rs.</span>
-                <input type="number" placeholder="0" value={form.amount}
-                  onChange={e => setForm({ ...form, amount: e.target.value })}
-                  className="w-full pl-12 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500"
-                  required step="1" min="1" />
-              </div>
-            </div>
-            <div>
-              <label className="block text-gray-700 font-medium mb-2">Repay in (months) <span className="text-blue-600">*</span></label>
-              <input type="number" placeholder="e.g. 6" value={form.repayment_months}
-                onChange={e => setForm({ ...form, repayment_months: e.target.value })}
-                className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500"
-                required min="1" max="60" />
-            </div>
-          </div>
-
-          {/* Reason */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Reason</label>
-            <select value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })}
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white text-sm">
-              <option value="">Select reason…</option>
-              {REASON_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
-            </select>
-            {form.reason === 'Other' && (
-              <input type="text" placeholder="Specify reason…" value={form.reason_custom}
-                onChange={e => setForm({ ...form, reason_custom: e.target.value })}
-                className="w-full mt-2 px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-sm" />
-            )}
-          </div>
-
-          {/* Disbursement Date */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Disbursement Date <span className="text-blue-600">*</span></label>
-            <input type="date" value={form.disbursement_date}
-              onChange={e => setForm({ ...form, disbursement_date: e.target.value })}
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500"
-              required />
-            <p className="text-xs text-slate-400 mt-1">The date the advance / loan amount was given to the employee</p>
-          </div>
-
-          {/* Repayment Start Option */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">When should deductions start? <span className="text-blue-600">*</span></label>
-            <div className="space-y-2">
-              {[
-                { value: "same_month", label: "Same month as disbursement", desc: "Deduct from this month's payroll" },
-                { value: "next_month", label: "Next month", desc: "Start deductions from the following month" },
-                { value: "grace_period", label: "After a grace period", desc: "Wait N months before first deduction" },
-                { value: "custom", label: "Custom date", desc: "Pick a specific start date for deductions" },
-              ].map(opt => (
-                <label key={opt.value}
-                  className={`flex items-start gap-3 p-3 border rounded-xl cursor-pointer transition ${
-                    form.repayment_start_option === opt.value
-                      ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-200'
-                      : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                  }`}>
-                  <input type="radio" name="repayment_start_option" value={opt.value}
-                    checked={form.repayment_start_option === opt.value}
-                    onChange={() => setForm({ ...form, repayment_start_option: opt.value })}
-                    className="mt-1 accent-blue-600" />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">{opt.label}</p>
-                    <p className="text-xs text-slate-500">{opt.desc}</p>
-                  </div>
-                </label>
-              ))}
-            </div>
-
-            {/* Grace Period Input */}
-            {form.repayment_start_option === 'grace_period' && (
-              <div className="mt-3 ml-8">
-                <label className="block text-sm text-slate-600 mb-1">Grace period (months)</label>
-                <input type="number" min="1" max="24" value={form.grace_period_months}
-                  onChange={e => setForm({ ...form, grace_period_months: e.target.value })}
-                  className="w-32 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm" />
-                <p className="text-xs text-slate-400 mt-1">
-                  Employee gets {form.grace_period_months || 0} month{parseInt(form.grace_period_months) !== 1 ? 's' : ''} before deductions begin
-                </p>
-              </div>
-            )}
-
-            {/* Custom Date Input */}
-            {form.repayment_start_option === 'custom' && (
-              <div className="mt-3 ml-8">
-                <label className="block text-sm text-slate-600 mb-1">Deduction start date</label>
-                <input type="date" value={form.repayment_start_date}
-                  onChange={e => setForm({ ...form, repayment_start_date: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
-                  min={form.disbursement_date} />
-              </div>
-            )}
-          </div>
-
-          {/* Monthly Deduction + First Deduction Preview */}
-          {monthlyPreview > 0 && (
-            <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl">
-              <div className="flex items-center gap-2 mb-2">
-                <CreditCard className="h-4 w-4 text-blue-600" />
-                <span className="text-sm font-semibold text-blue-800">Repayment Plan Summary</span>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-blue-500 mb-0.5">Monthly Deduction</p>
-                  <p className="text-xl font-bold text-blue-600">{formatCurrency(monthlyPreview)}<span className="text-sm font-normal text-blue-400"> /mo</span></p>
-                </div>
-                <div>
-                  <p className="text-xs text-blue-500 mb-0.5">First Deduction In</p>
-                  <p className="text-xl font-bold text-blue-600">{firstDeduction || '—'}</p>
-                </div>
-              </div>
-              <p className="text-xs text-blue-500 mt-2">
-                {formatCurrency(form.amount)} over {form.repayment_months} month{parseInt(form.repayment_months) !== 1 ? 's' : ''}
-                — auto-deducted from payroll each month
-              </p>
-            </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {pending && (
+            <button onClick={onApprove} disabled={busy} className="a-btn a-btn-primary"><CheckCircle size={15} /> Approve</button>
           )}
-
-          {/* Notes */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Notes</label>
-            <textarea placeholder="Additional details or terms…" value={form.notes}
-              onChange={e => setForm({ ...form, notes: e.target.value })}
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 resize-none text-sm" rows="2" />
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 py-3 border border-slate-300 text-gray-700 font-semibold rounded-xl hover:bg-slate-50 transition">Cancel</button>
-            <button type="submit" disabled={saving}
-              className="flex-1 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-blue-800 transition shadow-lg disabled:opacity-60">
-              {saving ? "Creating…" : "Create Advance / Loan"}
+          <button onClick={onEdit} disabled={busy} className="a-btn"><Pencil size={15} /> Edit</button>
+          {canHold && (
+            <button onClick={onHold} disabled={busy} className="a-btn">
+              {advance.status === "on_hold" ? <><PlayCircle size={15} /> Resume</> : <><PauseCircle size={15} /> Put on hold</>}
             </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-};
-
-// ─── View Modal ────────────────────────────────────────────────────────────
-const ViewAdvanceModal = ({ advance, onClose }) => {
-  const progress = advance.amount > 0 ? Math.round((parseFloat(advance.total_repaid) / parseFloat(advance.amount)) * 100) : 0;
-
-  return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto" onMouseDown={e => e.stopPropagation()}>
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 rounded-t-2xl flex items-center justify-between sticky top-0 z-10">
-          <div className="flex items-center gap-4">
-            <div className="p-2 bg-white/20 rounded-lg"><Banknote className="h-6 w-6" /></div>
-            <div>
-              <h2 className="text-xl font-bold">{advance.employee_name}</h2>
-              <p className="text-blue-100 text-sm">{TYPE_LABELS[advance.type]} — {advance.employee_code}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/20 rounded-lg"><X className="h-5 w-5" /></button>
+          )}
+          {canCancel && <button onClick={onCancel} disabled={busy} className="a-btn a-btn-danger"><Ban size={15} /> Cancel</button>}
+          <button onClick={onDelete} disabled={busy} className="a-btn a-btn-danger ml-auto">
+            {busy ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />} Delete
+          </button>
         </div>
+      </div>
 
-        <div className="p-6 space-y-6">
-          {/* Summary */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-xs text-slate-500">Total Amount</p>
-              <p className="text-lg font-bold text-slate-800">{formatCurrency(advance.amount)}</p>
-            </div>
-            <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-xs text-slate-500">Monthly Deduction</p>
-              <p className="text-lg font-bold text-blue-600">{formatCurrency(advance.monthly_deduction)}</p>
-            </div>
-            <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-xs text-slate-500">Repaid</p>
-              <p className="text-lg font-bold text-emerald-600">{formatCurrency(advance.total_repaid)}</p>
-            </div>
-            <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-xs text-slate-500">Remaining</p>
-              <p className="text-lg font-bold text-amber-600">{formatCurrency(advance.remaining_balance)}</p>
-            </div>
-          </div>
-
-          {/* Progress Bar */}
+      {/* Balance */}
+      <div className="a-card p-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-slate-600">Repayment Progress</span>
-              <span className="text-sm font-bold text-blue-600">{progress}%</span>
-            </div>
-            <div className="h-3 bg-slate-200 rounded-full overflow-hidden">
-              <div className={`h-full rounded-full transition-all ${advance.status === 'completed' ? 'bg-emerald-500' : advance.status === 'cancelled' ? 'bg-rose-400' : advance.status === 'on_hold' ? 'bg-amber-400' : 'bg-blue-500'}`}
-                style={{ width: `${Math.min(progress, 100)}%` }} />
-            </div>
+            <p className="kpi-label">Remaining balance</p>
+            <p className="a-ink mt-1 text-4xl font-extrabold tracking-tight">{formatCurrency(advance.remaining_balance)}</p>
+            <p className="a-muted mt-1 text-sm">of {formatCurrency(advance.amount)} · {pct}% repaid</p>
           </div>
-
-          {/* Info Grid */}
-          <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl">
-            <div><p className="text-xs text-slate-500">Status</p>
-              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${STATUS_COLORS[advance.status]}`}>{STATUS_LABELS[advance.status] || advance.status}</span>
-            </div>
-            <div><p className="text-xs text-slate-500">Type</p>
-              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${TYPE_COLORS[advance.type]}`}>{TYPE_LABELS[advance.type]}</span>
-            </div>
-            <div><p className="text-xs text-slate-500">Disbursement Date</p><p className="font-semibold text-slate-800 text-sm">{formatDate(advance.disbursement_date || advance.start_date)}</p></div>
-            <div><p className="text-xs text-slate-500">1st Deduction Date</p><p className="font-semibold text-slate-800 text-sm">{formatDate(advance.repayment_start_date || advance.start_date)}</p></div>
-            <div><p className="text-xs text-slate-500">End Date</p><p className="font-semibold text-slate-800 text-sm">{formatDate(advance.end_date)}</p></div>
-            <div><p className="text-xs text-slate-500">Repayment Period</p><p className="font-semibold text-slate-800 text-sm">{advance.repayment_months} months</p></div>
-            {advance.grace_period_months > 0 && (
-              <div><p className="text-xs text-slate-500">Grace Period</p><p className="font-semibold text-amber-700 text-sm">{advance.grace_period_months} months</p></div>
-            )}
-            <div><p className="text-xs text-slate-500">Approved By</p><p className="font-semibold text-slate-800 text-sm">{advance.approved_by_name || "—"}</p></div>
-          </div>
-
-          {/* Reason */}
-          {advance.reason && (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
-              <p className="text-xs text-amber-600 font-semibold mb-1">Reason</p>
-              <p className="text-sm text-slate-700">{advance.reason}</p>
-            </div>
-          )}
-
-          {advance.notes && (
-            <div className="p-4 bg-slate-50 rounded-xl">
-              <p className="text-xs text-slate-500 mb-1">Notes</p>
-              <p className="text-sm text-slate-700">{advance.notes}</p>
-            </div>
-          )}
-
-          {/* Installments Table */}
-          {advance.installments && advance.installments.length > 0 && (
-            <div>
-              <h3 className="font-bold text-slate-800 mb-3 flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-blue-600" />
-                Installment Schedule ({advance.installments.length} months)
-              </h3>
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full">
-                  <thead className="bg-slate-100">
-                    <tr>
-                      {["#", "Month", "Amount", "Status"].map(h => (
-                        <th key={h} className="px-4 py-2.5 text-left text-xs font-bold text-slate-700 uppercase">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {advance.installments.map((inst) => {
-                      return (
-                        <tr key={inst.id} className={`hover:bg-slate-50 ${inst.status === 'deducted' ? 'bg-emerald-50/50' : inst.status === 'skipped' ? 'bg-slate-50 opacity-50' : ''}`}>
-                          <td className="px-4 py-3 text-sm text-slate-600">{inst.installment_no}</td>
-                          <td className="px-4 py-3 text-sm font-medium text-slate-800">{MONTH_NAMES[inst.month]} {inst.year}</td>
-                          <td className="px-4 py-3 text-sm font-semibold text-slate-700">{formatCurrency(inst.amount)}</td>
-                          <td className="px-4 py-3">
-                            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
-                              inst.status === 'deducted' ? 'bg-emerald-100 text-emerald-700' :
-                              inst.status === 'skipped' ? 'bg-slate-100 text-slate-500' :
-                              'bg-amber-100 text-amber-700'
-                            }`}>
-                              {inst.status}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          <div className="flex justify-end pt-2 border-t border-slate-100">
-            <button onClick={onClose} className="px-6 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition">Close</button>
+          <div className="grid grid-cols-2 gap-6 text-sm">
+            <div><p className="a-faint text-xs">Per month</p><p className="a-ink font-bold">{formatCurrency(advance.monthly_deduction)}</p></div>
+            <div><p className="a-faint text-xs">Repaid</p><p className="font-bold" style={{ color: "var(--s-active)" }}>{formatCurrency(advance.total_repaid)}</p></div>
           </div>
         </div>
+        <div className="mt-4"><ProgressBar pct={pct} status={advance.status} height={10} /></div>
+      </div>
+
+      {/* Timeline */}
+      {total > 0 && (
+        <div className="a-card p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="a-ink flex items-center gap-2 text-sm font-bold"><Clock size={15} className="a-accent" /> Repayment timeline</h3>
+            <span className="a-muted text-xs font-semibold">{deducted} of {total} deducted</span>
+          </div>
+          <Timeline installments={installments} advanceStatus={advance.status} />
+        </div>
+      )}
+
+      {/* Facts */}
+      <div className="a-card p-5">
+        <h3 className="a-ink mb-3 text-sm font-bold">Details</h3>
+        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+          {facts.map(([k, v]) => (
+            <div key={k} className="a-line flex items-baseline justify-between gap-4 border-b pb-2 text-sm">
+              <dt className="a-muted">{k}</dt>
+              <dd className="a-ink text-right font-semibold">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {advance.notes && (
+          <div className="mt-4">
+            <p className="a-muted text-xs font-semibold">Notes</p>
+            <p className="a-ink mt-1 whitespace-pre-wrap text-sm">{advance.notes}</p>
+          </div>
+        )}
       </div>
     </div>
   );
 };
 
-// ─── Edit Modal ────────────────────────────────────────────────────────────
-const EditAdvanceModal = ({ advance, form, setForm, employees, saving, error, onClose, onSave }) => {
-  const [empSearch, setEmpSearch] = useState("");
-  const [showEmpDropdown, setShowEmpDropdown] = useState(false);
-  const empRef = React.useRef(null);
-  const filteredEmps = employees.filter(e => e.name.toLowerCase().includes(empSearch.toLowerCase()) || (e.employee_code || "").toLowerCase().includes(empSearch.toLowerCase())).slice(0, 8);
-  const selectedEmpName = form.employee_id ? employees.find(e => e.id === +form.employee_id)?.name : "";
+// ─── Employee picker (combobox with keyboard support) ──────────────────────
+const EmployeePicker = ({ employees, value, onChange, disabled }) => {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const wrapRef = useRef(null);
 
-  const hasDeductions = advance.installments?.some(i => i.status === 'deducted') || false;
+  const selected = value ? employees.find((e) => e.id === +value) : null;
+  const q = query.trim().toLowerCase();
+  const results = useMemo(
+    () => employees
+      .filter((e) => String(e.name || "").toLowerCase().includes(q) || String(e.employee_code || "").toLowerCase().includes(q))
+      .slice(0, 8),
+    [employees, q],
+  );
 
-  const monthlyPreview = form.amount && form.repayment_months
-    ? Math.round((parseFloat(form.amount) / parseInt(form.repayment_months)) * 100) / 100
-    : 0;
-
-  const firstDeduction = computeFirstDeduction(form);
-
-  React.useEffect(() => {
-    const handler = (e) => { if (empRef.current && !empRef.current.contains(e.target)) setShowEmpDropdown(false); };
+  useEffect(() => {
+    const handler = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!form.employee_id || !form.amount || !form.repayment_months) return;
-    onSave(advance.id, { ...form });
+  useEffect(() => { setActive(0); }, [q]);
+
+  const choose = (emp) => { onChange(String(emp.id)); setQuery(""); setOpen(false); };
+
+  const onKeyDown = (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, results.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
+    else if (e.key === "Enter" && open && results[active]) { e.preventDefault(); choose(results[active]); }
+    else if (e.key === "Escape" && open) { e.nativeEvent.stopPropagation(); setOpen(false); }
   };
 
-  const isReasonCustom = form.reason && !REASON_OPTIONS.includes(form.reason) && form.reason !== '';
-  const displayReason = isReasonCustom ? 'Other' : form.reason;
+  if (selected || (value && disabled)) {
+    return (
+      <div className="a-input flex items-center gap-3 !py-1.5" style={disabled ? { background: "var(--surface2)" } : undefined}>
+        <Avatar name={selected?.name} size={26} />
+        <span className="min-w-0 flex-1">
+          <span className="a-ink block truncate text-sm font-semibold">{selected?.name || "Employee"}</span>
+          {selected && <span className="a-muted block truncate text-xs">{selected.employee_code} · {selected.department}</span>}
+        </span>
+        {!disabled && (
+          <button type="button" onClick={() => onChange("")} className="a-muted a-hover rounded-md p-1" aria-label="Change employee">
+            <X size={14} />
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto" onMouseDown={e => e.stopPropagation()}>
-        <div className="bg-gradient-to-r from-indigo-600 to-indigo-700 text-white px-6 py-5 rounded-t-2xl flex items-center justify-between sticky top-0 z-10">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-white/20 rounded-lg"><Edit className="h-5 w-5" /></div>
-            <div>
-              <h2 className="text-xl font-bold">Edit Advance / Loan</h2>
-              <p className="text-indigo-100 text-sm mt-0.5">All fields are editable{hasDeductions ? ' (core fields locked — deductions exist)' : ''}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-1 hover:bg-white/20 rounded-lg"><X size={20} /></button>
+    <div className="relative" ref={wrapRef}>
+      <Users className="a-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+      <input
+        type="text" role="combobox" aria-expanded={open} aria-autocomplete="list" aria-controls="emp-listbox"
+        placeholder="Search by name or code" value={query} autoComplete="off"
+        onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
+        className="a-input with-icon"
+      />
+      {open && (
+        <div id="emp-listbox" role="listbox" className="a-card a-track absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto">
+          {results.length === 0 ? (
+            <div className="a-muted px-3 py-3 text-sm">No employees found</div>
+          ) : results.map((emp, i) => (
+            <button key={emp.id} type="button" role="option" aria-selected={i === active}
+              className={`a-line flex w-full items-center gap-3 border-b px-3 py-2 text-left last:border-0 ${i === active ? "a-soft" : "a-hover"}`}
+              onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); choose(emp); }}>
+              <Avatar name={emp.name} size={28} />
+              <span>
+                <span className="a-ink block text-sm font-semibold">{emp.name}</span>
+                <span className="a-muted block text-xs">{emp.employee_code} · {emp.department}</span>
+              </span>
+            </button>
+          ))}
         </div>
+      )}
+    </div>
+  );
+};
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {error && <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm">{error}</div>}
+// ─── Create / Edit modal (form + live schedule preview) ────────────────────
+const AdvanceFormModal = ({ mode, formId, advance, form, setForm, employees, saving, error, onClose, onSubmit }) => {
+  const isEdit = mode === "edit";
+  const hasDeductions = isEdit && (advance?.installments?.some((i) => i.status === "deducted") || false);
 
-          {hasDeductions && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2">
-              <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" />
-              <p className="text-xs text-amber-700">Some installments have already been deducted. Employee, amount, repayment months, disbursement date, and schedule fields are locked.</p>
-            </div>
-          )}
+  const initialRef = useRef(JSON.stringify(form));
+  const downOnBackdrop = useRef(false);
 
-          {/* Employee Select */}
-          <div ref={empRef}>
-            <label className="block text-gray-700 font-medium mb-2">Employee <span className="text-indigo-600">*</span></label>
-            <div className="relative">
-              <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
-              <input type="text" placeholder="Search employee…"
-                value={empSearch || selectedEmpName}
-                onChange={(e) => { setEmpSearch(e.target.value); setForm({ ...form, employee_id: "" }); setShowEmpDropdown(true); }}
-                onFocus={() => setShowEmpDropdown(true)}
-                className={`w-full pl-10 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 ${hasDeductions ? 'bg-slate-100 cursor-not-allowed' : ''}`}
-                disabled={hasDeductions}
-                required={!form.employee_id} />
-              {showEmpDropdown && !hasDeductions && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl z-50 max-h-48 overflow-y-auto">
-                  {filteredEmps.length === 0 ? (
-                    <div className="px-4 py-3 text-slate-500 text-sm">No employees found</div>
-                  ) : filteredEmps.map(emp => (
-                    <button key={emp.id} type="button"
-                      className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-indigo-50 text-left transition border-b border-slate-100 last:border-0"
-                      onMouseDown={() => { setForm({ ...form, employee_id: emp.id.toString() }); setEmpSearch(""); setShowEmpDropdown(false); }}>
-                      <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-xs flex-shrink-0">
-                        {emp.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-slate-700">{emp.name}</p>
-                        <p className="text-xs text-slate-400">{emp.employee_code} &bull; {emp.department}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+  const requestClose = useCallback(async () => {
+    if (saving) return;
+    if (JSON.stringify(form) !== initialRef.current) {
+      if (!await confirmDialog("Discard your unsaved changes?", { confirmText: "Discard", type: "warning" })) return;
+    }
+    onClose();
+  }, [saving, form, onClose]);
 
-          {/* Type */}
+  const closeRef = useRef(requestClose);
+  closeRef.current = requestClose;
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") closeRef.current(); };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, []);
+
+  const months = parseInt(form.repayment_months, 10) || 0;
+  const amountNum = parseFloat(form.amount) || 0;
+  const monthlyPreview = amountNum > 0 && months > 0 ? Math.round((amountNum / months) * 100) / 100 : 0;
+  const firstMonth = computeFirstMonth(form);
+  const firstDeduction = firstMonth ? `${MONTH_NAMES[firstMonth.m + 1]} ${firstMonth.y}` : null;
+
+  const preview = useMemo(() => {
+    if (!firstMonth || !months || months > 60) return [];
+    return Array.from({ length: months }, (_, i) => {
+      const d = new Date(firstMonth.y, firstMonth.m + i, 1);
+      return { n: i + 1, label: `${MONTH_NAMES[d.getMonth() + 1]} ${d.getFullYear()}` };
+    });
+  }, [firstMonth?.y, firstMonth?.m, months]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      onMouseDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (e.target === e.currentTarget && downOnBackdrop.current) requestClose(); }}
+    >
+      <div className="a-card relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden" role="dialog" aria-modal="true"
+        aria-label={isEdit ? "Edit advance or loan" : "New advance or loan"}>
+        <header className="a-line flex items-center justify-between border-b px-6 py-4">
           <div>
-            <label className="block text-gray-700 font-medium mb-2">Type <span className="text-indigo-600">*</span></label>
-            <div className="grid grid-cols-3 gap-2">
-              {[["advance", "Advance"], ["short_term_loan", "Short-Term"], ["long_term_loan", "Long-Term"]].map(([val, label]) => (
-                <button key={val} type="button" onClick={() => setForm({ ...form, type: val })}
-                  className={`py-2.5 rounded-xl text-sm font-semibold border transition ${form.type === val ? "bg-indigo-600 text-white border-indigo-600 shadow" : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <h2 className="a-ink text-lg font-extrabold tracking-tight">{isEdit ? "Edit advance / loan" : "New advance / loan"}</h2>
+            <p className="a-muted text-xs">
+              {isEdit
+                ? (hasDeductions ? "Deductions have started, so core terms are locked." : "Saving regenerates the installment schedule.")
+                : "Set the amount and when payroll starts recovering it."}
+            </p>
           </div>
+          <button onClick={requestClose} aria-label="Close" className="a-btn !p-2"><X size={16} /></button>
+        </header>
 
-          {/* Status */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Status</label>
-            <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
-              {['pending_approval', 'active', 'on_hold', 'completed', 'cancelled'].map(s => (
-                <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Amount + Repayment Months side by side */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-gray-700 font-medium mb-2">Total Amount <span className="text-indigo-600">*</span></label>
-              <div className="relative">
-                <span className="absolute left-3 top-3 text-gray-500 font-medium text-sm">Rs.</span>
-                <input type="number" placeholder="0" value={form.amount}
-                  onChange={e => setForm({ ...form, amount: e.target.value })}
-                  className={`w-full pl-12 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 ${hasDeductions ? 'bg-slate-100 cursor-not-allowed' : ''}`}
-                  disabled={hasDeductions}
-                  required step="1" min="1" />
+        <div className="grid flex-1 overflow-y-auto lg:grid-cols-[1fr_340px] lg:overflow-hidden">
+          <form id={formId} onSubmit={onSubmit} noValidate className="a-track space-y-5 p-6 lg:overflow-y-auto">
+            {error && (
+              <div role="alert" className="flex items-start gap-2 rounded-lg border p-3 text-sm font-medium"
+                style={{ borderColor: "var(--s-cancelled)", color: "var(--s-cancelled)" }}>
+                <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />{error}
               </div>
-            </div>
-            <div>
-              <label className="block text-gray-700 font-medium mb-2">Repay in (months) <span className="text-indigo-600">*</span></label>
-              <input type="number" placeholder="e.g. 6" value={form.repayment_months}
-                onChange={e => setForm({ ...form, repayment_months: e.target.value })}
-                className={`w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 ${hasDeductions ? 'bg-slate-100 cursor-not-allowed' : ''}`}
-                disabled={hasDeductions}
-                required min="1" max="60" />
-            </div>
-          </div>
-
-          {/* Reason */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Reason</label>
-            <select value={displayReason}
-              onChange={e => { setForm({ ...form, reason: e.target.value, reason_custom: '' }); }}
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
-              <option value="">Select reason…</option>
-              {REASON_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
-            </select>
-            {(displayReason === 'Other') && (
-              <input type="text" placeholder="Specify reason…"
-                value={form.reason_custom || (isReasonCustom ? form.reason : '')}
-                onChange={e => setForm({ ...form, reason_custom: e.target.value, reason: 'Other' })}
-                className="w-full mt-2 px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 text-sm" />
             )}
-          </div>
+            {hasDeductions && (
+              <div className="flex items-start gap-2 rounded-lg border p-3 text-sm"
+                style={{ borderColor: "var(--s-on_hold)", color: "var(--s-on_hold)" }}>
+                <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+                Employee, amount, months, disbursement date and schedule can't change after a deduction.
+              </div>
+            )}
 
-          {/* Disbursement Date */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Disbursement Date <span className="text-indigo-600">*</span></label>
-            <input type="date" value={form.disbursement_date}
-              onChange={e => setForm({ ...form, disbursement_date: e.target.value })}
-              className={`w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 ${hasDeductions ? 'bg-slate-100 cursor-not-allowed' : ''}`}
-              disabled={hasDeductions}
-              required />
-            <p className="text-xs text-slate-400 mt-1">The date the advance / loan amount was given to the employee</p>
-          </div>
+            <Field label="Employee" required>
+              <EmployeePicker employees={employees} value={form.employee_id} disabled={hasDeductions}
+                onChange={(id) => set({ employee_id: id })} />
+            </Field>
 
-          {/* Repayment Start Option */}
-          {!hasDeductions && (
-            <div>
-              <label className="block text-gray-700 font-medium mb-2">When should deductions start? <span className="text-indigo-600">*</span></label>
-              <div className="space-y-2">
-                {[
-                  { value: "same_month", label: "Same month as disbursement", desc: "Deduct from this month's payroll" },
-                  { value: "next_month", label: "Next month", desc: "Start deductions from the following month" },
-                  { value: "grace_period", label: "After a grace period", desc: "Wait N months before first deduction" },
-                  { value: "custom", label: "Custom date", desc: "Pick a specific start date for deductions" },
-                ].map(opt => (
-                  <label key={opt.value}
-                    className={`flex items-start gap-3 p-3 border rounded-xl cursor-pointer transition ${
-                      form.repayment_start_option === opt.value
-                        ? 'border-indigo-500 bg-indigo-50/50 ring-1 ring-indigo-200'
-                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                    }`}>
-                    <input type="radio" name="edit_repayment_start_option" value={opt.value}
-                      checked={form.repayment_start_option === opt.value}
-                      onChange={() => setForm({ ...form, repayment_start_option: opt.value })}
-                      className="mt-1 accent-indigo-600" />
-                    <div>
-                      <p className="text-sm font-semibold text-slate-800">{opt.label}</p>
-                      <p className="text-xs text-slate-500">{opt.desc}</p>
-                    </div>
-                  </label>
+            <Field label="Type" required>
+              <div className="a-surface2 a-line grid grid-cols-3 gap-0.5 rounded-lg border p-0.5" role="group" aria-label="Type">
+                {[["advance", "Advance"], ["short_term_loan", "Short-term"], ["long_term_loan", "Long-term"]].map(([val, label]) => (
+                  <button key={val} type="button" onClick={() => set({ type: val })} aria-pressed={form.type === val}
+                    className={`rounded-md px-3 py-1.5 text-sm font-semibold transition ${form.type === val ? "a-soft a-accent" : "a-muted a-hover"}`}>
+                    {label}
+                  </button>
                 ))}
               </div>
+            </Field>
 
-              {/* Grace Period Input */}
-              {form.repayment_start_option === 'grace_period' && (
-                <div className="mt-3 ml-8">
-                  <label className="block text-sm text-slate-600 mb-1">Grace period (months)</label>
-                  <input type="number" min="1" max="24" value={form.grace_period_months}
-                    onChange={e => setForm({ ...form, grace_period_months: e.target.value })}
-                    className="w-32 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 text-sm" />
-                  <p className="text-xs text-slate-400 mt-1">
-                    Employee gets {form.grace_period_months || 0} month{parseInt(form.grace_period_months) !== 1 ? 's' : ''} before deductions begin
-                  </p>
+            {isEdit && (
+              <Field label="Status">
+                <select value={form.status} onChange={(e) => set({ status: e.target.value })} className="a-input">
+                  {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+                </select>
+              </Field>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Total amount" required>
+                <div className="relative">
+                  <span className="a-faint absolute left-3 top-1/2 -translate-y-1/2 text-sm">Rs.</span>
+                  <input type="number" inputMode="decimal" placeholder="0" value={form.amount} onChange={(e) => set({ amount: e.target.value })}
+                    disabled={hasDeductions} step="1" min="1" className="a-input !pl-11" />
                 </div>
-              )}
+              </Field>
+              <Field label="Repay over (months)" required hint="Between 1 and 60 months.">
+                <input type="number" inputMode="numeric" placeholder="e.g. 6" value={form.repayment_months}
+                  onChange={(e) => set({ repayment_months: e.target.value })}
+                  disabled={hasDeductions} min="1" max="60" step="1" className="a-input" />
+              </Field>
+            </div>
 
-              {/* Custom Date Input */}
-              {form.repayment_start_option === 'custom' && (
-                <div className="mt-3 ml-8">
-                  <label className="block text-sm text-slate-600 mb-1">Deduction start date</label>
-                  <input type="date" value={form.repayment_start_date}
-                    onChange={e => setForm({ ...form, repayment_start_date: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 text-sm"
-                    min={form.disbursement_date} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Disbursement date" required hint="When the money was given.">
+                <input type="date" value={form.disbursement_date} onChange={(e) => set({ disbursement_date: e.target.value })}
+                  disabled={hasDeductions} className="a-input" />
+              </Field>
+              <Field label="Reason">
+                <select value={form.reason} onChange={(e) => set({ reason: e.target.value, reason_custom: "" })} className="a-input">
+                  <option value="">Select a reason</option>
+                  {REASON_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+                {form.reason === "Other" && (
+                  <input type="text" placeholder="Describe the reason" className="a-input mt-2" maxLength={200}
+                    value={form.reason_custom} onChange={(e) => set({ reason_custom: e.target.value })} />
+                )}
+              </Field>
+            </div>
+
+            {!hasDeductions && (
+              <Field label="When should deductions start?" required>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {START_OPTIONS.map((opt) => {
+                    const on = form.repayment_start_option === opt.value;
+                    return (
+                      <label key={opt.value} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${on ? "a-soft" : "a-hover"}`}
+                        style={{ borderColor: on ? "var(--accent)" : "var(--line)" }}>
+                        <input type="radio" name={`${formId}-start`} value={opt.value} checked={on}
+                          onChange={() => set({ repayment_start_option: opt.value })} className="mt-0.5" style={{ accentColor: "var(--accent)" }} />
+                        <span>
+                          <span className="a-ink block text-sm font-semibold">{opt.label}</span>
+                          <span className="a-muted block text-xs">{opt.desc}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          )}
+                {form.repayment_start_option === "grace_period" && (
+                  <div className="mt-3">
+                    <label className="a-muted mb-1 block text-sm">Grace period (months)</label>
+                    <input type="number" min="1" max="24" step="1" value={form.grace_period_months}
+                      onChange={(e) => set({ grace_period_months: e.target.value })} className="a-input !w-32" />
+                  </div>
+                )}
+                {form.repayment_start_option === "custom" && (
+                  <div className="mt-3">
+                    <label className="a-muted mb-1 block text-sm">Deduction start date</label>
+                    <input type="date" value={form.repayment_start_date} min={form.disbursement_date}
+                      onChange={(e) => set({ repayment_start_date: e.target.value })} className="a-input" />
+                  </div>
+                )}
+              </Field>
+            )}
 
-          {hasDeductions && (
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-              <p className="text-xs text-slate-500 mb-1">Repayment Schedule (locked)</p>
-              <p className="text-sm text-slate-700 font-medium">First deduction: {formatDate(advance.repayment_start_date)} &bull; End: {formatDate(advance.end_date)} &bull; {advance.repayment_months} months</p>
-              {advance.grace_period_months > 0 && <p className="text-xs text-amber-600 mt-1">{advance.grace_period_months} month grace period</p>}
-            </div>
-          )}
+            <Field label="Notes">
+              <textarea rows="3" placeholder="Terms or extra details" value={form.notes}
+                onChange={(e) => set({ notes: e.target.value })} className="a-input resize-none" />
+            </Field>
+          </form>
 
-          {/* Monthly Deduction + First Deduction Preview */}
-          {monthlyPreview > 0 && (
-            <div className="p-4 bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200 rounded-xl">
-              <div className="flex items-center gap-2 mb-2">
-                <CreditCard className="h-4 w-4 text-indigo-600" />
-                <span className="text-sm font-semibold text-indigo-800">Repayment Plan Summary</span>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-indigo-500 mb-0.5">Monthly Deduction</p>
-                  <p className="text-xl font-bold text-indigo-600">{formatCurrency(monthlyPreview)}<span className="text-sm font-normal text-indigo-400"> /mo</span></p>
-                </div>
-                <div>
-                  <p className="text-xs text-indigo-500 mb-0.5">First Deduction In</p>
-                  <p className="text-xl font-bold text-indigo-600">{firstDeduction || '—'}</p>
-                </div>
-              </div>
-              <p className="text-xs text-indigo-500 mt-2">
-                {formatCurrency(form.amount)} over {form.repayment_months} month{parseInt(form.repayment_months) !== 1 ? 's' : ''}
-                — auto-deducted from payroll each month
-              </p>
-            </div>
-          )}
+          {/* Live preview */}
+          <aside className="a-surface2 a-line a-track border-t p-6 lg:overflow-y-auto lg:border-l lg:border-t-0">
+            <p className="kpi-label">Repayment plan</p>
+            <p className="a-ink mt-1 text-3xl font-extrabold tracking-tight">{monthlyPreview > 0 ? formatCurrency(monthlyPreview) : "—"}</p>
+            <p className="a-muted text-xs">per month, deducted from payroll</p>
 
-          {/* Notes */}
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Notes</label>
-            <textarea placeholder="Additional details or terms…" value={form.notes}
-              onChange={e => setForm({ ...form, notes: e.target.value })}
-              className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 resize-none text-sm" rows="2" />
-          </div>
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div><dt className="a-faint text-xs">First deduction</dt><dd className="a-ink font-bold">{firstDeduction || "—"}</dd></div>
+              <div><dt className="a-faint text-xs">Last deduction</dt><dd className="a-ink font-bold">{preview.length ? preview[preview.length - 1].label : "—"}</dd></div>
+            </dl>
 
-          {/* Installments Preview (read-only) */}
-          {advance.installments && advance.installments.length > 0 && (
-            <div>
-              <h3 className="font-bold text-slate-700 mb-2 flex items-center gap-2 text-sm">
-                <Calendar className="h-4 w-4 text-indigo-600" />
-                Current Installments ({advance.installments.length})
-                {!hasDeductions && <span className="text-xs font-normal text-amber-600">(will be regenerated on save)</span>}
-              </h3>
-              <div className="border border-slate-200 rounded-xl overflow-hidden max-h-40 overflow-y-auto">
-                <table className="w-full">
-                  <thead className="bg-slate-100 sticky top-0">
-                    <tr>
-                      {["#", "Month", "Amount", "Status"].map(h => (
-                        <th key={h} className="px-3 py-2 text-left text-xs font-bold text-slate-700 uppercase">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {advance.installments.map((inst) => (
-                      <tr key={inst.id} className={`${inst.status === 'deducted' ? 'bg-emerald-50/50' : inst.status === 'skipped' ? 'bg-slate-50 opacity-50' : ''}`}>
-                        <td className="px-3 py-2 text-xs text-slate-600">{inst.installment_no}</td>
-                        <td className="px-3 py-2 text-xs font-medium text-slate-800">{MONTH_NAMES[inst.month]} {inst.year}</td>
-                        <td className="px-3 py-2 text-xs font-semibold text-slate-700">{formatCurrency(inst.amount)}</td>
-                        <td className="px-3 py-2">
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${
-                            inst.status === 'deducted' ? 'bg-emerald-100 text-emerald-700' :
-                            inst.status === 'skipped' ? 'bg-slate-100 text-slate-500' :
-                            'bg-amber-100 text-amber-700'
-                          }`}>
-                            {inst.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+            <p className="a-muted mb-2 mt-5 text-xs font-semibold">
+              {hasDeductions ? "Current schedule (locked)" : `Schedule${preview.length ? ` · ${preview.length} installments` : ""}`}
+            </p>
+            {hasDeductions ? (
+              <Timeline installments={advance.installments} advanceStatus={advance.status} />
+            ) : preview.length === 0 ? (
+              <p className="a-faint text-sm">Enter an amount, months and a start to preview the schedule.</p>
+            ) : (
+              <ol className="grid grid-cols-2 gap-1.5">
+                {preview.map((p) => (
+                  <li key={p.n} className="a-surface a-line flex items-center justify-between rounded-md border px-2 py-1.5 text-xs">
+                    <span className="a-faint font-semibold">#{p.n}</span>
+                    <span className="a-ink font-semibold">{p.label}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </aside>
+        </div>
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 py-3 border border-slate-300 text-gray-700 font-semibold rounded-xl hover:bg-slate-50 transition">Cancel</button>
-            <button type="submit" disabled={saving}
-              className="flex-1 py-3 bg-gradient-to-r from-indigo-600 to-indigo-700 text-white font-semibold rounded-xl hover:from-indigo-700 hover:to-indigo-800 transition shadow-lg disabled:opacity-60">
-              {saving ? "Saving…" : "Save Changes"}
-            </button>
-          </div>
-        </form>
+        <footer className="a-line a-surface2 flex justify-end gap-2 border-t px-6 py-3">
+          <button type="button" onClick={requestClose} disabled={saving} className="a-btn">Cancel</button>
+          <button type="submit" form={formId} disabled={saving} className="a-btn a-btn-primary">
+            {saving && <Loader2 size={15} className="animate-spin" />}
+            {saving ? (isEdit ? "Saving…" : "Creating…") : (isEdit ? "Save changes" : "Create advance / loan")}
+          </button>
+        </footer>
       </div>
     </div>
   );

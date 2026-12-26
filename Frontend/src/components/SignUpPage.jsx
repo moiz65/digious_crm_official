@@ -1,6 +1,129 @@
+import React, { useState, useEffect, useRef } from 'react';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import {
+  Eye, EyeOff, Sun, Moon, Loader2, AlertCircle, Check, Circle,
+  Shield, Users, BarChart3, Briefcase, Code2, Palette
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import DforDigious from '../../src/DforDigious.png';
+
+/* ---------- Theme: same behaviour and storage key as the login page ---------- */
+const getInitialTheme = () => {
+  try {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // Storage can be blocked; fall back to the system setting
+  }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
+const useTheme = () => {
+  const [theme, setTheme] = useState(getInitialTheme);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', theme === 'dark');
+    root.style.colorScheme = theme;
+  }, [theme]);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      // The choice still applies for this visit
+    }
+  };
+
+  return [theme, toggleTheme];
+};
+
+/* ---------- Static content ---------- */
+const roles = [
+  { value: 'admin', label: 'Administrator', description: 'Full system access and management', Icon: Shield },
+  { value: 'hr', label: 'HR Manager', description: 'Employee management and reporting', Icon: Users },
+  { value: 'manager', label: 'Team Manager', description: 'Team and project management', Icon: BarChart3 },
+  { value: 'salesagent', label: 'Sales Agent', description: 'Client management and sales', Icon: Briefcase },
+  { value: 'developer', label: 'Developer', description: 'Technical development team', Icon: Code2 },
+  { value: 'designer', label: 'Designer', description: 'Creative and UI/UX design', Icon: Palette }
+];
+
+const departments = [
+  'Production & Development',
+  'Product Design',
+  'Digital Marketing',
+  'Sales & Business Development',
+  'Human Resources',
+  'Project Management',
+  'Quality Assurance',
+  'Content Strategy',
+  'SEO & SEM',
+  'Social Media Management',
+  'Client Services',
+  'Operations'
+];
+
+const steps = [
+  { title: 'Personal', heading: 'Personal information', intro: 'Start with your name and work email.' },
+  { title: 'Work', heading: 'Employment details', intro: 'Tell us your employee ID and department.' },
+  { title: 'Security', heading: 'Account security', intro: 'Create a password for your account.' },
+  { title: 'Role', heading: 'Select your role', intro: 'Choose the role that matches your position.' }
+];
+
+const passwordRules = [
+  { label: 'At least 8 characters', test: (p) => p.length >= 8 },
+  { label: 'One lowercase letter', test: (p) => /[a-z]/.test(p) },
+  { label: 'One uppercase letter', test: (p) => /[A-Z]/.test(p) },
+  { label: 'One number', test: (p) => /\d/.test(p) }
+];
+
+const strengthLevels = [
+  { label: 'Very weak', bar: 'bg-red-500' },
+  { label: 'Weak', bar: 'bg-orange-500' },
+  { label: 'Fair', bar: 'bg-amber-400' },
+  { label: 'Good', bar: 'bg-[#349dff]' },
+  { label: 'Strong', bar: 'bg-emerald-500' }
+];
+
+const getPasswordStrength = (password) => {
+  const score = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((rule) => rule.test(password)).length
+    + (password.length >= 8 ? 1 : 0);
+  return { score, ...strengthLevels[Math.max(score - 1, 0)] };
+};
+
+/* ---------- Shared styles and form pieces ---------- */
+const inputClass = (hasError) =>
+  `block w-full h-12 rounded-lg border px-4 text-base transition-colors
+   bg-white text-slate-900 placeholder:text-slate-400
+   dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500
+   dark:autofill:shadow-[inset_0_0_0_1000px_#0b1220] dark:autofill:[-webkit-text-fill-color:#f1f5f9]
+   focus:outline-none focus:ring-4 ${
+     hasError
+       ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
+       : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-[#349dff] dark:focus:border-[#349dff] focus:ring-[#349dff]/20'
+   }`;
+
+const linkClass =
+  'rounded font-medium text-[#1670c9] dark:text-[#6bb8ff] hover:underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#349dff]';
+
+const FieldError = ({ id, message }) =>
+  message ? (
+    <p id={id} className="mt-1.5 text-sm text-red-600 dark:text-red-400">{message}</p>
+  ) : null;
+
+const Field = ({ name, label, error, hint, children }) => (
+  <div>
+    <label htmlFor={name} className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
+      {label}
+    </label>
+    {children}
+    <FieldError id={`${name}-error`} message={error} />
+    {!error && hint && <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{hint}</p>}
+  </div>
+);
 import { endpoints } from '../config/api';
 
 const DEFAULT_ALLOWED_DOMAINS = ['digioussolutions.com', 'digious.com'];
@@ -22,8 +145,20 @@ const SignUpPage = () => {
 
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [theme, toggleTheme] = useTheme();
   const [allowedDomains, setAllowedDomains] = useState(DEFAULT_ALLOWED_DOMAINS);
   const navigate = useNavigate();
+  const headingRef = useRef(null);
+  const previousStep = useRef(1);
+
+  // Move focus to the new heading when the step changes
+  useEffect(() => {
+    if (previousStep.current !== currentStep) {
+      headingRef.current?.focus({ preventScroll: true });
+      previousStep.current = currentStep;
+    }
+  }, [currentStep]);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,7 +184,7 @@ const SignUpPage = () => {
       ...prev,
       [name]: type === 'checkbox' ? checked : value
     }));
-    
+
     // Clear error when user starts typing
     if (errors[name]) {
       setErrors(prev => ({
@@ -79,6 +214,8 @@ const SignUpPage = () => {
         newErrors.email = 'Email is required';
       } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
         newErrors.email = 'Please enter a valid email address';
+      } else if (!formData.email.toLowerCase().endsWith('@digious.com')) {
+        newErrors.email = 'Please use your Digious Solutions email';
       } else if (
         !allowedDomains.some((domain) =>
           formData.email.trim().toLowerCase().endsWith(`@${domain}`)
@@ -93,7 +230,7 @@ const SignUpPage = () => {
     if (step === 2) {
       if (!formData.employeeId.trim()) {
         newErrors.employeeId = 'Employee ID is required';
-      } else if (!/^DIG\d{3,}$/.test(formData.employeeId.toUpperCase())) {
+      } else if (!/^DIG\d{3,}$/.test(formData.employeeId.trim().toUpperCase())) {
         newErrors.employeeId = 'Employee ID should be in format DIG001';
       }
 
@@ -130,43 +267,51 @@ const SignUpPage = () => {
     return newErrors;
   };
 
+  const goToStep = (step) => {
+    setCurrentStep(step);
+    setErrors({});
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleNext = () => {
     const newErrors = validateStep(currentStep);
     if (Object.keys(newErrors).length === 0) {
-      setCurrentStep(prev => prev + 1);
-      setErrors({});
-      // Scroll to top when moving to next step
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      goToStep(currentStep + 1);
     } else {
       setErrors(newErrors);
     }
   };
 
-  const handleBack = () => {
-    setCurrentStep(prev => prev - 1);
-    setErrors({});
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // Pressing Enter on steps 1-3 continues to the next step
+    if (currentStep < steps.length) {
+      handleNext();
+      return;
+    }
+
     const newErrors = validateStep(4);
-    
+
     if (Object.keys(newErrors).length === 0) {
       setIsSubmitting(true);
-      
+
       // Simulate API call
       try {
         await new Promise(resolve => setTimeout(resolve, 2000));
-        
+
+        // Passwords are left out of the user object
+        const { password, confirmPassword, ...profile } = formData;
+
         // Create user object
         const newUser = {
-          ...formData,
+          ...profile,
+          employeeId: profile.employeeId.trim().toUpperCase(),
           id: Date.now(),
           createdAt: new Date().toISOString(),
           avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.firstName + ' ' + formData.lastName)}&background=349dff&color=fff`
         };
-        
+
         // Login through AuthContext with the selected role
         login({
           email: formData.email,
@@ -174,10 +319,10 @@ const SignUpPage = () => {
           role: formData.userRole,
           ...newUser
         }, formData.userRole);
-        
+
         // Success animation delay and navigate based on role
         setTimeout(() => {
-          switch(formData.userRole) {
+          switch (formData.userRole) {
             case 'admin':
               navigate('/admin/dashboard');
               break;
@@ -191,7 +336,7 @@ const SignUpPage = () => {
               navigate('/login');
           }
         }, 500);
-        
+
       } catch (error) {
         setErrors({ submit: 'Registration failed. Please try again.' });
       } finally {
@@ -202,72 +347,70 @@ const SignUpPage = () => {
     }
   };
 
-  const roles = [
-    { value: 'admin', label: 'Administrator', description: 'Full system access and management', icon: '⚙️', color: 'from-purple-500 to-pink-500' },
-    { value: 'hr', label: 'HR Manager', description: 'Employee management and reporting', icon: '👥', color: 'from-green-500 to-teal-500' },
-    { value: 'manager', label: 'Team Manager', description: 'Team and project management', icon: '📊', color: 'from-blue-500 to-cyan-500' },
-    { value: 'salesagent', label: 'Sales Agent', description: 'Client management and sales', icon: '💼', color: 'from-orange-500 to-red-500' },
-    { value: 'developer', label: 'Developer', description: 'Technical development team', icon: '💻', color: 'from-gray-600 to-gray-800' },
-    { value: 'designer', label: 'Designer', description: 'Creative and UI/UX design', icon: '🎨', color: 'from-pink-500 to-rose-500' }
-  ];
+  const a11y = (name) => ({
+    'aria-invalid': !!errors[name],
+    'aria-describedby': errors[name] ? `${name}-error` : undefined
+  });
 
-  const departments = [
-    'Production & Development',
-    'Product Design',
-    'Digital Marketing',
-    'Sales & Business Development',
-    'Human Resources',
-    'Project Management',
-    'Quality Assurance',
-    'Content Strategy',
-    'SEO & SEM',
-    'Social Media Management',
-    'Client Services',
-    'Operations'
-  ];
+  const textField = (name, label, props = {}, hint) => (
+    <Field name={name} label={label} error={errors[name]} hint={hint}>
+      <input
+        id={name}
+        name={name}
+        type="text"
+        value={formData[name]}
+        onChange={handleChange}
+        {...a11y(name)}
+        {...props}
+        className={`${inputClass(errors[name])} ${props.className || ''}`}
+      />
+    </Field>
+  );
 
-  const steps = [
-    { number: 1, title: 'Personal', description: 'Your Info', icon: '👤' },
-    { number: 2, title: 'Work', description: 'Employment details', icon: '🏢' },
-    { number: 3, title: 'Security', description: 'Account protection', icon: '🔒' },
-    { number: 4, title: 'Role', description: 'Your position', icon: '🎯' }
-  ];
+  const passwordField = (name, label, placeholder) => (
+    <Field name={name} label={label} error={errors[name]}>
+      <div className="relative">
+        <input
+          id={name}
+          name={name}
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="new-password"
+          value={formData[name]}
+          onChange={handleChange}
+          {...a11y(name)}
+          className={`${inputClass(errors[name])} pr-12`}
+          placeholder={placeholder}
+        />
+        <button
+          type="button"
+          onClick={() => setShowPassword(!showPassword)}
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 grid h-9 w-9 place-items-center rounded-md text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#349dff]"
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
+        >
+          {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+        </button>
+      </div>
+    </Field>
+  );
 
-  const getPasswordStrength = (password) => {
-    if (!password) return { strength: 0, label: '', color: '' };
-    
-    let strength = 0;
-    if (password.length >= 8) strength += 1;
-    if (/[a-z]/.test(password)) strength += 1;
-    if (/[A-Z]/.test(password)) strength += 1;
-    if (/[0-9]/.test(password)) strength += 1;
-    if (/[^A-Za-z0-9]/.test(password)) strength += 1;
-    
-    const strengths = [
-      { label: 'Very Weak', color: 'bg-red-500' },
-      { label: 'Weak', color: 'bg-orange-500' },
-      { label: 'Fair', color: 'bg-yellow-500' },
-      { label: 'Good', color: 'bg-blue-500' },
-      { label: 'Strong', color: 'bg-green-500' }
-    ];
-    
-    return strengths[strength - 1] || { label: '', color: '' };
-  };
-
-  const passwordStrength = getPasswordStrength(formData.password);
+  const strength = getPasswordStrength(formData.password);
 
   const renderStepContent = () => {
     switch (currentStep) {
       case 1:
         return (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="text-center mb-8">
-              <div className="w-16 h-16 bg-gradient-to-r from-[#349dff] to-[#1e87e6] rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                <span className="text-2xl text-white">👤</span>
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">Personal Information</h3>
-              <p className="text-gray-600">Let's start with your basic details</p>
+          <>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              {textField('firstName', 'First name', { autoComplete: 'given-name', placeholder: 'First name' })}
+              {textField('lastName', 'Last name', { autoComplete: 'family-name', placeholder: 'Last name' })}
             </div>
+            {textField(
+              'email',
+              'Work email',
+              { type: 'email', autoComplete: 'email', placeholder: 'your.name@digious.com' },
+              'Use your official Digious Solutions email address.'
+            )}
+          </>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
@@ -346,260 +489,137 @@ const SignUpPage = () => {
 
       case 2:
         return (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="text-center mb-8">
-              <div className="w-16 h-16 bg-gradient-to-r from-[#349dff] to-[#1e87e6] rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                <span className="text-2xl text-white">🏢</span>
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">Employment Details</h3>
-              <p className="text-gray-600">Your Digious Solutions information</p>
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="employeeId" className="block text-sm font-medium text-gray-700">
-                Employee ID *
-              </label>
-              <input
-                id="employeeId"
-                name="employeeId"
-                type="text"
-                value={formData.employeeId}
-                onChange={handleChange}
-                className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 uppercase ${
-                  errors.employeeId 
-                    ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                    : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                }`}
-                placeholder="DIG001"
-              />
-              {errors.employeeId && (
-                <p className="text-sm text-red-600 animate-shake">{errors.employeeId}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="department" className="block text-sm font-medium text-gray-700">
-                Department *
-              </label>
+          <>
+            {textField('employeeId', 'Employee ID', {
+              placeholder: 'DIG001',
+              autoComplete: 'off',
+              className: 'uppercase tabular-nums'
+            })}
+            <Field name="department" label="Department" error={errors.department}>
               <select
                 id="department"
                 name="department"
                 value={formData.department}
                 onChange={handleChange}
-                className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 ${
-                  errors.department 
-                    ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                    : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                }`}
+                {...a11y('department')}
+                className={`${inputClass(errors.department)} dark:bg-slate-950`}
               >
                 <option value="">Select your department</option>
                 {departments.map(dept => (
-                  <option key={dept} value={dept} className="py-2">{dept}</option>
+                  <option key={dept} value={dept}>{dept}</option>
                 ))}
               </select>
-              {errors.department && (
-                <p className="text-sm text-red-600 animate-shake">{errors.department}</p>
-              )}
-            </div>
-          </div>
+            </Field>
+          </>
         );
 
       case 3:
         return (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="text-center mb-8">
-              <div className="w-16 h-16 bg-gradient-to-r from-[#349dff] to-[#1e87e6] rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                <span className="text-2xl text-white">🔒</span>
+          <>
+            {passwordField('password', 'Password', 'Create a strong password')}
+
+            <div className="space-y-3">
+              <div className="flex gap-1.5" aria-hidden="true">
+                {strengthLevels.map((level, i) => (
+                  <span
+                    key={level.label}
+                    className={`h-1.5 flex-1 rounded-full transition-colors ${
+                      i < strength.score ? strength.bar : 'bg-slate-200 dark:bg-slate-800'
+                    }`}
+                  />
+                ))}
               </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">Account Security</h3>
-              <p className="text-gray-600">Create a strong password to protect your account</p>
+              <p aria-live="polite" className="text-sm text-slate-600 dark:text-slate-400">
+                {formData.password ? `Password strength: ${strength.label}` : 'Your password needs:'}
+              </p>
+              <ul className="grid gap-2 text-sm sm:grid-cols-2">
+                {passwordRules.map((rule) => {
+                  const met = rule.test(formData.password);
+                  return (
+                    <li
+                      key={rule.label}
+                      className={`flex items-center gap-2 ${
+                        met ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {met ? <Check className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
+                      {rule.label}
+                      <span className="sr-only">{met ? '(met)' : '(not met)'}</span>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label htmlFor="password" className="block text-sm font-medium text-gray-700">
-                  Password *
-                </label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 ${
-                    errors.password 
-                      ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                      : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                  }`}
-                  placeholder="Create a strong password"
-                />
-                {formData.password && (
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-gray-600">Password strength:</span>
-                      <span className={`font-medium ${passwordStrength.color.replace('bg-', 'text-')}`}>
-                        {passwordStrength.label}
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div 
-                        className={`h-2 rounded-full transition-all duration-500 ${passwordStrength.color}`}
-                        style={{ width: `${(formData.password.length > 0 ? passwordStrength.strength : 0) * 20}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                )}
-                {errors.password && (
-                  <p className="text-sm text-red-600 animate-shake">{errors.password}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
-                  Confirm Password *
-                </label>
-                <input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type="password"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 ${
-                    errors.confirmPassword 
-                      ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                      : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                  }`}
-                  placeholder="Re-enter your password"
-                />
-                {errors.confirmPassword && (
-                  <p className="text-sm text-red-600 animate-shake">{errors.confirmPassword}</p>
-                )}
-              </div>
-
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-                <h4 className="text-sm font-semibold text-blue-900 mb-2 flex items-center">
-                  <span className="text-blue-500 mr-2">💡</span>
-                  Password Requirements
-                </h4>
-                <ul className="text-xs text-blue-700 space-y-1">
-                  <li className="flex items-center">
-                    <span className={`w-2 h-2 rounded-full mr-2 ${formData.password.length >= 8 ? 'bg-green-400' : 'bg-blue-300'}`}></span>
-                    At least 8 characters long
-                  </li>
-                  <li className="flex items-center">
-                    <span className={`w-2 h-2 rounded-full mr-2 ${/(?=.*[a-z])/.test(formData.password) ? 'bg-green-400' : 'bg-blue-300'}`}></span>
-                    One lowercase letter
-                  </li>
-                  <li className="flex items-center">
-                    <span className={`w-2 h-2 rounded-full mr-2 ${/(?=.*[A-Z])/.test(formData.password) ? 'bg-green-400' : 'bg-blue-300'}`}></span>
-                    One uppercase letter
-                  </li>
-                  <li className="flex items-center">
-                    <span className={`w-2 h-2 rounded-full mr-2 ${/(?=.*\d)/.test(formData.password) ? 'bg-green-400' : 'bg-blue-300'}`}></span>
-                    One number
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
+            {passwordField('confirmPassword', 'Confirm password', 'Re-enter your password')}
+          </>
         );
 
       case 4:
         return (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="text-center mb-8">
-              <div className="w-16 h-16 bg-gradient-to-r from-[#349dff] to-[#1e87e6] rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                <span className="text-2xl text-white">🎯</span>
+          <>
+            <fieldset aria-describedby={errors.userRole ? 'userRole-error' : undefined}>
+              <legend className="sr-only">Role</legend>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {roles.map(({ value, label, description, Icon }) => {
+                  const selected = formData.userRole === value;
+                  return (
+                    <label
+                      key={value}
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors focus-within:ring-4 focus-within:ring-[#349dff]/30 ${
+                        selected
+                          ? 'border-[#349dff] bg-blue-50 dark:bg-[#349dff]/10'
+                          : 'border-slate-200 hover:border-slate-400 dark:border-slate-800 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="userRole"
+                        value={value}
+                        checked={selected}
+                        onChange={handleChange}
+                        className="sr-only"
+                      />
+                      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${selected ? 'text-[#1670c9] dark:text-[#6bb8ff]' : 'text-slate-400'}`} />
+                      <span className="flex-1">
+                        <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{label}</span>
+                        <span className="mt-0.5 block text-sm leading-snug text-slate-600 dark:text-slate-400">{description}</span>
+                      </span>
+                      <Check className={`h-4 w-4 shrink-0 text-[#1670c9] dark:text-[#6bb8ff] ${selected ? '' : 'invisible'}`} />
+                    </label>
+                  );
+                })}
               </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">Select Your Role</h3>
-              <p className="text-gray-600">Choose how you'll contribute to Digious Solutions</p>
-            </div>
+              <FieldError id="userRole-error" message={errors.userRole} />
+            </fieldset>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {roles.map(role => (
-                <label
-                  key={role.value}
-                  className={`relative p-4 border-2 rounded-xl cursor-pointer transition-all duration-300 transform hover:scale-105 group ${
-                    formData.userRole === role.value
-                      ? 'border-[#349dff] bg-blue-50 shadow-lg shadow-blue-100 scale-105'
-                      : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="userRole"
-                    value={role.value}
-                    checked={formData.userRole === role.value}
-                    onChange={handleChange}
-                    className="sr-only"
-                  />
-                  <div className="flex items-start space-x-3">
-                    <div className={`w-12 h-12 bg-gradient-to-r ${role.color} rounded-lg flex items-center justify-center text-white text-lg flex-shrink-0`}>
-                      {role.icon}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="text-base font-semibold text-gray-900 group-hover:text-gray-800">
-                          {role.label}
-                        </span>
-                        {formData.userRole === role.value && (
-                          <div className="w-3 h-3 bg-[#349dff] rounded-full animate-ping"></div>
-                        )}
-                      </div>
-                      <p className="text-sm text-gray-600 mt-1 leading-tight">
-                        {role.description}
-                      </p>
-                    </div>
-                  </div>
-                  {formData.userRole === role.value && (
-                    <div className="absolute -top-2 -right-2 w-6 h-6 bg-[#349dff] rounded-full flex items-center justify-center">
-                      <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
-                    </div>
-                  )}
+            <div>
+              <div className="flex items-start gap-3">
+                <input
+                  id="agreeToTerms"
+                  name="agreeToTerms"
+                  type="checkbox"
+                  checked={formData.agreeToTerms}
+                  onChange={handleChange}
+                  {...a11y('agreeToTerms')}
+                  className="mt-1 h-4 w-4 shrink-0 rounded accent-[#1670c9]"
+                />
+                <label htmlFor="agreeToTerms" className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  I agree to the <a href="#" className={linkClass}>Terms of Service</a> and{' '}
+                  <a href="#" className={linkClass}>Privacy Policy</a> of Digious Solutions. I understand that my
+                  account will be subject to company policies and procedures.
                 </label>
-              ))}
-            </div>
-            {errors.userRole && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl animate-shake">
-                <p className="text-sm text-red-600 text-center">{errors.userRole}</p>
               </div>
-            )}
-
-            <div className="flex items-start space-x-3 p-4 bg-gray-50 rounded-xl border border-gray-200 mt-6">
-              <input
-                id="agreeToTerms"
-                name="agreeToTerms"
-                type="checkbox"
-                checked={formData.agreeToTerms}
-                onChange={handleChange}
-                className="mt-1 h-5 w-5 text-[#349dff] focus:ring-[#349dff] border-gray-300 rounded transition duration-200"
-              />
-              <label htmlFor="agreeToTerms" className="block text-sm text-gray-700 leading-relaxed">
-                I agree to the{' '}
-                <a href="#" className="font-medium text-[#349dff] hover:text-[#1e87e6] transition duration-200 underline">
-                  Terms of Service
-                </a>{' '}
-                and{' '}
-                <a href="#" className="font-medium text-[#349dff] hover:text-[#1e87e6] transition duration-200 underline">
-                  Privacy Policy
-                </a>{' '}
-                of Digious Solutions. I understand that my account will be subject to company policies and procedures.
-              </label>
+              <FieldError id="agreeToTerms-error" message={errors.agreeToTerms} />
             </div>
-            {errors.agreeToTerms && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl animate-shake">
-                <p className="text-sm text-red-600 text-center">{errors.agreeToTerms}</p>
-              </div>
-            )}
 
             {errors.submit && (
-              <div className="p-4 bg-red-50 border border-red-200 rounded-xl animate-shake">
-                <p className="text-sm text-red-600 text-center">{errors.submit}</p>
+              <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>{errors.submit}</p>
               </div>
             )}
-          </div>
+          </>
         );
 
       default:
@@ -607,192 +627,132 @@ const SignUpPage = () => {
     }
   };
 
+  const step = steps[currentStep - 1];
+  const isLastStep = currentStep === steps.length;
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute top-10 left-10 w-72 h-72 bg-[#349dff] rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-float"></div>
-        <div className="absolute top-40 right-20 w-96 h-96 bg-[#5ab1ff] rounded-full mix-blend-multiply filter blur-3xl opacity-15 animate-float animation-delay-2000"></div>
-        <div className="absolute bottom-20 left-1/3 w-80 h-80 bg-[#8ac8ff] rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-float animation-delay-4000"></div>
-      </div>
+    <div className="min-h-screen grid lg:grid-cols-[0.8fr_1.2fr] bg-white dark:bg-[#0b1220] transition-colors duration-300">
+      {/* Brand panel with step list (desktop) */}
+      <aside className="hidden lg:flex flex-col justify-between m-3 rounded-3xl p-12 bg-[#0f5fae] dark:bg-[#0d2a4d]">
+        <p className="text-xl font-semibold text-white">Digious Solutions</p>
 
-      {/* Main Card */}
-      <div className="max-w-4xl w-full bg-white/80 backdrop-blur-sm rounded-3xl shadow-2xl border border-white/20 relative z-10 overflow-hidden">
-        {/* Header Section */}
-        <div className="p-8 border-b border-gray-100 bg-gradient-to-r from-white to-blue-50/50">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-gradient-to-r from-[#349dff] to-[#1e87e6] rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-              </div>
-              <div>
-                <h1 className="text-3xl font-bold bg-gradient-to-r from-[#349dff] to-[#1e87e6] bg-clip-text text-transparent">
-                  Digious CRM
-                </h1>
-                <p className="text-gray-600 text-sm">Join our team workspace</p>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="inline-flex items-center px-4 py-2 rounded-full bg-blue-100 border border-blue-200">
-                <div className="w-2 h-2 bg-[#349dff] rounded-full mr-2 animate-pulse"></div>
-                <span className="text-blue-700 text-sm font-medium">Step {currentStep} of 4</span>
-              </div>
-            </div>
-          </div>
+        <ol>
+          {steps.map((item, index) => {
+            const number = index + 1;
+            const done = currentStep > number;
+            const active = currentStep === number;
+            return (
+              <li key={item.title} aria-current={active ? 'step' : undefined} className="relative flex gap-4 pb-10 last:pb-0">
+                {number < steps.length && (
+                  <span className={`absolute left-5 top-10 h-[calc(100%-2.5rem)] w-px ${done ? 'bg-white' : 'bg-white/25'}`} />
+                )}
+                <span
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors ${
+                    done || active ? 'bg-white text-[#0f5fae]' : 'border border-white/40 text-blue-100'
+                  } ${active ? 'ring-4 ring-white/25' : ''}`}
+                >
+                  {done ? <Check className="h-5 w-5" /> : number}
+                </span>
+                <span className="pt-2">
+                  <span className={`block leading-6 ${active ? 'text-xl font-semibold text-white' : 'text-base text-blue-100'}`}>
+                    {item.title}
+                  </span>
+                  {done && <span className="sr-only">(completed)</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
 
-          {/* Progress Steps */}
-          <div className="mt-6">
-            <div className="flex items-center justify-between">
-              {steps.map((step, index) => (
-                <div key={step.number} className="flex items-center flex-1">
-                  <div className="flex flex-col items-center flex-1">
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all duration-500 transform ${
-                      currentStep >= step.number
-                        ? 'bg-gradient-to-r from-[#349dff] to-[#1e87e6] border-transparent text-white shadow-lg shadow-blue-200 scale-110'
-                        : 'bg-white border-gray-300 text-gray-400'
-                    }`}>
-                      {currentStep > step.number ? (
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                      ) : (
-                        <span className="text-sm font-semibold">{step.icon}</span>
-                      )}
-                    </div>
-                    <div className="mt-3 text-center">
-                      <div className={`text-sm font-medium transition-all duration-300 ${
-                        currentStep >= step.number ? 'text-gray-900' : 'text-gray-500'
-                      }`}>
-                        {step.title}
-                      </div>
-                      <div className={`text-xs transition-all duration-300 ${
-                        currentStep >= step.number ? 'text-gray-600' : 'text-gray-400'
-                      }`}>
-                        {step.description}
-                      </div>
-                    </div>
-                  </div>
-                  {index < steps.length - 1 && (
-                    <div className={`flex-1 h-1 mx-4 transition-all duration-500 ${
-                      currentStep > step.number 
-                        ? 'bg-gradient-to-r from-[#349dff] to-[#1e87e6]' 
-                        : 'bg-gray-200'
-                    }`} />
-                  )}
-                </div>
-              ))}
-            </div>
+        <p className="max-w-sm leading-relaxed text-blue-100">
+          Join the team workspace using your Digious email and employee ID.
+        </p>
+      </aside>
+
+      {/* Form side */}
+      <main className="flex min-h-screen lg:min-h-0 flex-col px-6 py-6 sm:px-10">
+        <div className="flex items-center justify-between">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-white p-1.5 ring-1 ring-slate-200 dark:ring-white/10">
+            <img src={DforDigious} alt="Digious" className="max-h-full max-w-full object-contain" />
           </div>
+          {/* <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#349dff] transition-colors"
+          >
+            {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button> */}
         </div>
 
-        <div className="p-8">
-          <form onSubmit={handleSubmit}>
-            {renderStepContent()}
+        <div className="flex flex-1 items-center justify-center py-10">
+          <div className="w-full max-w-lg">
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              Step {currentStep} of {steps.length}
+            </p>
 
-            {/* Navigation Buttons */}
-            <div className="flex justify-between items-center mt-8 pt-6 border-t border-gray-100">
-              <button
-                type="button"
-                onClick={handleBack}
-                className={`flex items-center px-6 py-3 border rounded-xl font-medium transition-all duration-300 transform hover:scale-105 ${
-                  currentStep === 1 
-                    ? 'opacity-50 cursor-not-allowed border-gray-300 text-gray-400 bg-gray-100' 
-                    : 'border-gray-300 text-gray-700 bg-white hover:border-gray-400 hover:bg-gray-50 hover:shadow-lg'
-                }`}
-                disabled={currentStep === 1}
-              >
-                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                Back
-              </button>
+            {/* Progress bar replaces the side list on small screens */}
+            <div className="mt-2 flex gap-1.5 lg:hidden" aria-hidden="true">
+              {steps.map((item, index) => (
+                <span
+                  key={item.title}
+                  className={`h-1.5 flex-1 rounded-full ${index < currentStep ? 'bg-[#349dff]' : 'bg-slate-200 dark:bg-slate-800'}`}
+                />
+              ))}
+            </div>
 
-              {currentStep < 4 ? (
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="flex items-center px-8 py-3 bg-gradient-to-r from-[#349dff] to-[#1e87e6] hover:from-[#1e87e6] hover:to-[#1674c4] text-white font-semibold rounded-xl transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
-                >
-                  Continue
-                  <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              ) : (
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="mt-4 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white focus:outline-none"
+            >
+              {step.heading}
+            </h1>
+            <p className="mt-2 text-slate-600 dark:text-slate-400">{step.intro}</p>
+
+            <form className="mt-8" onSubmit={handleSubmit} noValidate>
+              <div className="space-y-5">{renderStepContent()}</div>
+
+              <div className="mt-8 flex gap-3">
+                {currentStep > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => goToStep(currentStep - 1)}
+                    disabled={isSubmitting}
+                    className="h-12 rounded-lg border border-slate-300 px-6 font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#349dff]/40 disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
+                  >
+                    Back
+                  </button>
+                )}
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex items-center px-8 py-4 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold rounded-xl transition-all duration-300 transform hover:scale-105 shadow-2xl hover:shadow-3xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                  className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-[#1670c9] font-semibold text-white hover:bg-[#115fac] dark:bg-[#349dff] dark:text-[#06182c] dark:hover:bg-[#5ab1ff] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#349dff]/40 disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
                 >
                   {isSubmitting ? (
                     <>
-                      <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Creating Account...
+                      <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
+                      Creating account...
                     </>
+                  ) : isLastStep ? (
+                    'Create account'
                   ) : (
-                    <>
-                      Complete Registration
-                      <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                      </svg>
-                    </>
+                    'Continue'
                   )}
                 </button>
-              )}
-            </div>
-          </form>
+              </div>
+            </form>
 
-          {/* Footer */}
-          <div className="mt-8 text-center">
-            <p className="text-gray-600 text-sm">
-              Already part of our team?{' '}
-              <Link 
-                to="/login" 
-                className="font-semibold text-[#349dff] hover:text-[#1e87e6] transition duration-200 hover:underline"
-              >
-                Sign in to your workspace
-              </Link>
+            <p className="mt-8 text-center text-sm text-slate-600 dark:text-slate-400">
+              Already part of our team? <Link to="/login" className={linkClass}>Sign in</Link>
             </p>
           </div>
         </div>
-      </div>
 
-      {/* Custom Animations */}
-      <style jsx>{`
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          25% { transform: translateX(-5px); }
-          75% { transform: translateX(5px); }
-        }
-        @keyframes float {
-          0%, 100% { transform: translateY(0px) scale(1); }
-          50% { transform: translateY(-20px) scale(1.05); }
-        }
-        .animate-fadeIn {
-          animation: fadeIn 0.6s ease-out;
-        }
-        .animate-shake {
-          animation: shake 0.5s ease-in-out;
-        }
-        .animate-float {
-          animation: float 6s ease-in-out infinite;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-      `}</style>
+        <footer className="text-center text-sm text-slate-500 dark:text-slate-400">
+          © 2026 Digious Solutions. All rights reserved.
+        </footer>
+      </main>
     </div>
   );
 };

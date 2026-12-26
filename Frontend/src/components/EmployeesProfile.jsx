@@ -1,81 +1,97 @@
 // components/EmployeesProfile.jsx
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Users,
-  UserPlus,
   CheckCircle,
   XCircle,
-  Clock,
-  TrendingUp,
-  DollarSign,
-  ClipboardList,
-  Filter,
   Search,
-  MoreVertical,
   Edit,
-  Trash2,
   Eye,
   Plus,
   AlertCircle,
   ArrowLeft,
-  ChevronRight,
-  Home,
   BarChart3,
-  ArrowUpDown,
-  CheckSquare,
-  Square,
-  Calendar,
-  Briefcase,
-  ChevronDown,
   Download,
-  FileText,
   Target,
-  Palette,
-  Cpu,
-  Shield,
   Building,
   Award,
-  Star,
-  Zap,
-  Activity,
   RefreshCw,
   Mail,
   Phone,
-  Code,
-  Database,
-  Layers,
-  ExternalLink,
-  MessageSquare,
-  Globe,
-  MapPin,
   X,
   Save,
-  Tag,
-  PlusCircle,
-  MinusCircle,
-  User,
   Lock,
-  Key,
+  Trash2,
+  Copy,
+  Briefcase,
+  Calendar,
+  Database,
+  DollarSign,
+  ChevronLeft,
+  ChevronRight,
+  FilterX,
   Upload,
-  Image,
-  EyeOff,
-  CalendarDays,
-  GitBranch,
-  DollarSign as Dollar,
-  TrendingUp as Trending,
-  Bug,
-  Users as UsersIcon,
-  Palette as PaletteIcon,
-  Target as TargetIcon,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { useNavigate } from "react-router-dom";
 import { confirmDialog } from "../utils/confirm";
 import { endpoints } from "../config/api";
-import { format } from "date-fns";
-import { Copy } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useTheme, tokens } from "../utils/theme";
 import Employee_onboarding_compo from "../components/Employee_onboarding_compo";
+import { DashboardHeader } from "../components/DashboardComponents";
+
+/* ------------------------------------------------------------------ */
+/* Constants & helpers                                                 */
+/* ------------------------------------------------------------------ */
+
+const API_ROOT = process.env.REACT_APP_API_URL || "http://localhost:5000";
+const PAGE_SIZE = 25;
+const MAX_IMAGE_BYTES = 1024 * 1024; // 1 MB
+
+const SORT_OPTIONS = [
+  { value: "recent", label: "Recently added" },
+  { value: "name", label: "Name A–Z" },
+  { value: "code", label: "Employee ID" },
+  { value: "joined", label: "Joining date (newest)" },
+  { value: "department", label: "Department" },
+];
+
+const DEPARTMENTS = ["HR", "Sales", "Supporting Staff", "Production", "Digital Marketing", "Operations"];
+
+const DESIGNATIONS = [
+  "Internee", "Operations Manager", "Sr. Sales Executive", "HR Intern", "HR Manager", "Sales Executive",
+  "Business Unit Head", "Bidder", "Team Lead Sales", "Team Lead Development", "Production Manager",
+  "Sr. Graphics Designer", "Jr. Graphics Designer", "Animation Artist", "SEO Executive", "SEO Speacialist",
+  "Social Media Marketer", "Office Boy", "Support Staff", "Sr. Developer", "Jr.Developer",
+];
+
+const SUB_DEPARTMENTS = [
+  "Design - Sales", "Sales Team", "Bidding", "HR Operations", "Recruitment", "Development", "Graphics Design",
+  "Animation", "SEO", "Social Media", "Operations", "Support Staff", "Production", "Management",
+  "Digital Marketing", "Administration",
+];
+
+const getToken = () => localStorage.getItem("token") || localStorage.getItem("authToken") || "";
+const authHeaders = (json = true) => ({
+  ...(json ? { "Content-Type": "application/json" } : {}),
+  ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
+});
+
+const fetchJson = async (url, opts) => {
+  const res = await fetch(url, opts);
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* non-JSON body */
+  }
+  if (!res.ok) {
+    if (res.status === 401) throw new Error(data?.message || "Your session has expired. Please log in again.");
+    if (res.status === 403) throw new Error(data?.message || "You don't have permission to do that.");
+    throw new Error(data?.message || `Request failed (${res.status})`);
+  }
+  return data ?? {};
 // import {
 //   Phone,
 //   Copy,
@@ -97,2065 +113,1355 @@ const formatSalesAmount = (val) => {
   return `$${Math.round(val).toLocaleString()}`;
 };
 
+const num = (v) => Number(v) || 0;
+
+const parseDate = (value) => {
+  if (!value) return null;
+  if (typeof value === "string") {
+    const m = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T00:00:00)/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  }
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+const formatDate = (value, long = false) => {
+  const d = parseDate(value);
+  if (!d) return "—";
+  return d.toLocaleDateString(long ? "en-US" : "en-GB", {
+    day: long ? "numeric" : "2-digit",
+    month: long ? "long" : "short",
+    year: "numeric",
+  });
+};
+const toInputDate = (value) => {
+  const d = parseDate(value);
+  if (!d) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const localDateKey = () => toInputDate(new Date());
+
+const initialsOf = (name) =>
+  (name || "?")
+    .trim()
+    .split(/\s+/)
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "?";
+
+const orDash = (v) => (v !== null && v !== undefined && String(v).trim() !== "" ? v : "—");
+const formatMoney = (v, prefix) => `${prefix}${num(v).toLocaleString()}`;
+const telHref = (phone) => `tel:${String(phone || "").replace(/[^\d+]/g, "")}`;
+const employeeCodeOf = (e) => e.employeeCode || `EMP-${String(e.id).padStart(4, "0")}`;
+
+const csvCell = (v) => {
+  let s = String(v ?? "");
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+};
+const downloadCSV = (filename, rows) => {
+  const csv = `\uFEFF${rows.map((r) => r.map(csvCell).join(",")).join("\n")}`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  window.URL.revokeObjectURL(url);
+};
+
+const copyText = async (text, label) => {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    toast.success(`${label} copied to clipboard`);
+  } catch {
+    toast.error(`Couldn't copy ${label.toLowerCase()}`);
+  }
+};
+
+const normalizeEmployee = (emp) => ({
+  id: emp.id,
+  name: emp.name || "",
+  employeeCode: emp.employee_id || "",
+  email: emp.email || "",
+  phone: emp.phone || "",
+  address: emp.address || "",
+  cnic: emp.cnic || "",
+  role: emp.role || "",
+  designation: emp.designation || "",
+  department: emp.department || "",
+  subDepartment: emp.sub_department || "",
+  status: String(emp.status || "").toLowerCase() === "active" ? "active" : "inactive",
+  joinDate: emp.join_date || null,
+  photo: emp.profile_photo || emp.profile_picture || null,
+  baseSalary: num(emp.base_salary),
+  totalSalary: num(emp.total_salary),
+  allowances: Array.isArray(emp.allowances) ? emp.allowances : [],
+  resources: Array.isArray(emp.resources) ? emp.resources : [],
+  target: num(emp.sales_target),
+  achieved: num(emp.sales_achieved),
+  salesCount: parseInt(emp.sales_count, 10) || 0,
+});
+
+/* ------------------------------------------------------------------ */
+/* Theme                                                               */
+/* ------------------------------------------------------------------ */
+
+const pageExt = {
+  light: {
+    line: "border-[#DCE7F3]",
+    rowDivider: "border-[#E5EAF1]",
+    soft: "bg-[#F5F9FE]",
+    track: "bg-[#E3EDF8]",
+    input:
+      "bg-white border border-[#CBDAEA] text-[#10243C] placeholder:text-slate-400 outline-none focus:border-[#1670C9] focus:ring-2 focus:ring-[#1670C9]/20 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed read-only:bg-slate-100 read-only:text-slate-500",
+    thead: "bg-[#F5F9FE] text-slate-500",
+    rowHover: "hover:bg-[#F5F9FE]",
+    rowSelected: "bg-[#EAF2FB]",
+    seg: "bg-[#EAF2FB]",
+    segOn: "bg-white text-[#1670C9] shadow-sm",
+    segOff: "text-slate-500 hover:text-slate-800",
+    btnPrimary: "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-blue-500/25 hover:brightness-110",
+    btnGhost: "border border-[#CBDAEA] bg-white text-slate-700 hover:bg-[#F5F9FE]",
+    btnDanger: "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
+    btnGreen: "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+    errorBox: "border-rose-200 bg-rose-50 text-rose-700",
+    warnBox: "border-amber-200 bg-amber-50 text-amber-800",
+    infoBox: "border-sky-200 bg-sky-50 text-sky-800",
+    link: "text-[#1670C9] hover:underline",
+    focus: "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1670C9]",
+    series: { total: "#1670C9", active: "#059669", inactive: "#e11d48", dept: "#7c3aed", sales: "#059669", warn: "#f59e0b" },
+    pillOn: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    pillOff: "bg-rose-50 text-rose-700 ring-rose-600/20",
+    tags: [
+      "bg-blue-50 text-blue-700 ring-blue-600/20",
+      "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+      "bg-violet-50 text-violet-700 ring-violet-600/20",
+      "bg-orange-50 text-orange-700 ring-orange-600/20",
+      "bg-teal-50 text-teal-700 ring-teal-600/20",
+      "bg-pink-50 text-pink-700 ring-pink-600/20",
+    ],
+    tagGray: "bg-slate-100 text-slate-600 ring-slate-500/20",
+  },
+  dark: {
+    line: "border-white/[0.08]",
+    rowDivider: "border-[#2a2f3a]",
+    soft: "bg-white/[0.03]",
+    track: "bg-white/10",
+    input:
+      "bg-[#11151D] border border-white/10 text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 disabled:opacity-60 disabled:cursor-not-allowed read-only:opacity-70",
+    thead: "bg-[#1b2029] text-slate-400",
+    rowHover: "hover:bg-white/[0.04]",
+    rowSelected: "bg-white/[0.07]",
+    seg: "bg-white/[0.06]",
+    segOn: "bg-[#11151D] text-sky-300 shadow-sm",
+    segOff: "text-slate-400 hover:text-slate-100",
+    btnPrimary: "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-blue-500/25 hover:brightness-110",
+    btnGhost: "border border-white/10 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]",
+    btnDanger: "border border-rose-400/20 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20",
+    btnGreen: "border border-emerald-400/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
+    errorBox: "border-rose-400/20 bg-rose-500/10 text-rose-300",
+    warnBox: "border-amber-400/20 bg-amber-500/10 text-amber-300",
+    infoBox: "border-sky-400/20 bg-sky-500/10 text-sky-300",
+    link: "text-sky-300 hover:underline",
+    focus: "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400",
+    series: { total: "#38a3f5", active: "#199e70", inactive: "#e0527a", dept: "#9085e9", sales: "#199e70", warn: "#c98500" },
+    pillOn: "bg-emerald-500/15 text-emerald-300 ring-emerald-400/20",
+    pillOff: "bg-rose-500/15 text-rose-300 ring-rose-400/20",
+    tags: [
+      "bg-blue-500/15 text-blue-300 ring-blue-400/20",
+      "bg-emerald-500/15 text-emerald-300 ring-emerald-400/20",
+      "bg-violet-500/15 text-violet-300 ring-violet-400/20",
+      "bg-orange-500/15 text-orange-300 ring-orange-400/20",
+      "bg-teal-500/15 text-teal-300 ring-teal-400/20",
+      "bg-pink-500/15 text-pink-300 ring-pink-400/20",
+    ],
+    tagGray: "bg-white/10 text-slate-300 ring-white/10",
+  },
+};
+
+const useT = () => {
+  const { theme, isDark } = useTheme();
+  return { T: { ...tokens[theme], ...pageExt[theme] }, isDark };
+};
+
+const deptTag = (T, dept) => {
+  if (!dept) return T.tagGray;
+  let h = 0;
+  for (let i = 0; i < dept.length; i += 1) h = (h * 31 + dept.charCodeAt(i)) % T.tags.length;
+  return T.tags[h];
+};
+
+/* ------------------------------------------------------------------ */
+/* Shared pieces                                                       */
+/* ------------------------------------------------------------------ */
+
+const Avatar = ({ src, name, size = "h-10 w-10", text = "text-sm", className = "" }) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  return src && !failed ? (
+    <img
+      src={src}
+      alt=""
+      onError={() => setFailed(true)}
+      className={`${size} shrink-0 rounded-full object-cover shadow-sm ${className}`}
+    />
+  ) : (
+    <span
+      aria-hidden="true"
+      className={`flex ${size} ${text} shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-cyan-600 font-bold text-white shadow-sm ${className}`}
+    >
+      {initialsOf(name)}
+    </span>
+  );
+};
+
+const StatusPill = ({ status, T }) => (
+  <span
+    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+      status === "active" ? T.pillOn : T.pillOff
+    }`}
+  >
+    <span className={`h-1.5 w-1.5 rounded-full ${status === "active" ? "bg-emerald-500" : "bg-rose-500"}`} />
+    {status === "active" ? "Active" : "Inactive"}
+  </span>
+);
+
+const KpiTile = ({ icon: Icon, color, label, value, hint, T }) => (
+  <div className={`flex items-center gap-4 rounded-2xl p-4 sm:p-5 ${T.card}`}>
+    <span className="rounded-xl p-3" style={{ color, background: `${color}1F` }}>
+      <Icon className="h-6 w-6" />
+    </span>
+    <div className="min-w-0">
+      <p className={`text-xs font-semibold uppercase tracking-wider ${T.muted}`}>{label}</p>
+      <p className={`truncate text-2xl tabular-nums sm:text-3xl ${T.title}`}>{value}</p>
+      {hint && <p className={`truncate text-xs ${T.faint}`}>{hint}</p>}
+    </div>
+  </div>
+);
+
+const Banner = ({ kind = "error", children, onClose, action, T }) => (
+  <div
+    role={kind === "error" ? "alert" : "status"}
+    className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
+      kind === "error" ? T.errorBox : kind === "warn" ? T.warnBox : T.infoBox
+    }`}
+  >
+    <AlertCircle className="h-4 w-4 shrink-0" />
+    <span className="min-w-0 flex-1">{children}</span>
+    {action}
+    {onClose && (
+      <button onClick={onClose} aria-label="Dismiss" className="shrink-0 hover:opacity-70">
+        <X className="h-4 w-4" />
+      </button>
+    )}
+  </div>
+);
+
+const Th = ({ children, className = "" }) => (
+  <th scope="col" className={`px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider ${className}`}>
+    {children}
+  </th>
+);
+
+const Field = ({ label, required, hint, children, className = "", T }) => (
+  <div className={className}>
+    <label className={`mb-1.5 block text-sm font-semibold ${T.text}`}>
+      {label} {required && <span className="text-rose-500">*</span>}
+      {children}
+    </label>
+    {hint && <p className={`mt-1 text-xs ${T.muted}`}>{hint}</p>}
+  </div>
+);
+
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+const Modal = ({ T, title, subtitle, onClose, maxWidth = "max-w-4xl", icon, children, footer }) => {
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onCloseRef.current();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const previouslyFocused = document.activeElement;
+    closeRef.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+      previouslyFocused?.focus?.();
+    };
+  }, []);
+
+  const trapFocus = (e) => {
+    if (e.key !== "Tab" || !dialogRef.current) return;
+    const nodes = dialogRef.current.querySelectorAll(FOCUSABLE);
+    if (!nodes.length) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  const Icon = icon;
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/60 backdrop-blur-sm sm:items-center sm:p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onKeyDown={trapFocus}
+        className={`flex max-h-[94vh] w-full ${maxWidth} flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:rounded-3xl ${T.card}`}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-r from-blue-600 to-cyan-600 px-5 py-4 text-white sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            {Icon && (
+              <span className="rounded-lg bg-white/20 p-2">
+                <Icon className="h-5 w-5" />
+              </span>
+            )}
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-bold">{title}</h2>
+              {subtitle && <p className="truncate text-sm text-blue-100">{subtitle}</p>}
+            </div>
+          </div>
+          <button
+            ref={closeRef}
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-lg p-2 transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {footer && <div className={`shrink-0 border-t px-5 py-3 sm:px-6 ${T.line} ${T.soft}`}>{footer}</div>}
+      </div>
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
+
 const EmployeeProfile = () => {
-  const navigate = useNavigate();
+  const { T } = useT();
+  const navigate = useNavigate(); // eslint-disable-line no-unused-vars
+
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
-  // Fetch employees from API on component mount
-  useEffect(() => {
-    const fetchEmployees = async () => {
-      try {
-        const response = await fetch(
-          `${endpoints.employees.base}?include_inactive=true`,
-        );
-        const data = await response.json();
-
-        console.log("API Response:", data);
-
-        if (data.success) {
-          // API now returns nested allowances and resources per employee
-          const transformedEmployees = (data.data || []).map((emp) => ({
-            id: emp.id,
-            name: emp.name || "Unknown",
-            username:
-              emp.employee_id ||
-              emp.name?.toLowerCase().replace(/\s+/g, ".") ||
-              "unknown",
-            email: emp.email || "",
-            phone: emp.phone || "",
-            role: "Employee",
-            address: emp.address || "Unknown",
-            // Nested allowances array from API
-            allowances: Array.isArray(emp.allowances) ? emp.allowances : [],
-            // Nested resources array from API
-            resources: Array.isArray(emp.resources) ? emp.resources : [],
-            base_salary: parseFloat(emp.base_salary) || 0,
-            cnic: emp.cnic || "N/A",
-            profile_picture: emp.profile_photo || emp.profile_picture || null,
-            designation: emp.designation || "N/A",
-            sub_department: emp.sub_department || "",
-            total_salary: parseFloat(emp.total_salary) || 0,
-            status: emp.status === "Active" ? "active" : "inactive",
-            department: emp.department || "Unknown",
-            joiningDate:
-              emp.join_date || new Date().toISOString().split("T")[0],
-            experience: "-- years",
-            location: "Unknown",
-            performance: "Good",
-            skills: [],
-            // Sales target data from API
-            target: parseFloat(emp.sales_target) || 0,
-            achieved: parseFloat(emp.sales_achieved) || 0,
-            sales_remaining: parseFloat(emp.sales_remaining) || 0,
-            sales_count: parseInt(emp.sales_count) || 0,
-            color: ["blue", "green", "purple", "orange"][
-              Math.floor(Math.random() * 4)
-            ],
-            badgeClass: [
-              "bg-blue-transparent",
-              "bg-green-transparent",
-              "bg-purple-transparent",
-              "bg-orange-transparent",
-            ][Math.floor(Math.random() * 4)],
-            attendance: Math.floor(Math.random() * 30) + 70,
-            selected: false,
-          }));
-
-          console.log(
-            "Processed Employees with salary & allowances:",
-            transformedEmployees.map((emp) => ({
-              id: emp.id,
-              name: emp.name,
-              base_salary: emp.base_salary,
-              total_salary: emp.total_salary,
-              allowancesCount: emp.allowances?.length || 0,
-              resourcesCount: emp.resources?.length || 0,
-            })),
-          );
-
-          setEmployees(transformedEmployees);
-        }
-        setLoading(false);
-      } catch (error) {
-        console.error("Error fetching employees:", error);
-        setLoading(false);
-        setEmployees([]);
-      }
-    };
-
-    fetchEmployees();
-
-    // Refresh employees every 60 seconds
-    const refreshInterval = setInterval(fetchEmployees, 60000);
-    return () => clearInterval(refreshInterval);
-  }, []);
-
-  const [selectedEmployees, setSelectedEmployees] = useState(new Set());
-  const [filters, setFilters] = useState({
-    department: "all",
-    status: "active",
-    search: "",
-  });
+  const [selected, setSelected] = useState(() => new Set());
+  const [filters, setFilters] = useState({ department: "all", status: "active", search: "" });
   const [sortBy, setSortBy] = useState("recent");
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editingEmployee, setEditingEmployee] = useState(null);
-  const [exportFormat, setExportFormat] = useState("excel");
-  const [bulkAction, setBulkAction] = useState("");
-  const [showProfileModal, setShowProfileModal] = useState(false);
-  const [selectedProfile, setSelectedProfile] = useState(null);
-  const [showContactOptions, setShowContactOptions] = useState({});
-  const [showMenuDropdown, setShowMenuDropdown] = useState({});
-  const [showExportDropdown, setShowExportDropdown] = useState(false);
+  const [page, setPage] = useState(1);
 
-  // Close dropdowns when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (
-        showExportDropdown &&
-        !event.target.closest(".export-dropdown-container")
-      ) {
-        setShowExportDropdown(false);
-      }
+  const [editing, setEditing] = useState(null);
+  const [viewing, setViewing] = useState(null);
 
-      if (
-        Object.values(showMenuDropdown).some((v) => v) &&
-        !event.target.closest(".menu-dropdown-container")
-      ) {
-        setShowMenuDropdown({});
-      }
-    };
+  const abortRef = useRef(null);
+  const busyRef = useRef(false);
+  const listTopRef = useRef(null);
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [showExportDropdown, showMenuDropdown]);
+  const fetchEmployees = useCallback(async (silent = false) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-  // Add state for sales target
-  const [salesTarget, setSalesTarget] = useState(null);
-
-  // Add this function inside your component
-  const fetchEmployeeSalesTarget = useCallback(async (employeeId) => {
+    if (!silent) {
+      setRefreshing(true);
+      setError(null);
+    }
     try {
-      const token = localStorage.getItem("token");
-      const currentDate = new Date();
-      const currentYear = currentDate.getFullYear();
-      const currentMonth = currentDate.getMonth() + 1;
-
-      const response = await fetch(
-        `${process.env.REACT_APP_API_URL || "http://localhost:5000"}/api/v1/sales-targets/${employeeId}?month=${currentMonth}&year=${currentYear}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        },
-      );
-
-      const result = await response.json();
-      if (result.success && result.data) {
-        return result.data;
+      const data = await fetchJson(`${endpoints.employees.base}?include_inactive=true`, {
+        headers: authHeaders(false),
+        signal: controller.signal,
+      });
+      if (data.success === false) throw new Error(data.message || "Failed to load employees");
+      setEmployees((data.data || []).map(normalizeEmployee));
+      setLastUpdated(new Date());
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      console.error("Error fetching employees:", err);
+      if (!silent) setError(err.message || "Failed to load employees");
+    } finally {
+      if (abortRef.current === controller) {
+        setLoading(false);
+        setRefreshing(false);
       }
-      return null;
-    } catch (error) {
-      console.error("Error fetching sales target:", error);
-      return null;
     }
   }, []);
 
-  // Fetch target when modal opens
   useEffect(() => {
-    if (
-      employees &&
-      (employees.department === "Sales" ||
-        employees.role?.toLowerCase().includes("sales"))
-    ) {
-      fetchEmployeeSalesTarget(employees.id).then((target) => {
-        setSalesTarget(target);
-      });
-    }
-  }, [employees, fetchEmployeeSalesTarget]);
-
-  // Stats for dashboard
-  const stats = [
-    {
-      title: "Total Employees",
-      value: employees.length.toString(),
-      badgeColor: "bg-blue-100 text-blue-800 border border-blue-200",
-      trend: `${employees.length > 0 ? "+" : ""}${employees.length}`,
-      icon: Users,
-    },
-    {
-      title: "Active",
-      value: employees.filter((e) => e.status === "active").length.toString(),
-      badgeColor: "bg-green-100 text-green-800 border border-green-200",
-      trend:
-        employees.length > 0
-          ? `${Math.round((employees.filter((e) => e.status === "active").length / employees.length) * 100)}%`
-          : "0%",
-      icon: CheckCircle,
-    },
-    {
-      title: "Inactive",
-      value: employees.filter((e) => e.status === "inactive").length.toString(),
-      badgeColor: "bg-red-100 text-red-800 border border-red-200",
-      trend:
-        employees.length > 0
-          ? `${Math.round((employees.filter((e) => e.status === "inactive").length / employees.length) * 100)}%`
-          : "0%",
-      icon: XCircle,
-    },
-    {
-      title: "Departments",
-      value: [...new Set(employees.map((e) => e.department))].length.toString(),
-      badgeColor: "bg-purple-100 text-purple-800 border border-purple-200",
-      trend: "Active",
-      icon: Building,
-    },
-  ];
-
-  const getColorClass = (color) => {
-    const colors = {
-      blue: "text-blue-600 bg-blue-500",
-      green: "text-green-600 bg-green-500",
-      purple: "text-purple-600 bg-purple-500",
-      orange: "text-orange-600 bg-orange-500",
-      yellow: "text-yellow-600 bg-yellow-500",
-      red: "text-red-600 bg-red-500",
+    fetchEmployees();
+    const id = setInterval(() => {
+      if (!document.hidden && !busyRef.current) fetchEmployees(true);
+    }, 60000);
+    return () => {
+      clearInterval(id);
+      abortRef.current?.abort();
     };
-    return colors[color] || "text-blue-600 bg-blue-500";
-  };
+  }, [fetchEmployees]);
 
-  const getBadgeColorClass = (badgeClass) => {
-    const badgeClasses = {
-      "bg-blue-transparent": "bg-blue-100 text-blue-800 border border-blue-200",
-      "bg-green-transparent":
-        "bg-green-100 text-green-800 border border-green-200",
-      "bg-purple-transparent":
-        "bg-purple-100 text-purple-800 border border-purple-200",
-      "bg-orange-transparent":
-        "bg-orange-100 text-orange-800 border border-orange-200",
-      "bg-pink-transparent": "bg-pink-100 text-pink-800 border border-pink-200",
-      "bg-red-transparent": "bg-red-100 text-red-800 border border-red-200",
-    };
-    return (
-      badgeClasses[badgeClass] ||
-      "bg-gray-100 text-gray-800 border border-gray-300"
-    );
-  };
+  const departments = useMemo(
+    () => [...new Set(employees.map((e) => e.department).filter(Boolean))].sort(),
+    [employees],
+  );
 
-  const getRoleIcon = (role, department) => {
-    switch (department) {
-      case "Development":
-        return <Code className="h-4 w-4 text-orange-600" />;
-      case "Sales":
-        return <Target className="h-4 w-4 text-green-600" />;
-      case "Human Resources":
-        return <Shield className="h-4 w-4 text-blue-600" />;
-      case "Design":
-        return <Palette className="h-4 w-4 text-purple-600" />;
-      default:
-        return <Briefcase className="h-4 w-4 text-gray-600" />;
-    }
-  };
-
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case "active":
-        return (
-          <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800 border border-green-200 flex items-center gap-1">
-            <CheckCircle className="h-3 w-3" /> Active
-          </span>
-        );
-      case "inactive":
-        return (
-          <span className="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800 border border-red-200 flex items-center gap-1">
-            <XCircle className="h-3 w-3" /> Inactive
-          </span>
-        );
-      default:
-        return (
-          <span className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800 border border-gray-200">
-            Unknown
-          </span>
-        );
-    }
-  };
-
-  const getPerformanceBadge = (performance) => {
-    switch (performance) {
-      case "Top Performer":
-        return (
-          <span className="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200 flex items-center gap-1">
-            <Star className="h-3 w-3" /> Top Performer
-          </span>
-        );
-      case "Excellent":
-        return (
-          <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800 border border-green-200 flex items-center gap-1">
-            <Zap className="h-3 w-3" /> Excellent
-          </span>
-        );
-      case "Good":
-        return (
-          <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
-            <Activity className="h-3 w-3" /> Good
-          </span>
-        );
-      case "Average":
-        return (
-          <span className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800 border border-gray-200">
-            Average
-          </span>
-        );
-      default:
-        return null;
-    }
-  };
-
-  const getSkillIcon = (skill) => {
-    const skillLower = skill.toLowerCase();
-    if (
-      skillLower.includes("react") ||
-      skillLower.includes("javascript") ||
-      skillLower.includes("node")
-    ) {
-      return <Code className="h-3 w-3" />;
-    } else if (
-      skillLower.includes("aws") ||
-      skillLower.includes("docker") ||
-      skillLower.includes("postgres")
-    ) {
-      return <Database className="h-3 w-3" />;
-    } else if (
-      skillLower.includes("adobe") ||
-      skillLower.includes("photoshop") ||
-      skillLower.includes("figma")
-    ) {
-      return <Palette className="h-3 w-3" />;
-    } else if (
-      skillLower.includes("sales") ||
-      skillLower.includes("crm") ||
-      skillLower.includes("lead")
-    ) {
-      return <Target className="h-3 w-3" />;
-    } else if (
-      skillLower.includes("hr") ||
-      skillLower.includes("training") ||
-      skillLower.includes("recruitment")
-    ) {
-      return <Shield className="h-3 w-3" />;
-    }
-    return <Layers className="h-3 w-3" />;
-  };
-
-  const getDepartmentIcon = (department) => {
-    switch (department) {
-      case "Development":
-        return <Cpu className="h-4 w-4 text-orange-500" />;
-      case "Sales":
-        return <Target className="h-4 w-4 text-green-500" />;
-      case "Human Resources":
-        return <Shield className="h-4 w-4 text-blue-500" />;
-      case "Design":
-        return <Palette className="h-4 w-4 text-purple-500" />;
-      default:
-        return <Building className="h-4 w-4 text-gray-500" />;
-    }
-  };
-
-  // Selection Functions
-  const handleSelectEmployee = (id) => {
-    const newSelected = new Set(selectedEmployees);
-    if (newSelected.has(id)) {
-      newSelected.delete(id);
-    } else {
-      newSelected.add(id);
-    }
-    setSelectedEmployees(newSelected);
-  };
-
-  const handleSelectAll = () => {
-    if (selectedEmployees.size === filteredEmployees.length) {
-      setSelectedEmployees(new Set());
-    } else {
-      setSelectedEmployees(new Set(filteredEmployees.map((emp) => emp.id)));
-    }
-  };
-
-  // CRUD Operations
-  const handleAddEmployee = (employeeData) => {
-    // Find the maximum ID, default to 0 if no employees
-    const maxId =
-      employees.length > 0 ? Math.max(...employees.map((e) => e.id)) : 0;
-
-    const newEmployee = {
-      id: maxId + 1,
-      ...employeeData,
-      selected: false,
-      attendance: Math.floor(Math.random() * 30) + 70,
-      // Role-specific default metrics
-      ...(employeeData.department === "Development"
-        ? {
-          projects: Math.floor(Math.random() * 20) + 15,
-          projectdone: Math.floor(Math.random() * 200) + 100,
-          pullRequests: Math.floor(Math.random() * 50) + 20,
-          bugsFixed: Math.floor(Math.random() * 80) + 40,
-        }
-        : employeeData.department === "Sales"
-          ? {
-            target: Math.floor(Math.random() * 100000) + 100000,
-            achieved: Math.floor(Math.random() * 150000) + 50000,
-            dealsClosed: Math.floor(Math.random() * 30) + 15,
-            newClients: Math.floor(Math.random() * 15) + 5,
-          }
-          : employeeData.department === "Human Resources"
-            ? {
-              projects: Math.floor(Math.random() * 10) + 8,
-              candidates: Math.floor(Math.random() * 50) + 30,
-              interviews: Math.floor(Math.random() * 30) + 15,
-              hires: Math.floor(Math.random() * 10) + 5,
-            }
-            : employeeData.department === "Design"
-              ? {
-                projects: Math.floor(Math.random() * 15) + 10,
-                designs: Math.floor(Math.random() * 40) + 20,
-                revisions: Math.floor(Math.random() * 20) + 5,
-              }
-              : {
-                projects: Math.floor(Math.random() * 15) + 10,
-                done: Math.floor(Math.random() * 12) + 5,
-                progress: Math.floor(Math.random() * 8) + 2,
-              }),
-      performance: ["Good", "Average", "Excellent"][
-        Math.floor(Math.random() * 3)
-      ],
-      color: getRoleColor(employeeData.role),
-      badgeClass: getRoleBadgeClass(employeeData.role),
-      skills: employeeData.skills || getDefaultSkills(employeeData.role),
-      email: `${employeeData.name
-        .toLowerCase()
-        .replace(/\s+/g, ".")}@company.com`,
-      phone: `+1 (555) ${Math.floor(100 + Math.random() * 900)}-${Math.floor(
-        1000 + Math.random() * 9000,
-      )}`,
-      username:
-        employeeData.username ||
-        employeeData.name.toLowerCase().replace(/\s+/g, "."),
-    };
-    setEmployees((prev) => [...prev, newEmployee]);
-    setShowAddModal(false);
-  };
-
-  const getRoleColor = (role) => {
-    switch (role.toLowerCase()) {
-      case "hr manager":
-      case "hr specialist":
-        return "blue";
-      case "sales executive":
-        return "green";
-      case "graphic designer":
-        return "purple";
-      case "developer":
-        return "orange";
-      default:
-        return "blue";
-    }
-  };
-
-  const getRoleBadgeClass = (role) => {
-    switch (role.toLowerCase()) {
-      case "hr manager":
-      case "hr specialist":
-        return "bg-blue-transparent";
-      case "sales executive":
-        return "bg-green-transparent";
-      case "graphic designer":
-        return "bg-purple-transparent";
-      case "developer":
-        return "bg-orange-transparent";
-      default:
-        return "bg-blue-transparent";
-    }
-  };
-
-  const getDefaultSkills = (role) => {
-    switch (role.toLowerCase()) {
-      case "hr manager":
-      case "hr specialist":
-        return ["Recruitment", "Employee Relations", "HR Policies", "Training"];
-      case "sales executive":
-        return ["Sales Strategy", "Client Relations", "Negotiation", "CRM"];
-      case "graphic designer":
-        return [
-          "Adobe Creative Suite",
-          "UI/UX Design",
-          "Branding",
-          "Illustration",
-        ];
-      case "developer":
-        return ["JavaScript", "React", "Node.js", "TypeScript", "Git"];
-      default:
-        return ["Communication", "Teamwork", "Problem Solving"];
-    }
-  };
-
-  const handleEditEmployee = (employeeData) => {
-    setEmployees((prev) =>
-      prev.map((emp) =>
-        emp.id === employeeData.id ? { ...emp, ...employeeData } : emp,
-      ),
-    );
-    setShowEditModal(false);
-    setEditingEmployee(null);
-  };
-
-  // Update employee in state without closing the modal (used for partial updates like target)
-  const handleUpdateEmployee = (employeeData) => {
-    setEmployees((prev) =>
-      prev.map((emp) =>
-        emp.id === employeeData.id ? { ...emp, ...employeeData } : emp,
-      ),
-    );
-    setEditingEmployee((prev) => ({ ...prev, ...employeeData }));
-  };
-
-  const handleDeleteEmployee = async (id) => {
-    if (await confirmDialog("Are you sure you want to delete this employee?")) {
-      setEmployees((prev) => prev.filter((emp) => emp.id !== id));
-      const newSelected = new Set(selectedEmployees);
-      newSelected.delete(id);
-      setSelectedEmployees(newSelected);
-    }
-  };
-
-  // Status Management
-  const handleToggleStatus = (id) => {
-    setEmployees((prev) =>
-      prev.map((emp) =>
-        emp.id === id
-          ? { ...emp, status: emp.status === "active" ? "inactive" : "active" }
-          : emp,
-      ),
-    );
-  };
-
-  // Contact Functions
-  const handleSendEmail = (email) => {
-    window.open(`mailto:${email}`, "_blank");
-  };
-
-  const handleCall = (phone) => {
-    window.open(`tel:${phone.replace(/\D/g, "")}`, "_blank");
-  };
-
-  const toggleContactOptions = (id) => {
-    setShowContactOptions((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
-
-  const handleCopyEmail = (email) => {
-    navigator.clipboard.writeText(email);
-    toast.success("Email copied to clipboard!");
-  };
-
-  const handleCopyPhone = (phone) => {
-    navigator.clipboard.writeText(phone);
-    toast.success("Phone number copied to clipboard!");
-  };
-
-  // Menu dropdown function
-  const toggleMenuDropdown = (id) => {
-    setShowMenuDropdown((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
-
-  // Bulk Operations
-  const handleBulkAction = (action) => {
-    switch (action) {
-      case "activate":
-        setEmployees((prev) =>
-          prev.map((emp) =>
-            selectedEmployees.has(emp.id) ? { ...emp, status: "active" } : emp,
-          ),
-        );
-        break;
-      case "deactivate":
-        setEmployees((prev) =>
-          prev.map((emp) =>
-            selectedEmployees.has(emp.id)
-              ? { ...emp, status: "inactive" }
-              : emp,
-          ),
-        );
-        break;
-      case "delete":
-        confirmDialog(
-          `Delete ${selectedEmployees.size} selected employees?`,
-        ).then((confirmed) => {
-          if (confirmed) {
-            setEmployees((prev) =>
-              prev.filter((emp) => !selectedEmployees.has(emp.id)),
-            );
-            setSelectedEmployees(new Set());
-          }
-        });
-        break;
-      case "export":
-        handleExportSelected();
-        break;
-      default:
-        break;
-    }
-    setBulkAction("");
-  };
-
-  // Export Functions
-  const handleExportSelected = () => {
-    const selected = employees.filter((emp) => selectedEmployees.has(emp.id));
-    toast.success(
-      `Exported ${selected.length} employees to ${exportFormat.toUpperCase()}`,
-    );
-  };
-
-  const handleExportAll = () => {
-    toast.success(
-      `Exported all ${filteredEmployees.length
-      } employees to ${exportFormat.toUpperCase()}`,
-    );
-  };
-
-  // Search and Filter Functions
-  const handleSearch = (value) => {
-    setFilters((prev) => ({ ...prev, search: value }));
-  };
-
-  const handleFilterChange = (key, value) => {
-    setFilters((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const clearFilters = () => {
-    setFilters({
-      department: "all",
-      status: "active",
-      search: "",
-    });
-  };
-
-  // View Profile Function
-  const handleViewProfile = (employee) => {
-    setSelectedProfile(employee);
-    setShowProfileModal(true);
-  };
-
-  // Sort Functions
-  const handleSortChange = (value) => {
-    setSortBy(value);
-  };
-
-  // Filter and sort employees
-  const filteredEmployees = employees.filter((employee) => {
-    const matchesDepartment =
-      filters.department === "all" ||
-      employee.department === filters.department;
-    const matchesStatus =
-      filters.status === "all" || employee.status === filters.status;
-    const matchesSearch =
-      !filters.search ||
-      employee.name.toLowerCase().includes(filters.search.toLowerCase()) ||
-      employee.email.toLowerCase().includes(filters.search.toLowerCase()) ||
-      employee.role.toLowerCase().includes(filters.search.toLowerCase()) ||
-      employee.skills.some((skill) =>
-        skill.toLowerCase().includes(filters.search.toLowerCase()),
+  const filtered = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    const list = employees.filter((e) => {
+      if (filters.department !== "all" && e.department !== filters.department) return false;
+      if (filters.status !== "all" && e.status !== filters.status) return false;
+      if (!q) return true;
+      return [e.name, e.email, e.employeeCode, e.designation, e.department, e.subDepartment, e.phone].some((v) =>
+        String(v || "").toLowerCase().includes(q),
       );
-
-    return matchesDepartment && matchesStatus && matchesSearch;
-  });
-
-  const sortedEmployees = [...filteredEmployees].sort((a, b) => {
+    });
+    const sorted = [...list];
     switch (sortBy) {
       case "name":
-        return a.name.localeCompare(b.name);
-      case "id":
-        return a.id - b.id; // Ascending order by ID
-      case "attendance":
-        return b.attendance - a.attendance;
-      case "projects":
-        return b.projects - a.projects;
-      case "recent":
-        return b.id - a.id;
-      case "performance":
-        const performanceOrder = [
-          "Top Performer",
-          "Excellent",
-          "Good",
-          "Average",
-        ];
-        return (
-          performanceOrder.indexOf(a.performance) -
-          performanceOrder.indexOf(b.performance)
-        );
-      case "revenue":
-        if (a.department === "Sales" && b.department === "Sales") {
-          return (b.achieved || 0) - (a.achieved || 0);
-        }
-        return a.department === "Sales" ? -1 : b.department === "Sales" ? 1 : 0;
-      case "projectdones":
-        if (a.department === "Development" && b.department === "Development") {
-          return (b.projectdone || 0) - (a.projectdone || 0);
-        }
-        return a.department === "Development"
-          ? -1
-          : b.department === "Development"
-            ? 1
-            : 0;
-      case "hires":
-        if (
-          a.department === "Human Resources" &&
-          b.department === "Human Resources"
-        ) {
-          return (b.hires || 0) - (a.hires || 0);
-        }
-        return a.department === "Human Resources"
-          ? -1
-          : b.department === "Human Resources"
-            ? 1
-            : 0;
-      case "designs":
-        if (a.department === "Design" && b.department === "Design") {
-          return (b.designs || 0) - (a.designs || 0);
-        }
-        return a.department === "Design"
-          ? -1
-          : b.department === "Design"
-            ? 1
-            : 0;
+        sorted.sort((a, b) => a.name.localeCompare(b.name));
+        break;
+      case "code":
+        sorted.sort((a, b) => (a.employeeCode || "").localeCompare(b.employeeCode || "", undefined, { numeric: true }));
+        break;
+      case "joined":
+        sorted.sort((a, b) => (parseDate(b.joinDate)?.getTime() || 0) - (parseDate(a.joinDate)?.getTime() || 0));
+        break;
+      case "department":
+        sorted.sort((a, b) => a.department.localeCompare(b.department) || a.name.localeCompare(b.name));
+        break;
       default:
-        return b.id - a.id;
+        sorted.sort((a, b) => b.id - a.id);
     }
-  });
+    return sorted;
+  }, [employees, filters, sortBy]);
 
-  // Log all employees data to the console for debugging
-  console.log("All Employees Data:", employees);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = filtered.slice(pageStart, pageStart + PAGE_SIZE);
+
+  const updateFilter = (key, value) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+    setPage(1);
+  };
+  const filtersActive = filters.search || filters.department !== "all" || filters.status !== "active";
+  const clearFilters = () => {
+    setFilters({ department: "all", status: "active", search: "" });
+    setPage(1);
+  };
+  const goToPage = (p) => {
+    setPage(p);
+    listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const selectedVisible = filtered.filter((e) => selected.has(e.id));
+  const allSelected = filtered.length > 0 && selectedVisible.length === filtered.length;
+  const someSelected = selectedVisible.length > 0 && !allSelected;
+
+  const toggleOne = (id) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleAll = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allSelected) filtered.forEach((e) => next.delete(e.id));
+      else filtered.forEach((e) => next.add(e.id));
+      return next;
+    });
+
+  const activeCount = employees.filter((e) => e.status === "active").length;
+  const inactiveCount = employees.length - activeCount;
+  const pct = (n) => (employees.length ? Math.round((n / employees.length) * 100) : 0);
+
+  const changeStatus = async (ids, next) => {
+    if (!ids.length || busyRef.current) return;
+    const verb = next === "active" ? "Activate" : "Deactivate";
+    if (!(await confirmDialog(`${verb} ${ids.length} employee${ids.length > 1 ? "s" : ""}?`))) return;
+
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const results = await Promise.allSettled(
+        ids.map((id) =>
+          fetchJson(`${endpoints.employees.base}/${id}`, {
+            method: "PUT",
+            headers: authHeaders(),
+            body: JSON.stringify({ status: next === "active" ? "Active" : "Inactive" }),
+          }),
+        ),
+      );
+      const ok = results.filter((r) => r.status === "fulfilled" && r.value?.success !== false).length;
+      const failed = ids.length - ok;
+      if (ok) toast.success(`${ok} employee${ok > 1 ? "s" : ""} ${next === "active" ? "activated" : "deactivated"}`);
+      if (failed) {
+        const firstErr = results.find((r) => r.status === "rejected")?.reason?.message;
+        toast.error(`${failed} update${failed > 1 ? "s" : ""} failed${firstErr ? `: ${firstErr}` : ""}`);
+      }
+      setSelected(new Set());
+      await fetchEmployees(true);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const exportEmployees = (list, label) => {
+    if (!list.length) return;
+    downloadCSV(`employees_${label}_${localDateKey()}.csv`, [
+      ["Employee ID", "Name", "Email", "Phone", "Department", "Sub-Department", "Designation", "Joining Date", "Status"],
+      ...list.map((e) => [
+        employeeCodeOf(e),
+        e.name,
+        e.email,
+        e.phone,
+        e.department,
+        e.subDepartment,
+        e.designation,
+        e.joinDate ? formatDate(e.joinDate) : "",
+        e.status === "active" ? "Active" : "Inactive",
+      ]),
+    ]);
+    toast.success(`Exported ${list.length} employee${list.length > 1 ? "s" : ""}`);
+  };
+
+  if (showOnboarding) {
+    return (
+      <div className={`min-h-screen ${T.page}`}>
+        <div className={`sticky top-0 z-20 border-b px-4 py-3 backdrop-blur-md sm:px-6 ${T.line} ${T.card}`}>
+          <button
+            onClick={() => {
+              setShowOnboarding(false);
+              fetchEmployees();
+            }}
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${T.btnGhost} ${T.focus}`}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to employees
+          </button>
+        </div>
+        <Employee_onboarding_compo />
+      </div>
+    );
+  }
+
+  const ContactLinks = ({ e }) => (
+    <div className="flex items-center gap-1">
+      {e.phone ? (
+        <a
+          href={telHref(e.phone)}
+          title={e.phone}
+          aria-label={`Call ${e.name}`}
+          className={`rounded-lg p-2 transition ${T.muted} hover:bg-emerald-500/10 hover:text-emerald-600 ${T.focus}`}
+        >
+          <Phone className="h-4 w-4" />
+        </a>
+      ) : null}
+      {e.email ? (
+        <a
+          href={`mailto:${e.email}`}
+          title={e.email}
+          aria-label={`Email ${e.name}`}
+          className={`rounded-lg p-2 transition ${T.muted} hover:bg-sky-500/10 hover:text-sky-600 ${T.focus}`}
+        >
+          <Mail className="h-4 w-4" />
+        </a>
+      ) : null}
+      {!e.phone && !e.email && <span className={`text-xs ${T.faint}`}>—</span>}
+    </div>
+  );
+
+  const StatusButton = ({ e }) => (
+    <button
+      onClick={() => changeStatus([e.id], e.status === "active" ? "inactive" : "active")}
+      disabled={busy}
+      title={e.status === "active" ? "Click to deactivate" : "Click to activate"}
+      className={`rounded-full transition disabled:opacity-50 ${T.focus}`}
+    >
+      <StatusPill T={T} status={e.status} />
+    </button>
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
-      {showOnboarding ? (
-        <div className="bg-white overflow-y-auto">
+    <div className={`min-h-screen ${T.page}`}>
+      {/* Header — same DashboardHeader used in SuperAdminDashboard */}
+      <DashboardHeader
+        title="Employee Profiles"
+        subtitle={`Manage your teams, salaries and assigned resources${lastUpdated ? ` • Updated ${lastUpdated.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""}`}
+      />
 
-          {/* ✅ Render the Onboarding Component */}
-          <Employee_onboarding_compo />
+      <div className="mx-auto space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        {/* Action toolbar */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            onClick={() => fetchEmployees()}
+            disabled={refreshing}
+            aria-label="Refresh"
+            className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition disabled:opacity-60 ${T.btnGhost} ${T.focus}`}
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+          <button
+            onClick={() => exportEmployees(filtered, "all")}
+            disabled={filtered.length === 0}
+            className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${T.btnGhost} ${T.focus}`}
+          >
+            <Download className="h-4 w-4" />
+            <span className="hidden sm:inline">Export CSV</span>
+          </button>
+          <button
+            onClick={() => setShowOnboarding(true)}
+            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${T.btnPrimary} ${T.focus}`}
+          >
+            <Plus className="h-4 w-4" />
+            Add Employee
+          </button>
         </div>
-      ) : (
-        <>
-          {/* Background Effects */}
-          <div className="absolute inset-0 overflow-hidden">
-            <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-100 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-pulse"></div>
-            <div className="absolute top-1/3 right-1/4 w-80 h-80 bg-cyan-100 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-pulse"></div>
-            <div className="absolute bottom-1/4 left-1/3 w-72 h-72 bg-sky-100 rounded-full mix-blend-multiply filter blur-3xl opacity-25 animate-pulse"></div>
+
+        {/* KPIs */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <KpiTile T={T} icon={Users} color={T.series.total} label="Total Employees" value={employees.length} hint="All records" />
+          <KpiTile T={T} icon={CheckCircle} color={T.series.active} label="Active" value={activeCount} hint={`${pct(activeCount)}% of team`} />
+          <KpiTile T={T} icon={XCircle} color={T.series.inactive} label="Inactive" value={inactiveCount} hint={`${pct(inactiveCount)}% of team`} />
+          <KpiTile T={T} icon={Building} color={T.series.dept} label="Departments" value={departments.length} hint="With employees" />
+        </div>
+
+        {/* Toolbar */}
+        <section ref={listTopRef} className={`scroll-mt-4 rounded-2xl p-4 sm:p-5 ${T.card}`}>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
+            <div className="relative">
+              <Search className={`pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${T.muted}`} />
+              <input
+                type="text"
+                role="searchbox"
+                aria-label="Search employees"
+                placeholder="Search name, email, ID, designation…"
+                value={filters.search}
+                onChange={(e) => updateFilter("search", e.target.value)}
+                className={`w-full rounded-xl py-2.5 pl-10 pr-9 text-sm font-medium ${T.input}`}
+              />
+              {filters.search && (
+                <button
+                  onClick={() => updateFilter("search", "")}
+                  aria-label="Clear search"
+                  className={`absolute right-3 top-1/2 -translate-y-1/2 hover:opacity-70 ${T.muted}`}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            <select
+              aria-label="Department"
+              value={filters.department}
+              onChange={(e) => updateFilter("department", e.target.value)}
+              className={`rounded-xl px-3 py-2.5 text-sm font-medium ${T.input}`}
+            >
+              <option value="all">All Departments</option>
+              {departments.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort by"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                setPage(1);
+              }}
+              className={`rounded-xl px-3 py-2.5 text-sm font-medium ${T.input}`}
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+
+            <div className={`inline-flex rounded-xl p-1 ${T.seg}`} role="tablist" aria-label="Status">
+              {[
+                { id: "all", label: "All" },
+                { id: "active", label: "Active" },
+                { id: "inactive", label: "Inactive" },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  role="tab"
+                  aria-selected={filters.status === s.id}
+                  onClick={() => updateFilter("status", s.id)}
+                  className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${T.focus} ${
+                    filters.status === s.id ? T.segOn : T.segOff
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* CSS Animation */}
-          <style>{`
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        
-        .animate-fadeIn {
-          animation: fadeIn 0.2s ease-out;
-        }
-      `}
-          </style>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${T.runningChip}`} aria-live="polite">
+              {filtered.length} of {employees.length} employees
+            </span>
+            {filtersActive && (
+              <button
+                onClick={clearFilters}
+                className={`flex items-center gap-1.5 text-sm font-medium transition hover:opacity-70 ${T.text}`}
+              >
+                <FilterX className="h-4 w-4" /> Reset filters
+              </button>
+            )}
+          </div>
+        </section>
 
-          <div className="relative z-10 p-6">
-            {/* Breadcrumb and Header */}
-            <div className="mb-8">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h1 className="text-2xl font-bold text-gray-900">
-                    Employee Profiles
-                  </h1>
-                  <div className="flex items-center gap-2 mt-1">
-                    <p className="text-gray-600">
-                      Manage HR, Sales, Design, and Development teams
-                    </p>
-                    <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs font-semibold rounded-full border border-blue-200">
-                      Total: {employees.length} Employees
-                    </span>
+        {/* Bulk bar */}
+        {selectedVisible.length > 0 && (
+          <div className={`flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 ${T.card}`} role="region" aria-label="Bulk actions">
+            <span className={`text-sm font-semibold ${T.title}`}>{selectedVisible.length} selected</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => changeStatus(selectedVisible.map((e) => e.id), "active")}
+                disabled={busy}
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition disabled:opacity-50 ${T.btnGreen}`}
+              >
+                <CheckCircle className="h-4 w-4" /> Activate
+              </button>
+              <button
+                onClick={() => changeStatus(selectedVisible.map((e) => e.id), "inactive")}
+                disabled={busy}
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition disabled:opacity-50 ${T.btnDanger}`}
+              >
+                <XCircle className="h-4 w-4" /> Deactivate
+              </button>
+              <button
+                onClick={() => exportEmployees(selectedVisible, "selected")}
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${T.btnGhost}`}
+              >
+                <Download className="h-4 w-4" /> Export
+              </button>
+            </div>
+            <button
+              onClick={() => setSelected(new Set())}
+              className={`ml-auto text-sm font-medium transition hover:opacity-70 ${T.muted}`}
+            >
+              Clear selection
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <Banner
+            T={T}
+            onClose={() => setError(null)}
+            action={
+              <button onClick={() => fetchEmployees()} className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold underline-offset-2 hover:underline">
+                Retry
+              </button>
+            }
+          >
+            {error}
+          </Banner>
+        )}
+
+        {/* List */}
+        {loading ? (
+          <div className={`flex items-center justify-center gap-3 rounded-2xl py-20 ${T.card}`} role="status">
+            <RefreshCw className={`h-6 w-6 animate-spin ${T.tones.blue}`} />
+            <span className={T.muted}>Loading employees…</span>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className={`rounded-2xl px-6 py-16 text-center ${T.card}`}>
+            <span className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${T.soft}`}>
+              <Users className={`h-8 w-8 ${T.faint}`} />
+            </span>
+            <h3 className={`mb-1 text-lg font-semibold ${T.title}`}>
+              {error && employees.length === 0 ? "Couldn't load employees" : "No employees found"}
+            </h3>
+            <p className={`mx-auto mb-5 max-w-sm text-sm ${T.muted}`}>
+              {error && employees.length === 0
+                ? "Something went wrong while loading. Please try again."
+                : filtersActive
+                  ? "Try adjusting your search or filters."
+                  : "Employees you add will appear here."}
+            </p>
+            {filtersActive && (
+              <button onClick={clearFilters} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${T.btnGhost}`}>
+                <FilterX className="h-4 w-4" /> Reset filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className={`space-y-3 transition-opacity ${refreshing ? "opacity-60" : "opacity-100"}`}>
+            {/* Phones: 2-column cards */}
+            <div className="grid grid-cols-2 gap-3 md:hidden">
+              {pageItems.map((e) => (
+                <div key={e.id} className={`flex flex-col rounded-2xl p-3 ${T.card} ${selected.has(e.id) ? T.rowSelected : ""}`}>
+                  <div className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(e.id)}
+                      onChange={() => toggleOne(e.id)}
+                      aria-label={`Select ${e.name}`}
+                      className="mt-1 h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                    <Avatar src={e.photo} name={e.name} size="h-9 w-9" text="text-xs" />
+                    <div className="ml-auto">
+                      <StatusButton e={e} />
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  {/* Export Dropdown */}
-                  {/* <div className="relative export-dropdown-container">
+
+                  <div className="mt-2 min-w-0">
                     <button
-                      onClick={() => setShowExportDropdown(!showExportDropdown)}
-                      className="flex items-center gap-1 px-4 py-2 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition duration-200 shadow-sm"
+                      onClick={() => setViewing(e)}
+                      className={`block max-w-full truncate text-left text-sm font-semibold ${T.title} ${T.focus}`}
                     >
-                      <Download className="h-4 w-4" />
-                      Export
-                      <ChevronDown className="h-4 w-4" />
+                      {e.name || "Unnamed"}
                     </button>
-                    {showExportDropdown && (
-                      <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-xl shadow-lg z-50 animate-fadeIn">
-                        <div className="p-2">
-                          <button
-                            onClick={() => {
-                              handleExportAll();
-                              setShowExportDropdown(false);
-                            }}
-                            className="flex items-center gap-2 p-2 w-full text-left rounded-lg hover:bg-gray-100 transition duration-200"
-                          >
-                            <FileText className="h-4 w-4" />
-                            Export All
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (selectedEmployees.size > 0) {
-                                handleBulkAction("export");
-                                setShowExportDropdown(false);
-                              }
-                            }}
-                            disabled={selectedEmployees.size === 0}
-                            className={`flex items-center gap-2 p-2 w-full text-left rounded-lg transition duration-200 ${selectedEmployees.size === 0
-                              ? "opacity-50 cursor-not-allowed"
-                              : "hover:bg-gray-100"
-                              }`}
-                          >
-                            <Download className="h-4 w-4" />
-                            Export Selected ({selectedEmployees.size})
-                          </button>
-                          <div className="border-t border-gray-200 my-2"></div>
-                          <select
-                            value={exportFormat}
-                            onChange={(e) => setExportFormat(e.target.value)}
-                            className="w-full px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-[#349dff]"
-                          >
-                            <option value="excel">Excel Format</option>
-                            <option value="pdf">PDF Format</option>
-                            <option value="csv">CSV Format</option>
-                          </select>
-                        </div>
-                      </div>
-                    )}
-                  </div> */}
+                    <p className={`truncate text-xs ${T.muted}`}>{e.email || "—"}</p>
+                  </div>
 
-                  {/* Add Employee Button */}
-                  <button
-                    onClick={() => setShowOnboarding(true)}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#349dff] text-white rounded-xl hover:bg-[#2980db] transition duration-200 shadow-sm"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add Employee
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Breadcrumb */}
-            <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm mb-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-sm text-gray-600">
-                  <Home className="h-4 w-4" />
-                  <ChevronRight className="h-4 w-4" />
-                  <span>Employee</span>
-                  <ChevronRight className="h-4 w-4" />
-                  <span className="text-[#349dff] font-medium">
-                    Employee Profiles
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {selectedEmployees.size > 0 && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm text-gray-600">
-                        {selectedEmployees.size} selected
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {e.department && (
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${deptTag(T, e.department)}`}>
+                        {e.department}
                       </span>
-                      <select
-                        value={bulkAction}
-                        onChange={(e) => handleBulkAction(e.target.value)}
-                        className="text-sm border border-gray-300 rounded-lg px-3 py-1 focus:outline-none focus:ring-2 focus:ring-[#349dff]"
-                      >
-                        <option value="">Bulk Actions</option>
-                        <option value="activate">Activate Selected</option>
-                        <option value="deactivate">Deactivate Selected</option>
-                        <option value="export">Export Selected</option>
-                        <option value="delete">Delete Selected</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+                    )}
+                    <span className={`truncate text-[11px] ${T.muted}`}>{orDash(e.designation)}</span>
+                  </div>
 
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-              {stats.map((stat, index) => (
-                <div
-                  key={index}
-                  className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md transition-all duration-300"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`p-3 rounded-full ${index === 0
-                          ? "bg-blue-100 text-blue-600"
-                          : index === 1
-                            ? "bg-green-100 text-green-600"
-                            : index === 2
-                              ? "bg-red-100 text-red-600"
-                              : "bg-purple-100 text-purple-600"
-                          }`}
-                      >
-                        <stat.icon className="h-6 w-6" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-gray-500 truncate">
-                          {stat.title}
-                        </p>
-                        <h4 className="text-2xl font-bold text-gray-900">
-                          {stat.value}
-                        </h4>
-                      </div>
-                    </div>
-                    <div
-                      className={`px-2 py-1 rounded-full text-xs ${stat.badgeColor}`}
-                    >
-                      <div className="flex items-center gap-1">
-                        <TrendingUp className="h-3 w-3" />
-                        {stat.trend}
-                      </div>
+                  <p className={`mt-2 truncate text-[11px] ${T.muted}`}>
+                    {employeeCodeOf(e)} • {formatDate(e.joinDate)}
+                  </p>
+
+                  <div
+                    className="mt-2 flex items-center justify-between gap-1 pt-2"
+                    style={{ borderTop: "1px solid var(--line, #222A39)" }}
+                  >
+                    <ContactLinks e={e} />
+                    <div className="flex items-center gap-0.5">
+                      <button onClick={() => setViewing(e)} aria-label={`View ${e.name}`} className={`rounded-lg p-1.5 ${T.muted} hover:bg-sky-500/10 hover:text-sky-600`}>
+                        <Eye className="h-4 w-4" />
+                      </button>
+                      <button onClick={() => setEditing(e)} aria-label={`Edit ${e.name}`} className={`rounded-lg p-1.5 ${T.muted} hover:bg-amber-500/10 hover:text-amber-600`}>
+                        <Edit className="h-4 w-4" />
+                      </button>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Search and Filter Section */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm mb-6">
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="flex-1">
-                  <div className="relative">
-                    <Search className="h-4 w-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="text"
-                      placeholder="Search employees by name, email, role, or skills..."
-                      value={filters.search}
-                      onChange={(e) => handleSearch(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  {/* Department Filter */}
-                  <select
-                    value={filters.department}
-                    onChange={(e) =>
-                      handleFilterChange("department", e.target.value)
-                    }
-                    className="px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff] text-sm"
-                  >
-                    <option value="all">All Departments</option>
-                    {[...new Set(employees.map((e) => e.department))]
-                      .sort()
-                      .map((dept) => (
-                        <option key={dept} value={dept}>
-                          {dept}
-                        </option>
-                      ))}
-                  </select>
-
-                  {/* Status Filter */}
-                  <select
-                    value={filters.status}
-                    onChange={(e) => handleFilterChange("status", e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff] text-sm"
-                  >
-                    <option value="all">All Status</option>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                  </select>
-
-                  {/* Sort Options */}
-                  {/* <select
-                    value={sortBy}
-                    onChange={(e) => handleSortChange(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff] text-sm"
-                  >
-                    <option value="recent">Recently Added</option>
-                    <option value="id">ID (Ascending)</option>
-                    <option value="name">Name A-Z</option>
-                    <option value="attendance">Attendance</option>
-                    <option value="projects">Projects</option>
-                    <option value="performance">Performance</option>
-                    <option value="revenue">Revenue (Sales)</option>
-                    <option value="projectdones">Project Done (Dev)</option>
-                    <option value="hires">Hires (HR)</option>
-                    <option value="designs">Designs Created</option>
-                  </select> */}
-
-                  {/* Clear Filters Button */}
-                  {/* {(filters.search ||
-                    filters.department !== "all" ||
-                    filters.status !== "all") && (
-                      <button
-                        onClick={clearFilters}
-                        className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900"
-                      >
-                        Clear Filters
-                      </button>
-                    )} */}
-                </div>
-              </div>
-            </div>
-
-            {/* Employee Table */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            {/* Tablet / desktop: table */}
+            <div className={`hidden overflow-hidden rounded-2xl md:block ${T.card}`}>
               <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="bg-gray-50 border-b border-gray-200">
-                      <th className="px-4 py-3 text-left">
-                        <button onClick={handleSelectAll} className="p-1">
-                          {selectedEmployees.size === filteredEmployees.length &&
-                            filteredEmployees.length > 0 ? (
-                            <CheckSquare className="h-4 w-4 text-[#349dff]" />
-                          ) : (
-                            <Square className="h-4 w-4 text-gray-400" />
-                          )}
-                        </button>
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        Employee
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        ID
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        Designation
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        Department
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        Contact
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        Joining Date
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        Actions
-                      </th>
+                <table className="min-w-full">
+                  <caption className="sr-only">Employees</caption>
+                  <thead className={T.thead}>
+                    <tr>
+                      <Th className="w-10">
+                        <input
+                          type="checkbox"
+                          checked={allSelected}
+                          ref={(el) => el && (el.indeterminate = someSelected)}
+                          onChange={toggleAll}
+                          aria-label="Select all employees in the current results"
+                          className="h-4 w-4 accent-blue-600"
+                        />
+                      </Th>
+                      <Th>Employee</Th>
+                      <Th>ID</Th>
+                      <Th className="hidden lg:table-cell">Designation</Th>
+                      <Th>Department</Th>
+                      <Th>Contact</Th>
+                      <Th className="hidden xl:table-cell">Joined</Th>
+                      <Th>Status</Th>
+                      <Th className="text-right">Actions</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {sortedEmployees.length === 0 ? (
-                      <tr>
-                        <td colSpan="9" className="px-4 py-12 text-center">
-                          <div className="flex flex-col items-center gap-2">
-                            <Users className="h-10 w-10 text-gray-300" />
-                            <p className="text-gray-500 font-medium">
-                              No employees found
-                            </p>
-                            <p className="text-gray-400 text-sm">
-                              Try adjusting your filters
-                            </p>
+                  <tbody>
+                    {pageItems.map((e, idx) => (
+                      <tr
+                        key={e.id}
+                        className={`transition-colors ${selected.has(e.id) ? T.rowSelected : T.rowHover}`}
+                        style={{
+                          borderBottom:
+                            idx === pageItems.length - 1
+                              ? "none"
+                              : "1px solid var(--line, #222A39)",
+                        }}
+                      >
+                        <td className="px-4 py-3">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(e.id)}
+                            onChange={() => toggleOne(e.id)}
+                            aria-label={`Select ${e.name}`}
+                            className="h-4 w-4 accent-blue-600"
+                          />
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <Avatar src={e.photo} name={e.name} />
+                            <div className="min-w-0">
+                              <button onClick={() => setViewing(e)} className={`block max-w-[200px] truncate text-left text-sm font-semibold hover:underline ${T.title} ${T.focus}`}>
+                                {e.name || "Unnamed"}
+                              </button>
+                              <p className={`max-w-[200px] truncate text-xs ${T.muted}`}>{e.email || "—"}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className={`px-4 py-3 font-mono text-sm ${T.text}`}>{employeeCodeOf(e)}</td>
+                        <td className={`hidden px-4 py-3 text-sm lg:table-cell ${T.text}`}>{orDash(e.designation)}</td>
+                        <td className="px-4 py-3">
+                          {e.department ? (
+                            <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${deptTag(T, e.department)}`}>
+                              {e.department}
+                            </span>
+                          ) : (
+                            <span className={`text-xs ${T.faint}`}>—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <ContactLinks e={e} />
+                        </td>
+                        <td className={`hidden whitespace-nowrap px-4 py-3 text-sm xl:table-cell ${T.text}`}>{formatDate(e.joinDate)}</td>
+                        <td className="px-4 py-3">
+                          <StatusButton e={e} />
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-1">
+                            <button onClick={() => setViewing(e)} title="View profile" aria-label={`View ${e.name}`} className={`rounded-lg p-2 transition ${T.muted} hover:bg-sky-500/10 hover:text-sky-600 ${T.focus}`}>
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            <button onClick={() => setEditing(e)} title="Edit" aria-label={`Edit ${e.name}`} className={`rounded-lg p-2 transition ${T.muted} hover:bg-amber-500/10 hover:text-amber-600 ${T.focus}`}>
+                              <Edit className="h-4 w-4" />
+                            </button>
                           </div>
                         </td>
                       </tr>
-                    ) : (
-                      sortedEmployees.map((employee) => (
-                        <tr
-                          key={employee.id}
-                          className={`hover:bg-blue-50/40 transition-colors duration-150 ${selectedEmployees.has(employee.id)
-                            ? "bg-blue-50/60"
-                            : ""
-                            }`}
-                        >
-                          {/* Checkbox */}
-                          <td className="px-4 py-3">
-                            <button
-                              onClick={() => handleSelectEmployee(employee.id)}
-                              className="p-1"
-                            >
-                              {selectedEmployees.has(employee.id) ? (
-                                <CheckSquare className="h-4 w-4 text-[#349dff]" />
-                              ) : (
-                                <Square className="h-4 w-4 text-gray-400" />
-                              )}
-                            </button>
-                          </td>
-
-                          {/* Employee Name + Avatar */}
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-3">
-                              <div
-                                className="w-10 h-10 rounded-full border-2 border-blue-100 flex-shrink-0 overflow-hidden cursor-pointer hover:border-blue-300 transition duration-200"
-                                onClick={() => handleViewProfile(employee)}
-                              >
-                                {employee.profile_picture ? (
-                                  <img
-                                    src={employee.profile_picture}
-                                    alt={employee.name}
-                                    className="w-full h-full rounded-full object-cover"
-                                    onError={(e) => {
-                                      e.target.style.display = "none";
-                                      e.target.nextSibling &&
-                                        (e.target.nextSibling.style.display =
-                                          "flex");
-                                    }}
-                                  />
-                                ) : null}
-                                <div
-                                  className={`w-full h-full bg-gradient-to-br from-blue-100 to-blue-200 rounded-full items-center justify-center ${employee.profile_picture ? "hidden" : "flex"
-                                    }`}
-                                >
-                                  <span className="text-gray-700 text-sm font-bold">
-                                    {employee.name
-                                      .split(" ")
-                                      .map((n) => n[0])
-                                      .join("")}
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="min-w-0">
-                                <button
-                                  onClick={() => handleViewProfile(employee)}
-                                  className="text-sm font-semibold text-gray-900 hover:text-[#349dff] transition duration-200 truncate block"
-                                >
-                                  {employee.name}
-                                </button>
-                                <p className="text-xs text-gray-500 truncate">
-                                  {employee.email}
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-
-                          {/* Employee ID */}
-                          <td className="px-4 py-3">
-                            <span className="text-sm text-gray-700 font-mono">
-                              {employee.username || employee.id}
-                            </span>
-                          </td>
-
-                          {/* Designation */}
-                          <td className="px-4 py-3">
-                            <span className="text-sm text-gray-700">
-                              {employee.designation || employee.role || "N/A"}
-                            </span>
-                          </td>
-
-                          {/* Department */}
-                          <td className="px-4 py-3">
-                            <span
-                              className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${employee.department === "Development"
-                                ? "bg-orange-100 text-orange-800"
-                                : employee.department === "Sales"
-                                  ? "bg-green-100 text-green-800"
-                                  : employee.department === "Human Resources"
-                                    ? "bg-blue-100 text-blue-800"
-                                    : employee.department === "Design"
-                                      ? "bg-purple-100 text-purple-800"
-                                      : "bg-gray-100 text-gray-800"
-                                }`}
-                            >
-                              {getRoleIcon(employee.role, employee.department)}
-                              {employee.department}
-                            </span>
-                          </td>
-
-                          {/* Contact */}
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              {employee.phone && (
-                                <button
-                                  onClick={() => handleCall(employee.phone)}
-                                  className="p-1.5 rounded-lg hover:bg-green-50 text-gray-400 hover:text-green-600 transition duration-200"
-                                  title={employee.phone}
-                                >
-                                  <Phone className="h-4 w-4" />
-                                </button>
-                              )}
-                              {employee.email && (
-                                <button
-                                  onClick={() => handleSendEmail(employee.email)}
-                                  className="p-1.5 rounded-lg hover:bg-blue-50 text-gray-400 hover:text-blue-600 transition duration-200"
-                                  title={employee.email}
-                                >
-                                  <Mail className="h-4 w-4" />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* Joining Date */}
-                          <td className="px-4 py-3">
-                            <span className="text-sm text-gray-600">
-                              {employee.joiningDate
-                                ? new Date(employee.joiningDate).toLocaleDateString(
-                                  "en-GB",
-                                  {
-                                    day: "2-digit",
-                                    month: "short",
-                                    year: "numeric",
-                                  },
-                                )
-                                : "N/A"}
-                            </span>
-                          </td>
-
-                          {/* Status */}
-                          <td className="px-4 py-3">
-                            <button
-                              onClick={() => handleToggleStatus(employee.id)}
-                              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full cursor-pointer transition duration-200 ${employee.status === "active"
-                                ? "bg-green-100 text-green-700 hover:bg-green-200"
-                                : "bg-red-100 text-red-700 hover:bg-red-200"
-                                }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${employee.status === "active"
-                                  ? "bg-green-500"
-                                  : "bg-red-500"
-                                  }`}
-                              ></span>
-                              {employee.status === "active" ? "Active" : "Inactive"}
-                            </button>
-                          </td>
-
-                          {/* Actions */}
-                          <td className="px-4 py-3">
-                            <div className="flex items-center justify-end gap-1">
-                              <button
-                                onClick={() => handleViewProfile(employee)}
-                                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-blue-600 transition duration-200"
-                                title="View Profile"
-                              >
-                                <Eye className="h-4 w-4" />
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setEditingEmployee(employee);
-                                  setShowEditModal(true);
-                                }}
-                                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-amber-600 transition duration-200"
-                                title="Edit"
-                              >
-                                <Edit className="h-4 w-4" />
-                              </button>
-                              {/* <button
-                                onClick={() => handleDeleteEmployee(employee.id)}
-                                className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 transition duration-200"
-                                title="Delete"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button> */}
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
+                    ))}
                   </tbody>
                 </table>
               </div>
             </div>
 
-            {/* Summary Footer */}
-            {sortedEmployees.length > 0 && (
-              <div className="mt-6 bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2">
-                      <Users className="h-5 w-5 text-blue-500" />
-                      <span className="text-sm text-gray-600">
-                        Showing{" "}
-                        <span className="font-semibold text-gray-900">
-                          {sortedEmployees.length}
-                        </span>{" "}
-                        of{" "}
-                        <span className="font-semibold text-gray-900">
-                          {employees.length}
-                        </span>{" "}
-                        employees
-                      </span>
-                    </div>
-                    <div className="h-4 w-px bg-gray-300"></div>
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-500" />
-                      <span className="text-sm text-gray-600">
-                        Active:{" "}
-                        <span className="font-semibold text-green-600">
-                          {employees.filter((e) => e.status === "active").length}
-                        </span>
-                      </span>
-                    </div>
-                    <div className="h-4 w-px bg-gray-300"></div>
-                    <div className="flex items-center gap-2">
-                      <XCircle className="h-5 w-5 text-red-500" />
-                      <span className="text-sm text-gray-600">
-                        Inactive:{" "}
-                        <span className="font-semibold text-red-600">
-                          {employees.filter((e) => e.status === "inactive").length}
-                        </span>
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-sm text-gray-500">
-                    Last updated: {new Date().toLocaleTimeString()}
-                  </div>
+            {/* Pagination */}
+            {filtered.length > PAGE_SIZE && (
+              <nav aria-label="Pagination" className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-5 ${T.card}`}>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Previous page" className={`rounded-lg p-2 transition disabled:opacity-40 ${T.btnGhost}`}>
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className={`px-2 text-sm font-medium tabular-nums ${T.text}`}>
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <button onClick={() => goToPage(currentPage + 1)} disabled={currentPage === totalPages} aria-label="Next page" className={`rounded-lg p-2 transition disabled:opacity-40 ${T.btnGhost}`}>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
                 </div>
-              </div>
+                <p className={`text-sm tabular-nums ${T.muted}`}>
+                  {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, filtered.length)} of {filtered.length}
+                </p>
+              </nav>
             )}
-
-            {/* Load More */}
-            <div className="text-center mt-8">
-              <button className="flex items-center gap-2 px-6 py-3 bg-[#349dff] text-white rounded-xl hover:bg-[#2980db] transition duration-200 shadow-sm mx-auto">
-                Load More
-              </button>
-            </div>
           </div>
-        </>
+        )}
+      </div>
+
+      {viewing && (
+        <ProfileDetailModal
+          T={T}
+          employee={viewing}
+          onClose={() => setViewing(null)}
+          onEdit={() => {
+            setEditing(viewing);
+            setViewing(null);
+          }}
+        />
       )}
 
-      {/* Modals */}
-      {
-        showAddModal && (
-          <AddEmployeeModal
-            onClose={() => setShowAddModal(false)}
-            onSave={handleAddEmployee}
-          />
-        )
-      }
-
-      {
-        showEditModal && editingEmployee && (
-          <EditEmployeeModal
-            employee={editingEmployee}
-            onClose={() => {
-              setShowEditModal(false);
-              setEditingEmployee(null);
-            }}
-            onSave={handleEditEmployee}
-            onUpdateEmployee={handleUpdateEmployee}
-          />
-        )
-      }
-
-      {
-        showProfileModal && selectedProfile && (
-          <ProfileDetailModal
-            employee={selectedProfile}
-            onClose={() => {
-              setShowProfileModal(false);
-              setSelectedProfile(null);
-            }}
-            onEdit={() => {
-              setShowProfileModal(false);
-              setEditingEmployee(selectedProfile);
-              setShowEditModal(true);
-            }}
-            onToggleStatus={() => handleToggleStatus(selectedProfile.id)}
-            onDelete={() => handleDeleteEmployee(selectedProfile.id)}
-            onSendEmail={() => handleSendEmail(selectedProfile.email)}
-            onCall={() => handleCall(selectedProfile.phone)}
-            onCopyEmail={() => handleCopyEmail(selectedProfile.email)}
-            onCopyPhone={() => handleCopyPhone(selectedProfile.phone)}
-          />
-        )
-      }
-    </div >
-  );
-};
-
-// Modal Components
-const AddEmployeeModal = ({ onClose, onSave }) => {
-  const [formData, setFormData] = useState({
-    name: "",
-    username: "",
-    role: "",
-    department: "",
-    email: "",
-    phone: "",
-    location: "",
-    joiningDate: new Date().toISOString().split("T")[0],
-    status: "active",
-    skills: [],
-    password: "",
-    confirmPassword: "",
-  });
-  const [currentSkill, setCurrentSkill] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (formData.password !== formData.confirmPassword) {
-      toast.error("Passwords do not match!");
-      return;
-    }
-    onSave(formData);
-  };
-
-  const handleRoleChange = (role) => {
-    const departmentMap = {
-      "HR Manager": "Human Resources",
-      "HR Specialist": "Human Resources",
-      "Sales Executive": "Sales",
-      "Graphic Designer": "Design",
-      Developer: "Development",
-    };
-
-    const defaultSkills = {
-      "HR Manager": ["Recruitment", "Employee Relations", "HR Policies"],
-      "HR Specialist": ["Onboarding", "Training", "Benefits Administration"],
-      "Sales Executive": ["Sales Strategy", "Client Relations", "Negotiation"],
-      "Graphic Designer": ["Adobe Creative Suite", "UI/UX Design", "Branding"],
-      Developer: ["JavaScript", "React", "Node.js"],
-    };
-
-    setFormData((prev) => ({
-      ...prev,
-      role,
-      department: departmentMap[role] || "",
-      email: role
-        ? `${prev.name.toLowerCase().replace(/\s+/g, ".")}@company.com`
-        : "",
-      username: role ? prev.name.toLowerCase().replace(/\s+/g, ".") : "",
-      skills: defaultSkills[role] || [],
-    }));
-  };
-
-  const addSkill = () => {
-    if (currentSkill.trim() && !formData.skills.includes(currentSkill.trim())) {
-      setFormData((prev) => ({
-        ...prev,
-        skills: [...prev.skills, currentSkill.trim()],
-      }));
-      setCurrentSkill("");
-    }
-  };
-
-  const removeSkill = (index) => {
-    setFormData((prev) => ({
-      ...prev,
-      skills: prev.skills.filter((_, i) => i !== index),
-    }));
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      addSkill();
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center p-6 border-b border-gray-200 sticky top-0 bg-white">
-          <h3 className="text-lg font-semibold text-gray-900">
-            Add New Employee
-          </h3>
-          <button
-            onClick={onClose}
-            className="p-1 hover:bg-gray-100 rounded-lg"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Full Name *
-            </label>
-            <input
-              type="text"
-              value={formData.name}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  name: e.target.value,
-                  username: e.target.value.toLowerCase().replace(/\s+/g, "."),
-                }))
-              }
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff]"
-              placeholder="Enter full name"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Username *
-            </label>
-            <input
-              type="text"
-              value={formData.username}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, username: e.target.value }))
-              }
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff]"
-              placeholder="Enter username"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Role *
-            </label>
-            <select
-              value={formData.role}
-              onChange={(e) => handleRoleChange(e.target.value)}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff]"
-            >
-              <option value="">Select Role</option>
-              <option value="Sales">Sales</option>
-              <option value="Production">Production</option>
-              <option value="Operations">Operations</option>
-              <option value="Human Resource">Human Resource</option>
-              <option value="Digital Marketing">Digital Marketing</option>
-              <option value="Supporting Staff">Supporting Staff</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Department *
-            </label>
-            <input
-              type="text"
-              value={formData.department}
-              readOnly
-              className="w-full px-3 py-2 border border-gray-300 bg-gray-50 rounded-xl"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email *
-            </label>
-            <input
-              type="email"
-              value={formData.email}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, email: e.target.value }))
-              }
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff]"
-              placeholder="employee@company.com"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Phone *
-            </label>
-            <input
-              type="tel"
-              value={formData.phone}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, phone: e.target.value }))
-              }
-              required
-              placeholder="+1 (555) 123-4567"
-              className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Password *
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={formData.password}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      password: e.target.value,
-                    }))
-                  }
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff] pr-10"
-                  placeholder="Enter password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Confirm Password *
-              </label>
-              <div className="relative">
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  value={formData.confirmPassword}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      confirmPassword: e.target.value,
-                    }))
-                  }
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff] pr-10"
-                  placeholder="Confirm password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600"
-                >
-                  {showConfirmPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Location
-            </label>
-            <input
-              type="text"
-              value={formData.location}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, location: e.target.value }))
-              }
-              placeholder="City, Country"
-              className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Status
-            </label>
-            <select
-              value={formData.status}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, status: e.target.value }))
-              }
-              className="w-full px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff]"
-            >
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Skills
-            </label>
-            <div className="space-y-2">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={currentSkill}
-                  onChange={(e) => setCurrentSkill(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  placeholder="Add a skill (e.g., React, Sales)"
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#349dff]"
-                />
-                <button
-                  type="button"
-                  onClick={addSkill}
-                  className="px-3 py-2 bg-[#349dff] text-white rounded-xl hover:bg-[#2980db] transition duration-200"
-                >
-                  <PlusCircle className="h-5 w-5" />
-                </button>
-              </div>
-
-              {formData.skills.length > 0 && (
-                <div className="mt-2">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-gray-600">
-                      Added Skills ({formData.skills.length})
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {formData.skills.map((skill, index) => (
-                      <span
-                        key={index}
-                        className="inline-flex items-center gap-1 px-3 py-1 text-sm bg-blue-100 text-blue-800 rounded-full"
-                      >
-                        <Tag className="h-3 w-3" />
-                        {skill}
-                        <button
-                          type="button"
-                          onClick={() => removeSkill(index)}
-                          className="ml-1 text-blue-600 hover:text-blue-800"
-                        >
-                          <MinusCircle className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex gap-3 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition duration-200"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="flex-1 px-4 py-2 text-sm text-white bg-[#349dff] rounded-xl hover:bg-[#2980db] transition duration-200"
-            >
-              Add Employee
-            </button>
-          </div>
-        </form>
-      </div>
+      {editing && (
+        <EditEmployeeModal
+          T={T}
+          employee={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            fetchEmployees(true);
+          }}
+        />
+      )}
     </div>
   );
 };
 
-const EditEmployeeModal = ({ employee, onClose, onSave, onUpdateEmployee }) => {
-  const [formData, setFormData] = useState({
-    ...employee,
-    firstName: employee.name.split(" ")[0],
-    lastName: employee.name.split(" ").slice(1).join(" "),
-    employeeId: `EMP-${String(employee.id).padStart(4, "0")}`,
-    about: `Experienced ${employee.role} in the ${employee.department} department.`,
-    profile_picture: employee.profile_picture || "",
-    profileImageFile: null,
-    profileImagePreview: employee.profile_picture || "",
-    allowances: employee.allowances || [
-      {
-        allowance_name: employee.allowance_name || "",
-        allowance_amount: employee.allowance_amount || 0,
-      },
-    ],
-    resources: employee.resources || [
-      {
-        resource_name: employee.resource_name || "",
-        resource_serial: employee.resource_serial || "",
-      },
-    ],
-    base_salary: employee.base_salary || 0,
-    total_salary: employee.total_salary || 0,
-    cnic: employee.cnic || "",
-    designation: employee.designation || "",
-    department: employee.department || "",
-    sub_department: employee.sub_department || "",
-    role: employee.role || "",
+/* ------------------------------------------------------------------ */
+/* Edit employee modal                                                 */
+/* ------------------------------------------------------------------ */
+
+const optionsWithCurrent = (options, current) => (!current || options.includes(current) ? options : [current, ...options]);
+
+const buildForm = (employee) => {
+  const parts = (employee.name || "").trim().split(/\s+/);
+  return {
+    firstName: parts[0] || "",
+    lastName: parts.slice(1).join(" "),
     phone: employee.phone || "",
+    cnic: employee.cnic || "",
     address: employee.address || "",
-    join_date:
-      employee.joiningDate ||
-      employee.join_date ||
-      new Date().toISOString().split("T")[0],
+    department: employee.department || "",
+    subDepartment: employee.subDepartment || "",
+    designation: employee.designation || "",
     status: employee.status || "active",
+    joinDate: toInputDate(employee.joinDate),
+    baseSalary: String(employee.baseSalary || 0),
+    photo: employee.photo || "",
+    allowances: (employee.allowances || []).map((a) => ({
+      id: a.id || null,
+      allowance_name: a.allowance_name || "",
+      allowance_amount: String(a.allowance_amount ?? ""),
+    })),
+    resources: (employee.resources || []).map((r) => ({
+      resource_name: r.resource_name || "",
+      resource_serial: r.resource_serial || "",
+    })),
+  };
+};
+
+const fileToBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
   });
 
+const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
+  const [form, setForm] = useState(() => buildForm(employee));
+  const initialSnapshot = useRef(JSON.stringify(buildForm(employee)));
+  const [imageFile, setImageFile] = useState(null);
   const [activeTab, setActiveTab] = useState("basic");
-  const [loading, setLoading] = useState(false);
-  const [profileImageFile, setProfileImageFile] = useState(null);
-  const [profileImagePreview, setProfileImagePreview] = useState(
-    employee.profile_picture || "",
-  );
+  const [saving, setSaving] = useState(false);
+  const fileInputRef = useRef(null);
 
-  // Check if employee is Sales
-  const isSalesEmployee = employee.department === "Sales";
+  const isSales = employee.department === "Sales";
+  const dirty = JSON.stringify(form) !== initialSnapshot.current || !!imageFile;
 
-  // Sales target state
-  const [salesTarget, setSalesTarget] = useState({
-    monthly_target: employee.target || 0,
-    notes: "",
-  });
-  const [salesTargetLoading, setSalesTargetLoading] = useState(false);
-  const [salesTargetSaved, setSalesTargetSaved] = useState(false);
+  const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  // Sales history state
-  const [salesHistory, setSalesHistory] = useState([]);
-  const [salesHistoryLoading, setSalesHistoryLoading] = useState(false);
-  const [selectedHistoryYear, setSelectedHistoryYear] = useState(
-    new Date().getFullYear(),
-  );
+  const requestClose = async () => {
+    if (saving) return;
+    if (dirty && !(await confirmDialog("You have unsaved changes. Discard them?"))) return;
+    onClose();
+  };
 
-  // Tier state
-  const [employeeTier, setEmployeeTier] = useState(null);
-  const [targetMode, setTargetMode] = useState("manual");
-  const [tierLoading, setTierLoading] = useState(false);
-  const [savingTierAuto, setSavingTierAuto] = useState(false);
-
-  // All tiers + selected tier
   const [allTiers, setAllTiers] = useState([]);
+  const [employeeTier, setEmployeeTier] = useState(null);
   const [selectedTierId, setSelectedTierId] = useState("");
   const [tiersLoading, setTiersLoading] = useState(false);
   const [tierSaving, setTierSaving] = useState(false);
 
-  // ═══════════════════════════════════════════════════════════
-  // FETCH ALL TIERS
-  // ═══════════════════════════════════════════════════════════
-  const fetchAllTiers = async () => {
+  const fetchAllTiers = useCallback(async () => {
     try {
       setTiersLoading(true);
-      const token = localStorage.getItem("token");
-      const res = await fetch(
-        `${process.env.REACT_APP_API_URL || "http://localhost:5000"}/api/v1/sales-tiers/tiers`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      const data = await res.json();
-      if (data.success) {
-        setAllTiers(data.data || []);
-      }
+      const data = await fetchJson(`${API_ROOT}/api/v1/sales-tiers/tiers`, { headers: authHeaders(false) });
+      if (data.success) setAllTiers(data.data || []);
     } catch (err) {
       console.error("Error fetching tiers:", err);
     } finally {
       setTiersLoading(false);
     }
-  };
+  }, []);
 
-  // ═══════════════════════════════════════════════════════════
-  // FETCH EMPLOYEE'S CURRENT TIER
-  // ═══════════════════════════════════════════════════════════
-  const fetchEmployeeTier = async () => {
+  const fetchEmployeeTier = useCallback(async () => {
     try {
-      setTierLoading(true);
-      const token = localStorage.getItem("token");
       const now = new Date();
-      const month = now.getMonth() + 1;
-      const year = now.getFullYear();
-
-      const res = await fetch(
-        `${process.env.REACT_APP_API_URL || "http://localhost:5000"}/api/v1/sales-targets/${employee.id}?month=${month}&year=${year}`,
-        { headers: { Authorization: `Bearer ${token}` } }
+      const data = await fetchJson(
+        `${API_ROOT}/api/v1/sales-targets/${employee.id}?month=${now.getMonth() + 1}&year=${now.getFullYear()}`,
+        { headers: authHeaders(false) },
       );
-      const data = await res.json();
-
-      if (data.success && data.data.tier) {
+      const tier = data?.data?.tier;
+      if (data.success && tier) {
         setEmployeeTier({
-          id: data.data.tier.id,
-          name: data.data.tier.name,
-          level: data.data.tier.level,
-          monthly_target_usd: parseFloat(data.data.tier.monthly_target_usd),
-          quarterly_target_usd: parseFloat(data.data.tier.quarterly_target_usd),
-          base_salary_pkr: parseFloat(data.data.tier.base_salary_pkr),
-          color: data.data.tier.color,
+          id: tier.id,
+          name: tier.name,
+          level: tier.level,
+          monthly_target_usd: num(tier.monthly_target_usd),
+          quarterly_target_usd: num(tier.quarterly_target_usd),
+          base_salary_pkr: num(tier.base_salary_pkr),
+          color: tier.color || "#1670C9",
         });
-        setSelectedTierId(data.data.tier.id.toString());
+        setSelectedTierId(String(tier.id));
       } else {
         setEmployeeTier(null);
         setSelectedTierId("");
       }
     } catch (err) {
       console.error("Error fetching employee tier:", err);
-    } finally {
-      setTierLoading(false);
     }
-  };
+  }, [employee.id]);
 
-  // ═══════════════════════════════════════════════════════════
-  // HANDLE TIER SAVE (from dropdown)
-  // ═══════════════════════════════════════════════════════════
+  useEffect(() => {
+    if (!isSales) return;
+    setTiersLoading(true);
+    Promise.all([fetchAllTiers(), fetchEmployeeTier()]).finally(() => setTiersLoading(false));
+  }, [isSales, fetchAllTiers, fetchEmployeeTier]);
+
   const handleTierSave = async () => {
     if (!selectedTierId) {
       toast.error("Please select a tier");
       return;
     }
-
-    // Check if same tier selected
-    if (employeeTier && parseInt(selectedTierId) === employeeTier.id) {
-      toast.info("Same tier already assigned");
+    if (employeeTier && parseInt(selectedTierId, 10) === employeeTier.id) {
+      toast("Same tier is already assigned", { icon: "ℹ️" });
       return;
     }
-
     setTierSaving(true);
     try {
-      const token = localStorage.getItem("token");
-      const res = await fetch(
-        `${process.env.REACT_APP_API_URL || "http://localhost:5000"}/api/v1/sales-tiers/employees`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            employee_id: employee.id,
-            tier_id: parseInt(selectedTierId),
-            joined_date: new Date().toISOString().split("T")[0],
-          }),
-        }
-      );
-
-      const data = await res.json();
+      const data = await fetchJson(`${API_ROOT}/api/v1/sales-tiers/employees`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          employee_id: employee.id,
+          tier_id: parseInt(selectedTierId, 10),
+          joined_date: localDateKey(),
+        }),
+      });
       if (data.success) {
-        toast.success(`✅ Tier "${data.data.tier_name}" assigned successfully!`);
-
-        // Refresh tier info
+        toast.success(`Tier "${data.data?.tier_name || "selected"}" assigned`);
         await fetchEmployeeTier();
-
-        // Notify parent
-        if (onUpdateEmployee) {
-          onUpdateEmployee({
-            ...employee,
-            tier_id: parseInt(selectedTierId),
-            tier_name: data.data.tier_name,
-          });
-        }
       } else {
         toast.error(data.message || "Failed to assign tier");
       }
     } catch (err) {
-      console.error("Error assigning tier:", err);
-      toast.error("Failed to assign tier");
+      toast.error(err.message || "Failed to assign tier");
     } finally {
       setTierSaving(false);
     }
   };
 
-  // ═══════════════════════════════════════════════════════════
-  // FETCH SALES HISTORY
-  // ═══════════════════════════════════════════════════════════
-  const fetchSalesHistory = async (year) => {
-    setSalesHistoryLoading(true);
+  const [salesTarget, setSalesTarget] = useState({ monthly_target: employee.target || 0, notes: "" });
+  const [targetMode, setTargetMode] = useState("manual");
+  const [targetSaving, setTargetSaving] = useState(false);
+  const [historyYear, setHistoryYear] = useState(new Date().getFullYear());
+  const [salesHistory, setSalesHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  useEffect(() => {
+    if (employeeTier && employee.target > 0 && Math.abs(employee.target - employeeTier.monthly_target_usd) < 0.01) {
+      setTargetMode("tier");
+    }
+  }, [employeeTier, employee.target]);
+
+  const fetchSalesHistory = useCallback(
+    async (year) => {
+      setHistoryLoading(true);
+      try {
+        const data = await fetchJson(endpoints.salesTargets.history(employee.id, year), { headers: authHeaders(false) });
+        setSalesHistory(data.success ? data.data || [] : []);
+      } catch (err) {
+        console.error("Error fetching sales history:", err);
+        setSalesHistory([]);
+      } finally {
+        setHistoryLoading(false);
+      }
+    }, [employee.id], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  useEffect(() => {
+    if (activeTab === "salesTarget") fetchSalesHistory(historyYear);
+  }, [activeTab, historyYear, fetchSalesHistory]);
+
+  const handleUseTierTarget = async () => {
+    if (!employeeTier) {
+      toast.error("No tier assigned to this employee");
+      return;
+    }
+    if (targetMode === "tier") return;
+    setTargetMode("tier");
+    setTargetSaving(true);
     try {
-      const response = await fetch(
-        endpoints.salesTargets.history(employee.id, year),
-        {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-        }
-      );
-      const data = await response.json();
-      if (data.success) setSalesHistory(data.data || []);
+      const now = new Date();
+      const data = await fetchJson(endpoints.salesTargets.set(employee.id), {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          month: now.getMonth() + 1,
+          year: now.getFullYear(),
+          use_tier_target: true,
+          notes: salesTarget.notes || "",
+        }),
+      });
+      if (data.success) {
+        toast.success(`Target set from "${employeeTier.name}" tier ($${employeeTier.monthly_target_usd})`);
+        fetchSalesHistory(historyYear);
+      } else {
+        setTargetMode("manual");
+        toast.error(data.message || "Failed to save tier target");
+      }
     } catch (err) {
-      console.error("Error fetching sales history:", err);
+      setTargetMode("manual");
+      toast.error(err.message || "Failed to save tier target");
     } finally {
-      setSalesHistoryLoading(false);
+      setTargetSaving(false);
     }
   };
 
-  useEffect(() => {
-    if (activeTab === "salesTarget") fetchSalesHistory(selectedHistoryYear);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, selectedHistoryYear]);
-
-  // ═══════════════════════════════════════════════════════════
-  // FETCH TIERS + TIER ON TAB CHANGE
-  // ═══════════════════════════════════════════════════════════
-  useEffect(() => {
-    if (
-      (activeTab === "salary" || activeTab === "salesTarget") &&
-      isSalesEmployee
-    ) {
-      fetchAllTiers();
-      fetchEmployeeTier();
+  const handleManualTargetSave = async () => {
+    const value = parseFloat(salesTarget.monthly_target);
+    if (!value || value <= 0) {
+      toast.error("Please enter a valid target amount");
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, isSalesEmployee, employee.id]);
-
-  // ═══════════════════════════════════════════════════════════
-  // CONVERT FILE TO BASE64
-  // ═══════════════════════════════════════════════════════════
-  const convertFileToBase64 = (file) => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = (error) => reject(error);
-    });
+    setTargetSaving(true);
+    try {
+      const now = new Date();
+      const data = await fetchJson(endpoints.salesTargets.set(employee.id), {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          month: now.getMonth() + 1,
+          year: now.getFullYear(),
+          monthly_target: value,
+          notes: salesTarget.notes || "",
+        }),
+      });
+      if (data.success) {
+        toast.success("Custom target saved");
+        fetchSalesHistory(historyYear);
+      } else {
+        toast.error(data.message || "Failed to save target");
+      }
+    } catch (err) {
+      toast.error(err.message || "Error saving sales target");
+    } finally {
+      setTargetSaving(false);
+    }
   };
 
-  // ═══════════════════════════════════════════════════════════
-  // HANDLE SUBMIT
-  // ═══════════════════════════════════════════════════════════
+  const tierLocksSalary = isSales && !!employeeTier;
+  const baseSalary = tierLocksSalary ? employeeTier.base_salary_pkr : num(form.baseSalary);
+  const totalAllowances = form.allowances.reduce((s, a) => s + num(a.allowance_amount), 0);
+  const totalSalary = baseSalary + totalAllowances;
+
+  const updateRow = (key, index, field, value) =>
+    setForm((prev) => ({
+      ...prev,
+      [key]: prev[key].map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+    }));
+  const removeRow = (key, index) => setForm((prev) => ({ ...prev, [key]: prev[key].filter((_, i) => i !== index) }));
+
+  const handleImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please choose an image file");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error("Image must be smaller than 1 MB");
+      return;
+    }
+    try {
+      const preview = await fileToBase64(file);
+      setImageFile(file);
+      set("photo", preview);
+    } catch {
+      toast.error("Couldn't read that image");
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    if (saving) return;
 
+    const name = `${form.firstName} ${form.lastName}`.trim();
+    if (!name) {
+      toast.error("Name is required");
+      setActiveTab("basic");
+      return;
+    }
+    if (form.cnic && !/^\d{5}-?\d{7}-?\d$/.test(form.cnic.trim())) {
+      toast.error("CNIC must look like XXXXX-XXXXXXX-X");
+      setActiveTab("basic");
+      return;
+    }
+
+    setSaving(true);
     try {
-      let profilePictureBase64 =
-        formData.profile_picture || employee.profile_picture;
-
-      if (profileImageFile) {
-        profilePictureBase64 = await convertFileToBase64(profileImageFile);
-      }
-
-      // ⭐ Base salary logic: If tier assigned, use tier's base salary
-      const hasTier = !!employeeTier;
-      const finalBaseSalary =
-        hasTier && isSalesEmployee
-          ? parseFloat(employeeTier.base_salary_pkr)
-          : parseFloat(formData.base_salary) || 0;
-
-      const totalAllowances = formData.allowances.reduce(
-        (sum, a) => sum + (parseFloat(a.allowance_amount) || 0),
-        0
-      );
-
-      const updatedEmployee = {
-        name: `${formData.firstName} ${formData.lastName}`,
-        email: employee.email,
-        phone: formData.phone,
-        address: formData.address,
-        cnic: formData.cnic,
-        designation: formData.designation,
-        role: formData.role,
-        department: formData.department,
-        sub_department: formData.sub_department,
-        status: formData.status,
-        join_date: formData.join_date,
-        profile_picture: profilePictureBase64,
-        salary: {
-          base_salary: finalBaseSalary,
-          total_salary: finalBaseSalary + totalAllowances,
-        },
-        allowances: formData.allowances.map((a) => ({
+      const allowances = form.allowances
+        .filter((a) => a.allowance_name.trim() || num(a.allowance_amount) > 0)
+        .map((a) => ({
           id: a.id || null,
-          allowance_name: a.allowance_name,
-          allowance_amount: parseFloat(a.allowance_amount) || 0,
-        })),
-        dynamic_resources: formData.resources.map((dr) => ({
-          resource_name: dr.resource_name || "",
-          resource_serial: dr.resource_serial || "",
-        })),
+          allowance_name: a.allowance_name.trim(),
+          allowance_amount: num(a.allowance_amount),
+        }));
+      const resources = form.resources
+        .filter((r) => r.resource_name.trim() || r.resource_serial.trim())
+        .map((r) => ({ resource_name: r.resource_name.trim(), resource_serial: r.resource_serial.trim() }));
+      const allowanceTotal = allowances.reduce((s, a) => s + a.allowance_amount, 0);
+
+      const payload = {
+        name,
+        email: employee.email,
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+        cnic: form.cnic.trim(),
+        designation: form.designation,
+        department: form.department,
+        sub_department: form.subDepartment,
+        status: form.status === "active" ? "Active" : "Inactive",
+        join_date: form.joinDate,
+        profile_picture: form.photo,
+        salary: { base_salary: baseSalary, total_salary: baseSalary + allowanceTotal },
+        allowances,
+        dynamic_resources: resources,
+        ...(employee.role ? { role: employee.role } : {}),
       };
 
+      const data = await fetchJson(`${endpoints.employees.base}/${employee.id}`, {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify(payload),
+      });
       const response = await fetch(
         `${endpoints.employees.base}/${employee.id}`,
         {
@@ -2168,61 +1474,26 @@ const EditEmployeeModal = ({ employee, onClose, onSave, onUpdateEmployee }) => {
       const data = await response.json();
 
       if (data.success) {
-        toast.success("Employee details updated successfully!");
-
-        if (data.profile_picture_url) {
-          setProfileImagePreview(data.profile_picture_url);
-          setFormData((prev) => ({
-            ...prev,
-            profile_picture: data.profile_picture_url,
-          }));
-        }
-
-        onSave({
-          ...employee,
-          ...data.employee,
-          ...updatedEmployee,
-          name: `${formData.firstName} ${formData.lastName}`,
-          base_salary: finalBaseSalary,
-          total_salary: finalBaseSalary + totalAllowances,
-          profile_picture:
-            data.profile_picture_url ||
-            data.employee?.profile_picture ||
-            profilePictureBase64,
-        });
+        toast.success("Employee details updated");
+        onSaved();
       } else {
-        toast.error(
-          "Failed to update employee: " + (data.message || "Unknown error")
-        );
+        toast.error(data.message || "Failed to update employee");
       }
-    } catch (error) {
-      console.error("Error updating employee:", error);
-      toast.error("Image should be below 100x100 1mb");
+    } catch (err) {
+      console.error("Error updating employee:", err);
+      toast.error(err.message || "Failed to update employee");
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  // ═══════════════════════════════════════════════════════════
-  // PROFILE IMAGE HANDLER
-  // ═══════════════════════════════════════════════════════════
-  const handleProfileImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setProfileImageFile(file);
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfileImagePreview(reader.result);
-        setFormData((prev) => ({
-          ...prev,
-          profile_picture: reader.result,
-        }));
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
+  const input = `w-full rounded-xl px-4 py-2.5 text-sm ${T.input}`;
+  const tabs = [
+    { id: "basic", label: "Basic Information" },
+    { id: "salary", label: "Salary & Allowances" },
+    { id: "resources", label: "Resources" },
+    ...(isSales ? [{ id: "salesTarget", label: "Sales Target" }] : []),
+  ];
   // ═══════════════════════════════════════════════════════════
   // ALLOWANCES HANDLERS
   // ═══════════════════════════════════════════════════════════
@@ -2317,1260 +1588,526 @@ const EditEmployeeModal = ({ employee, onClose, onSave, onUpdateEmployee }) => {
     "Jr.Developer",
   ]);
 
-  const subDepartments = [
-    "Design - Sales",
-    "Sales Team",
-    "Bidding",
-    "HR Operations",
-    "Recruitment",
-    "Development",
-    "Graphics Design",
-    "Animation",
-    "SEO",
-    "Social Media",
-    "Operations",
-    "Support Staff",
-    "Production",
-    "Management",
-    "Digital Marketing",
-    "Administration",
-  ];
+  const activeTarget = targetMode === "tier" ? employeeTier?.monthly_target_usd || 0 : num(salesTarget.monthly_target);
+  const achieved = num(employee.achieved);
+  const remaining = activeTarget - achieved;
+  const progress = activeTarget > 0 ? Math.min((achieved / activeTarget) * 100, 100) : 0;
 
-  const selectOptionsWithCurrent = (options, current) => {
-    if (!current || options.includes(current)) return options;
-    return [current, ...options];
-  };
+  return (
+    <Modal
+      T={T}
+      title="Edit Employee"
+      subtitle={`${employeeCodeOf(employee)}${dirty ? " • Unsaved changes" : ""}`}
+      icon={Edit}
+      onClose={requestClose}
+      footer={
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button type="button" onClick={requestClose} disabled={saving} className={`rounded-xl px-6 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${T.btnGhost}`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="edit-employee-form"
+            disabled={saving || !dirty}
+            className={`flex items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${T.btnPrimary}`}
+          >
+            {saving ? (
+              <>
+                <RefreshCw className="h-4 w-4 animate-spin" /> Saving…
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4" /> Save Changes
+              </>
+            )}
+          </button>
+        </div>
+      }
+    >
+      {/* Tabs */}
+      <div className={`sticky top-0 z-10 overflow-x-auto border-b px-3 sm:px-6 [&::-webkit-scrollbar]:hidden ${T.line} ${T.card}`}>
+        <div className="flex min-w-max gap-1" role="tablist">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`border-b-2 px-4 py-3 text-sm font-semibold transition ${T.focus} ${
+                activeTab === t.id ? "border-blue-600 text-blue-600" : `border-transparent ${T.muted} hover:opacity-80`
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-  // ═══════════════════════════════════════════════════════════
-  // RENDER BASIC INFO TAB
-  // ═══════════════════════════════════════════════════════════
-  const renderBasicInfoTab = () => (
-    <>
-      <div className="modal-body pb-0 px-6 pt-6">
-        <div className="row">
-          <div className="col-span-12">
-            <div className="flex items-center flex-wrap gap-3 bg-gray-50 w-full rounded-2xl p-4 mb-6">
-              <div className="flex items-center justify-center w-24 h-24 rounded-full border-2 border-dashed border-gray-300 mr-4 flex-shrink-0">
-                {profileImagePreview ? (
-                  <img
-                    src={profileImagePreview}
-                    alt="Profile Preview"
-                    className="w-20 h-20 rounded-full object-cover"
-                    onError={(e) => {
-                      e.target.style.display = "none";
-                      const initialsDiv = e.target.parentElement;
-                      initialsDiv.innerHTML = `
-                        <div class="w-full h-full bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center">
-                          <span class="text-gray-700 text-2xl font-bold">
-                            ${formData.firstName?.[0] || ""}${formData.lastName?.[0] || ""}
-                          </span>
-                        </div>
-                      `;
-                    }}
-                  />
-                ) : employee.profile_picture ? (
-                  <img
-                    src={employee.profile_picture}
-                    alt={employee.name}
-                    className="w-20 h-20 rounded-full object-cover"
-                    onError={(e) => {
-                      e.target.style.display = "none";
-                      const initialsDiv = e.target.parentElement;
-                      initialsDiv.innerHTML = `
-                        <div class="w-full h-full bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center">
-                          <span class="text-gray-700 text-2xl font-bold">
-                            ${formData.firstName?.[0] || ""}${formData.lastName?.[0] || ""}
-                          </span>
-                        </div>
-                      `;
-                    }}
-                  />
-                ) : (
-                  <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center">
-                    <span className="text-gray-700 text-2xl font-bold">
-                      {formData.firstName?.[0] || ""}
-                      {formData.lastName?.[0] || ""}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div className="profile-upload flex-1">
-                <div className="mb-2">
-                  <h6 className="font-semibold text-gray-900 mb-1">
-                    Upload Profile Image
-                  </h6>
-                  <p className="text-sm text-gray-500">
-                    Image should be below 100x100 1mb
-                  </p>
-                </div>
-                <div className="profile-uploader flex items-center">
-                  <button
-                    type="button"
-                    className="relative px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200 text-sm mr-3"
-                    onClick={() =>
-                      document.getElementById("profileImageInput").click()
-                    }
-                  >
-                    Upload
+      <form
+        id="edit-employee-form"
+        onSubmit={handleSubmit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "submit") e.preventDefault();
+        }}
+        className="p-5 sm:p-6"
+      >
+        {/* ───────── BASIC ───────── */}
+        {activeTab === "basic" && (
+          <div className="space-y-5">
+            <div className={`flex flex-wrap items-center gap-4 rounded-2xl p-4 ${T.soft}`}>
+              <Avatar src={form.photo} name={`${form.firstName} ${form.lastName}`} size="h-20 w-20" text="text-2xl" />
+              <div className="min-w-0 flex-1">
+                <h3 className={`font-semibold ${T.title}`}>Profile image</h3>
+                <p className={`text-sm ${T.muted}`}>JPG or PNG, under 1 MB. Small square images work best.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => fileInputRef.current?.click()} className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold ${T.btnPrimary}`}>
+                    <Upload className="h-4 w-4" /> Upload
                   </button>
-                  <input
-                    id="profileImageInput"
-                    type="file"
-                    className="hidden"
-                    accept="image/*"
-                    onChange={handleProfileImageChange}
-                  />
+                  <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
                   <button
                     type="button"
-                    className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition duration-200 text-sm"
                     onClick={() => {
-                      setProfileImagePreview("");
-                      setProfileImageFile(null);
-                      setFormData((prev) => ({ ...prev, profile_picture: "" }));
+                      set("photo", "");
+                      setImageFile(null);
                     }}
+                    disabled={!form.photo}
+                    className={`rounded-lg px-3.5 py-2 text-sm font-semibold disabled:opacity-50 ${T.btnGhost}`}
                   >
                     Remove
                   </button>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                First Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.firstName}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    firstName: e.target.value,
-                  }))
-                }
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Last Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.lastName}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, lastName: e.target.value }))
-                }
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Employee ID <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.employeeId}
-                readOnly
-                className="w-full px-4 py-3 border border-gray-300 bg-gray-50 rounded-xl"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Joining Date <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="date"
-                  value={(() => {
-                    const dateValue =
-                      employee.joiningDate || employee.join_date;
-
-                    if (!dateValue) return "";
-
-                    try {
-                      const date = new Date(dateValue);
-                      if (isNaN(date.getTime())) return "";
-
-                      const year = date.getFullYear();
-                      const month = String(date.getMonth() + 1).padStart(2, "0");
-                      const day = String(date.getDate()).padStart(2, "0");
-
-                      return `${year}-${month}-${day}`;
-                    } catch (error) {
-                      console.error("Date conversion error:", error);
-                      return "";
-                    }
-                  })()}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      join_date: e.target.value,
-                    }))
-                  }
-                  required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field T={T} label="First Name" required>
+                <input type="text" value={form.firstName} onChange={(e) => set("firstName", e.target.value)} required className={`${input} mt-1.5 font-normal`} />
+              </Field>
+              <Field T={T} label="Last Name">
+                <input type="text" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} className={`${input} mt-1.5 font-normal`} />
+              </Field>
+              <Field T={T} label="Employee ID">
+                <input type="text" value={employeeCodeOf(employee)} readOnly className={`${input} mt-1.5 font-normal`} />
+              </Field>
+              <Field T={T} label="Joining Date" required>
+                <input type="date" value={form.joinDate} onChange={(e) => set("joinDate", e.target.value)} required className={`${input} mt-1.5 font-normal`} />
+              </Field>
+              <Field T={T} label="Email" hint="Email can't be changed here.">
+                <input type="email" value={employee.email} readOnly className={`${input} mt-1.5 font-normal`} />
+              </Field>
+              <Field T={T} label="Phone Number" required>
+                <input type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} required className={`${input} mt-1.5 font-normal`} />
+              </Field>
+              <Field T={T} label="CNIC" required>
+                <input type="text" value={form.cnic} onChange={(e) => set("cnic", e.target.value)} required placeholder="XXXXX-XXXXXXX-X" className={`${input} mt-1.5 font-normal`} />
+              </Field>
+              <Field T={T} label="Address" required>
+                <input type="text" value={form.address} onChange={(e) => set("address", e.target.value)} required className={`${input} mt-1.5 font-normal`} />
+              </Field>
+              <Field T={T} label="Department" required>
+                <select value={form.department} onChange={(e) => set("department", e.target.value)} required className={`${input} mt-1.5 font-normal`}>
+                  <option value="">Select Department</option>
+                  {optionsWithCurrent(DEPARTMENTS, form.department).map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field T={T} label="Sub-Department">
+                <select value={form.subDepartment} onChange={(e) => set("subDepartment", e.target.value)} className={`${input} mt-1.5 font-normal`}>
+                  <option value="">Select Sub-Department</option>
+                  {optionsWithCurrent(SUB_DEPARTMENTS, form.subDepartment).map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field T={T} label="Designation" required>
+                <select value={form.designation} onChange={(e) => set("designation", e.target.value)} required className={`${input} mt-1.5 font-normal`}>
+                  <option value="">Select Designation</option>
+                  {optionsWithCurrent(DESIGNATIONS, form.designation).map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field T={T} label="Status" required>
+                <select value={form.status} onChange={(e) => set("status", e.target.value)} required className={`${input} mt-1.5 font-normal`}>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </Field>
             </div>
           </div>
+        )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Email <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="email"
-                value={employee.email}
-                readOnly
-                className="w-full px-4 py-3 border border-gray-300 bg-gray-50 rounded-xl"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Phone Number <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="tel"
-                value={formData.phone}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, phone: e.target.value }))
-                }
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                CNIC <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.cnic}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, cnic: e.target.value }))
-                }
-                required
-                placeholder="XXXXX-XXXXXXX-X"
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Address <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.address}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, address: e.target.value }))
-                }
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Department <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={formData.department}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    department: e.target.value,
-                  }))
-                }
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="">Select Department</option>
-                {selectOptionsWithCurrent(departments, formData.department).map(
-                  (dept) => (
-                    <option key={dept} value={dept}>
-                      {dept}
-                    </option>
-                  ),
-                )}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Sub-Department
-              </label>
-              <select
-                value={formData.sub_department}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    sub_department: e.target.value,
-                  }))
-                }
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="">Select Sub-Department</option>
-                {selectOptionsWithCurrent(
-                  subDepartments,
-                  formData.sub_department,
-                ).map((sub) => (
-                  <option key={sub} value={sub}>
-                    {sub}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Designation <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={formData.designation}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    designation: e.target.value,
-                  }))
-                }
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="">Select Designation</option>
-                {selectOptionsWithCurrent(
-                  designations,
-                  formData.designation,
-                ).map((des) => (
-                  <option key={des} value={des}>
-                    {des}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-1 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Status <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={formData.status}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, status: e.target.value }))
-                }
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-
-  // ═══════════════════════════════════════════════════════════
-  // RENDER SALARY TAB (with tier-based base salary)
-  // ═══════════════════════════════════════════════════════════
-  const renderSalaryTab = () => {
-    const hasTier = !!employeeTier;
-    const totalAllowances = formData.allowances.reduce(
-      (sum, a) => sum + (parseFloat(a.allowance_amount) || 0),
-      0
-    );
-    const displayBaseSalary = hasTier && isSalesEmployee
-      ? parseFloat(employeeTier.base_salary_pkr)
-      : parseFloat(formData.base_salary) || 0;
-    const displayTotalSalary = displayBaseSalary + totalAllowances;
-
-    return (
-      <>
-        <div className="modal-body pb-0 px-6 pt-6">
+        {/* ───────── SALARY ───────── */}
+        {activeTab === "salary" && (
           <div className="space-y-6">
-            {/* ⭐ TIER SECTION (Only for Sales employees) */}
-            {isSalesEmployee && (
-              <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-2xl p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <h4 className="font-semibold text-gray-900 flex items-center gap-2">
-                    <Award className="h-5 w-5 text-blue-600" />
-                    Employee Tier
-                  </h4>
-                  {hasTier && (
-                    <span
-                      className="text-xs px-3 py-1 rounded-full font-bold text-white"
-                      style={{ background: employeeTier.color }}
-                    >
+            {isSales && (
+              <section className={`rounded-2xl border p-5 ${T.line} ${T.soft}`}>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h3 className={`flex items-center gap-2 font-semibold ${T.title}`}>
+                    <Award className="h-5 w-5" style={{ color: T.series.total }} /> Employee Tier
+                  </h3>
+                  {employeeTier && (
+                    <span className="rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: employeeTier.color }}>
                       LEVEL {employeeTier.level}
                     </span>
                   )}
                 </div>
 
-                {tierLoading || tiersLoading ? (
-                  <div className="text-center py-3 text-gray-400">
-                    <RefreshCw className="h-4 w-4 animate-spin inline mr-2" />
-                    Loading tiers...
-                  </div>
+                {tiersLoading ? (
+                  <p className={`py-3 text-center text-sm ${T.muted}`}>
+                    <RefreshCw className="mr-2 inline h-4 w-4 animate-spin" /> Loading tiers…
+                  </p>
                 ) : (
-                  <>
-                    {/* Tier Dropdown */}
-                    <div className="mb-3">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Select Tier
-                      </label>
-                      <select
-                        value={selectedTierId}
-                        onChange={(e) => setSelectedTierId(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                      >
-                        <option value="">-- No Tier (Basic Salary) --</option>
+                  <div className="space-y-3">
+                    <Field T={T} label="Select Tier">
+                      <select value={selectedTierId} onChange={(e) => setSelectedTierId(e.target.value)} className={`${input} mt-1.5 font-normal`}>
+                        <option value="">— No tier (manual base salary) —</option>
                         {allTiers
                           .filter((t) => t.is_active)
                           .sort((a, b) => a.level - b.level)
                           .map((tier) => (
                             <option key={tier.id} value={tier.id}>
-                              {tier.name} — Rs{" "}
-                              {parseFloat(
-                                tier.base_salary_pkr
-                              ).toLocaleString()}{" "}
-                              / $
-                              {parseFloat(
-                                tier.monthly_target_usd
-                              ).toLocaleString()}
-                              /mo
+                              {tier.name} — Rs {num(tier.base_salary_pkr).toLocaleString()} / ${num(tier.monthly_target_usd).toLocaleString()}/mo
                             </option>
                           ))}
                       </select>
+                    </Field>
+
+                    {(() => {
+                      const t = allTiers.find((x) => x.id === parseInt(selectedTierId, 10));
+                      if (!t) return null;
+                      return (
+                        <div
+                          className="flex items-center justify-between rounded-xl p-3 text-sm text-white"
+                          style={{ background: `linear-gradient(135deg, ${t.color || "#1670C9"}, ${t.color || "#1670C9"}dd)` }}
+                        >
+                          <div>
+                            <p className="font-bold">{t.name}</p>
+                            <p className="text-xs text-white/80">Level {t.level}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-xs text-white/80">Base Salary</p>
+                            <p className="font-bold">Rs {num(t.base_salary_pkr).toLocaleString()}</p>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    <div className={`flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs ${employeeTier ? T.infoBox : T.warnBox}`}>
+                      {employeeTier ? <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
+                      <span>
+                        {employeeTier
+                          ? "Base salary is locked to the assigned tier. Change the tier to change the base salary."
+                          : "No tier assigned. You can set the base salary manually below."}
+                      </span>
                     </div>
 
-                    {/* Tier Preview */}
-                    {selectedTierId &&
-                      (() => {
-                        const selectedTier = allTiers.find(
-                          (t) => t.id === parseInt(selectedTierId)
-                        );
-                        if (!selectedTier) return null;
-                        return (
-                          <div
-                            className="rounded-xl p-3 text-white text-sm flex items-center justify-between mb-3"
-                            style={{
-                              background: `linear-gradient(135deg, ${selectedTier.color}, ${selectedTier.color}dd)`,
-                            }}
-                          >
-                            <div>
-                              <p className="font-bold">{selectedTier.name}</p>
-                              <p className="text-white/80 text-xs">
-                                Level {selectedTier.level}
-                              </p>
-                            </div>
-                            <div className="text-right">
-                              <p className="text-xs text-white/80">
-                                Base Salary
-                              </p>
-                              <p className="font-bold">
-                                Rs{" "}
-                                {parseFloat(
-                                  selectedTier.base_salary_pkr
-                                ).toLocaleString()}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })()}
-
-                    {/* Info Message */}
-                    {hasTier ? (
-                      <div className="bg-blue-100 border border-blue-300 rounded-lg p-3 mb-3">
-                        <p className="text-xs text-blue-800">
-                          🔒 <strong>Base salary is locked</strong> — It's
-                          automatically taken from the assigned tier. To change
-                          base salary, change tier or remove tier assignment.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="bg-amber-100 border border-amber-300 rounded-lg p-3 mb-3">
-                        <p className="text-xs text-amber-800">
-                          💡 <strong>No tier assigned</strong> — You can
-                          manually set the base salary below.
-                        </p>
-                      </div>
+                    {selectedTierId && (!employeeTier || parseInt(selectedTierId, 10) !== employeeTier.id) && (
+                      <button
+                        type="button"
+                        onClick={handleTierSave}
+                        disabled={tierSaving}
+                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${T.btnPrimary}`}
+                      >
+                        {tierSaving ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                        {tierSaving ? "Saving tier…" : "Save tier assignment"}
+                      </button>
                     )}
-
-                    {/* Save Tier Button */}
-                    {selectedTierId &&
-                      (!employeeTier ||
-                        parseInt(selectedTierId) !== employeeTier.id) && (
-                        <button
-                          type="button"
-                          onClick={handleTierSave}
-                          disabled={tierSaving}
-                          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium text-sm disabled:opacity-50"
-                        >
-                          {tierSaving ? (
-                            <>
-                              <RefreshCw className="h-4 w-4 animate-spin" />
-                              Saving Tier...
-                            </>
-                          ) : (
-                            <>
-                              <CheckCircle className="h-4 w-4" />
-                              Save Tier Assignment
-                            </>
-                          )}
-                        </button>
-                      )}
-                  </>
+                  </div>
                 )}
-              </div>
+              </section>
             )}
 
-            {/* ⭐ BASE SALARY (Disabled if tier assigned) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2 flex-wrap">
-                  Base Salary (PKR) <span className="text-red-500">*</span>
-                  {hasTier && isSalesEmployee && (
-                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
-                      <Lock className="w-3 h-3" />
-                      From Tier
-                    </span>
-                  )}
-                </label>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field T={T} label="Base Salary (PKR)" required hint={tierLocksSalary ? `Managed by the "${employeeTier.name}" tier` : undefined}>
                 <input
                   type="number"
-                  value={displayBaseSalary}
-                  onChange={(e) => {
-                    if (!hasTier || !isSalesEmployee) {
-                      const newBaseSalary = e.target.value;
-                      const newTotalSalary =
-                        parseFloat(newBaseSalary || 0) + totalAllowances;
-                      setFormData((prev) => ({
-                        ...prev,
-                        base_salary: newBaseSalary,
-                        total_salary: newTotalSalary,
-                      }));
-                    }
-                  }}
-                  readOnly={hasTier && isSalesEmployee}
-                  disabled={hasTier && isSalesEmployee}
+                  min="0"
+                  value={tierLocksSalary ? employeeTier.base_salary_pkr : form.baseSalary}
+                  onChange={(e) => set("baseSalary", e.target.value)}
+                  readOnly={tierLocksSalary}
+                  disabled={tierLocksSalary}
                   required
-                  className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${hasTier && isSalesEmployee
-                      ? "bg-gray-100 border-gray-300 text-gray-600 cursor-not-allowed"
-                      : "bg-white border-gray-300"
-                    }`}
+                  className={`${input} mt-1.5 font-normal`}
                 />
-                {hasTier && isSalesEmployee && (
-                  <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                    <Lock className="w-3 h-3" />
-                    Base salary managed by "{employeeTier.name}" tier
-                  </p>
-                )}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Total Salary (PKR)
-                </label>
-                <input
-                  type="number"
-                  value={displayTotalSalary}
-                  readOnly
-                  className="w-full px-4 py-3 border border-gray-300 bg-gray-50 rounded-xl"
-                />
-                <p className="text-sm text-gray-500 mt-1">
-                  Base Salary + Allowances
-                </p>
-              </div>
+              </Field>
+              <Field T={T} label="Total Salary (PKR)" hint="Base salary + allowances">
+                <input type="text" value={totalSalary.toLocaleString()} readOnly className={`${input} mt-1.5 font-normal`} />
+              </Field>
             </div>
 
-            {/* ⭐ ALLOWANCES (always editable) */}
-            <div>
-              <div className="flex justify-between items-center mb-4">
-                <h4 className="font-semibold text-gray-900">Allowances</h4>
+            <section>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className={`font-semibold ${T.title}`}>Allowances</h3>
                 <button
                   type="button"
-                  onClick={handleAddAllowance}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-200 text-sm"
+                  onClick={() => set("allowances", [...form.allowances, { id: null, allowance_name: "", allowance_amount: "" }])}
+                  className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold ${T.btnGreen}`}
                 >
-                  <Plus className="h-4 w-4" />
-                  Add Allowance
+                  <Plus className="h-4 w-4" /> Add Allowance
                 </button>
               </div>
-
-              {formData.allowances.map((allowance, index) => (
-                <div key={index} className="flex items-end gap-4 mb-4">
-                  <div className="flex-1">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Allowance Name
-                    </label>
-                    <input
-                      type="text"
-                      value={allowance.allowance_name}
-                      onChange={(e) =>
-                        handleAllowanceChange(
-                          index,
-                          "allowance_name",
-                          e.target.value
-                        )
-                      }
-                      placeholder="e.g., Travel Allowance"
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Amount (PKR)
-                    </label>
-                    <input
-                      type="number"
-                      value={allowance.allowance_amount}
-                      onChange={(e) => {
-                        handleAllowanceChange(
-                          index,
-                          "allowance_amount",
-                          e.target.value
-                        );
-                        const newAllowances = formData.allowances.map((a, i) =>
-                          i === index
-                            ? { ...a, allowance_amount: e.target.value }
-                            : a
-                        );
-                        const newTotalAllowances = newAllowances.reduce(
-                          (sum, a) =>
-                            sum + (parseFloat(a.allowance_amount) || 0),
-                          0
-                        );
-                        setFormData((prev) => ({
-                          ...prev,
-                          total_salary:
-                            displayBaseSalary + newTotalAllowances,
-                        }));
-                      }}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-                  {formData.allowances.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAllowance(index)}
-                      className="px-4 py-3 bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition duration-200"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </>
-    );
-  };
-
-  // ═══════════════════════════════════════════════════════════
-  // RENDER RESOURCES TAB
-  // ═══════════════════════════════════════════════════════════
-  const renderResourcesTab = () => (
-    <>
-      <div className="modal-body pb-0 px-6 pt-6">
-        <div className="space-y-6">
-          <div className="flex justify-between items-center mb-4">
-            <h4 className="font-semibold text-gray-900">Resources</h4>
-            <button
-              type="button"
-              onClick={handleAddResource}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200 text-sm"
-            >
-              <Plus className="h-4 w-4" />
-              Add Resource
-            </button>
-          </div>
-
-          {formData.resources.map((resource, index) => (
-            <div
-              key={index}
-              className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 p-4 bg-gray-50 rounded-xl"
-            >
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Resource Name
-                </label>
-                <input
-                  type="text"
-                  value={resource.resource_name}
-                  onChange={(e) =>
-                    handleResourceChange(index, "resource_name", e.target.value)
-                  }
-                  placeholder="e.g., Laptop, Monitor, etc."
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Serial Number
-                </label>
-                <input
-                  type="text"
-                  value={resource.resource_serial}
-                  onChange={(e) =>
-                    handleResourceChange(
-                      index,
-                      "resource_serial",
-                      e.target.value
-                    )
-                  }
-                  placeholder="Serial number"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
-              {formData.resources.length > 1 && (
-                <div className="col-span-2 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveResource(index)}
-                    className="flex items-center gap-2 px-4 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition duration-200"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Remove Resource
-                  </button>
+              {form.allowances.length === 0 ? (
+                <p className={`rounded-xl border border-dashed py-6 text-center text-sm ${T.line} ${T.muted}`}>No allowances. Use “Add Allowance” to add one.</p>
+              ) : (
+                <div className="space-y-3">
+                  {form.allowances.map((a, i) => (
+                    <div key={i} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                      <Field T={T} label="Allowance Name" className="flex-1">
+                        <input type="text" value={a.allowance_name} onChange={(e) => updateRow("allowances", i, "allowance_name", e.target.value)} placeholder="e.g., Travel Allowance" className={`${input} mt-1.5 font-normal`} />
+                      </Field>
+                      <Field T={T} label="Amount (PKR)" className="flex-1">
+                        <input type="number" min="0" value={a.allowance_amount} onChange={(e) => updateRow("allowances", i, "allowance_amount", e.target.value)} className={`${input} mt-1.5 font-normal`} />
+                      </Field>
+                      <button type="button" onClick={() => removeRow("allowances", i)} aria-label="Remove allowance" className={`rounded-xl px-3.5 py-2.5 ${T.btnDanger}`}>
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </>
-  );
+            </section>
+          </div>
+        )}
 
-  // ═══════════════════════════════════════════════════════════
-  // AUTO-SAVE when switching to "Use Tier Target"
-  // ═══════════════════════════════════════════════════════════
-  const handleUseTierTarget = async () => {
-    if (!employeeTier) {
-      toast.error("No tier assigned to this employee");
-      return;
-    }
-
-    setTargetMode("tier");
-    setSalesTarget((prev) => ({
-      ...prev,
-      monthly_target: employeeTier.monthly_target_usd,
-    }));
-
-    try {
-      setSavingTierAuto(true);
-      const now = new Date();
-      const res = await fetch(endpoints.salesTargets.set(employee.id), {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
-        body: JSON.stringify({
-          month: now.getMonth() + 1,
-          year: now.getFullYear(),
-          use_tier_target: true,
-          notes: salesTarget.notes || "",
-        }),
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        toast.success(
-          `✅ Target set from "${employeeTier.name}" tier ($${employeeTier.monthly_target_usd})`
-        );
-        fetchSalesHistory(selectedHistoryYear);
-
-        if (onUpdateEmployee) {
-          onUpdateEmployee({
-            ...employee,
-            target: employeeTier.monthly_target_usd,
-          });
-        }
-      } else {
-        toast.error(data.message || "Failed to save tier target");
-      }
-    } catch (err) {
-      console.error("Auto-save tier target error:", err);
-      toast.error("Failed to auto-save target");
-    } finally {
-      setSavingTierAuto(false);
-    }
-  };
-
-  const handleManualOverride = () => {
-    setTargetMode("manual");
-  };
-
-  const handleSalesTargetSave = async () => {
-    if (targetMode !== "manual") return;
-
-    if (
-      !salesTarget.monthly_target ||
-      parseFloat(salesTarget.monthly_target) <= 0
-    ) {
-      toast.error("Please enter a valid target amount");
-      return;
-    }
-
-    setSalesTargetLoading(true);
-    try {
-      const now = new Date();
-      const response = await fetch(endpoints.salesTargets.set(employee.id), {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
-        body: JSON.stringify({
-          month: now.getMonth() + 1,
-          year: now.getFullYear(),
-          monthly_target: parseFloat(salesTarget.monthly_target) || 0,
-          notes: salesTarget.notes || "",
-        }),
-      });
-      const data = await response.json();
-      if (data.success) {
-        setSalesTargetSaved(true);
-        setTimeout(() => setSalesTargetSaved(false), 3000);
-        fetchSalesHistory(selectedHistoryYear);
-
-        if (onUpdateEmployee) {
-          onUpdateEmployee({
-            ...employee,
-            target: parseFloat(salesTarget.monthly_target) || 0,
-          });
-        }
-
-        toast.success("Custom target saved");
-      } else {
-        toast.error(
-          "Failed to save target: " + (data.message || "Unknown error")
-        );
-      }
-    } catch (error) {
-      console.error("Error saving sales target:", error);
-      toast.error("Error saving sales target");
-    } finally {
-      setSalesTargetLoading(false);
-    }
-  };
-
-  // ═══════════════════════════════════════════════════════════
-  // RENDER SALES TARGET TAB
-  // ═══════════════════════════════════════════════════════════
-  const renderSalesTargetTab = () => {
-    const achieved = parseFloat(employee.achieved) || 0;
-    const tierTarget = employeeTier?.monthly_target_usd || 0;
-    const manualTarget = parseFloat(salesTarget.monthly_target) || 0;
-
-    const activeTarget = targetMode === "tier" ? tierTarget : manualTarget;
-    const remaining = activeTarget - achieved;
-    const progressPercent =
-      activeTarget > 0 ? Math.min((achieved / activeTarget) * 100, 100) : 0;
-
-    return (
-      <>
-        <div className="modal-body pb-0 px-6 pt-6">
-          <div className="space-y-6">
-            {/* TIER INFO CARD */}
-            {tierLoading ? (
-              <div className="text-center py-4 text-gray-400">
-                <RefreshCw className="h-5 w-5 animate-spin inline mr-2" />
-                Loading tier info...
-              </div>
-            ) : employeeTier ? (
-              <div
-                className="rounded-2xl p-5 text-white shadow-lg"
-                style={{
-                  background: `linear-gradient(135deg, ${employeeTier.color}, ${employeeTier.color}dd)`,
-                }}
+        {/* ───────── RESOURCES ───────── */}
+        {activeTab === "resources" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className={`font-semibold ${T.title}`}>Assigned Resources</h3>
+              <button
+                type="button"
+                onClick={() => set("resources", [...form.resources, { resource_name: "", resource_serial: "" }])}
+                className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold ${T.btnPrimary}`}
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <Award className="h-6 w-6" />
-                    <h4 className="font-bold text-lg">
-                      Assigned Tier: {employeeTier.name}
-                    </h4>
-                  </div>
-                  <span className="text-xs bg-white/20 px-3 py-1 rounded-full font-semibold">
-                    LEVEL {employeeTier.level}
-                  </span>
+                <Plus className="h-4 w-4" /> Add Resource
+              </button>
+            </div>
+            {form.resources.length === 0 ? (
+              <p className={`rounded-xl border border-dashed py-10 text-center text-sm ${T.line} ${T.muted}`}>No resources assigned yet.</p>
+            ) : (
+              form.resources.map((r, i) => (
+                <div key={i} className={`grid grid-cols-1 gap-4 rounded-2xl p-4 md:grid-cols-[1fr_1fr_auto] md:items-end ${T.soft}`}>
+                  <Field T={T} label="Resource Name">
+                    <input type="text" value={r.resource_name} onChange={(e) => updateRow("resources", i, "resource_name", e.target.value)} placeholder="e.g., Laptop, Monitor" className={`${input} mt-1.5 font-normal`} />
+                  </Field>
+                  <Field T={T} label="Serial Number">
+                    <input type="text" value={r.resource_serial} onChange={(e) => updateRow("resources", i, "resource_serial", e.target.value)} placeholder="Serial number" className={`${input} mt-1.5 font-normal`} />
+                  </Field>
+                  <button type="button" onClick={() => removeRow("resources", i)} className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold ${T.btnDanger}`}>
+                    <Trash2 className="h-4 w-4" /> Remove
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* ───────── SALES TARGET ───────── */}
+        {activeTab === "salesTarget" && isSales && (
+          <div className="space-y-6">
+            {employeeTier ? (
+              <div className="rounded-2xl p-5 text-white shadow-lg" style={{ background: `linear-gradient(135deg, ${employeeTier.color}, ${employeeTier.color}dd)` }}>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h3 className="flex items-center gap-2 text-lg font-bold">
+                    <Award className="h-6 w-6" /> Assigned Tier: {employeeTier.name}
+                  </h3>
+                  <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-semibold">LEVEL {employeeTier.level}</span>
                 </div>
                 <div className="grid grid-cols-3 gap-4 text-sm">
                   <div>
-                    <p className="text-white/70 text-xs">Base Salary</p>
-                    <p className="font-bold text-lg">
-                      Rs {employeeTier.base_salary_pkr.toLocaleString()}
-                    </p>
+                    <p className="text-xs text-white/70">Base Salary</p>
+                    <p className="text-base font-bold sm:text-lg">Rs {employeeTier.base_salary_pkr.toLocaleString()}</p>
                   </div>
                   <div>
-                    <p className="text-white/70 text-xs">Monthly Target</p>
-                    <p className="font-bold text-lg">
-                      ${employeeTier.monthly_target_usd.toLocaleString()}
-                    </p>
+                    <p className="text-xs text-white/70">Monthly</p>
+                    <p className="text-base font-bold sm:text-lg">${employeeTier.monthly_target_usd.toLocaleString()}</p>
                   </div>
                   <div>
-                    <p className="text-white/70 text-xs">Quarterly Target</p>
-                    <p className="font-bold text-lg">
-                      ${employeeTier.quarterly_target_usd.toLocaleString()}
-                    </p>
+                    <p className="text-xs text-white/70">Quarterly</p>
+                    <p className="text-base font-bold sm:text-lg">${employeeTier.quarterly_target_usd.toLocaleString()}</p>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="bg-amber-50 border-2 border-dashed border-amber-300 rounded-2xl p-5 text-center">
-                <AlertCircle className="h-10 w-10 text-amber-500 mx-auto mb-2" />
-                <h4 className="font-semibold text-amber-900 mb-1">
-                  No Tier Assigned
-                </h4>
-                <p className="text-sm text-amber-700">
-                  Go to <strong>Salary & Allowances</strong> tab to assign a
-                  tier first.
+              <div className={`rounded-2xl border border-dashed p-5 text-center ${T.warnBox}`}>
+                <AlertCircle className="mx-auto mb-2 h-9 w-9" />
+                <p className="font-semibold">No tier assigned</p>
+                <p className="text-sm">
+                  Open the <strong>Salary &amp; Allowances</strong> tab to assign a tier first.
                 </p>
               </div>
             )}
 
-            {/* TARGET SOURCE SELECTOR */}
-            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h4 className="font-semibold text-gray-900 flex items-center gap-2">
-                  <Target className="h-5 w-5 text-blue-600" />
-                  Target Source
-                </h4>
-                {savingTierAuto && (
-                  <span className="text-xs text-blue-600 flex items-center gap-1">
-                    <RefreshCw className="h-3 w-3 animate-spin" />
-                    Saving...
+            {/* Target source */}
+            <section className={`rounded-2xl border p-5 ${T.line} ${T.soft}`}>
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className={`flex items-center gap-2 font-semibold ${T.title}`}>
+                  <Target className="h-5 w-5" style={{ color: T.series.total }} /> Target Source
+                </h3>
+                {targetSaving && (
+                  <span className="flex items-center gap-1 text-xs" style={{ color: T.series.total }}>
+                    <RefreshCw className="h-3 w-3 animate-spin" /> Saving…
                   </span>
                 )}
               </div>
-
-              <div className="space-y-3">
-                {/* Option 1: Use Tier Target */}
-                <label
-                  className={`flex items-start gap-3 p-4 border-2 rounded-xl cursor-pointer transition-all ${targetMode === "tier"
-                      ? "border-blue-500 bg-blue-50"
-                      : "border-gray-200 bg-white hover:border-gray-300"
-                    } ${!employeeTier ? "opacity-50 cursor-not-allowed" : ""}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (employeeTier && targetMode !== "tier") {
-                      handleUseTierTarget();
-                    }
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name="target_source"
-                    checked={targetMode === "tier"}
-                    onChange={() => { }}
-                    disabled={!employeeTier}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Award className="h-4 w-4 text-blue-600" />
-                      <span className="font-semibold text-gray-800">
-                        Use Tier Target
-                      </span>
-                      {employeeTier && (
-                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold">
-                          ${employeeTier.monthly_target_usd}/mo
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-600">
-                      Auto-saves immediately. Updates automatically when tier
-                      changes.
-                    </p>
-                  </div>
-                  {targetMode === "tier" && (
-                    <CheckCircle className="h-5 w-5 text-blue-600 mt-1" />
-                  )}
-                </label>
-
-                {/* Option 2: Manual Override */}
-                <label
-                  className={`flex items-start gap-3 p-4 border-2 rounded-xl cursor-pointer transition-all ${targetMode === "manual"
-                      ? "border-purple-500 bg-purple-50"
-                      : "border-gray-200 bg-white hover:border-gray-300"
-                    }`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (targetMode !== "manual") {
-                      handleManualOverride();
-                    }
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name="target_source"
-                    checked={targetMode === "manual"}
-                    onChange={() => { }}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Edit className="h-4 w-4 text-purple-600" />
-                      <span className="font-semibold text-gray-800">
-                        Manual Override
-                      </span>
-                    </div>
-                    <p className="text-xs text-gray-600">
-                      Set a custom target for this month only
-                    </p>
-                  </div>
-                  {targetMode === "manual" && (
-                    <CheckCircle className="h-5 w-5 text-purple-600 mt-1" />
-                  )}
-                </label>
-              </div>
-            </div>
-
-            {/* Overview Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-center">
-                <p className="text-xs text-blue-600 font-medium mb-1">
-                  Monthly Target
-                </p>
-                <p className="text-2xl font-bold text-blue-700">
-                  ${activeTarget > 0 ? activeTarget.toLocaleString() : "0"}
-                </p>
-                <p className="text-xs text-gray-500 mt-1">
-                  {targetMode === "tier" ? "From Tier" : "Manual"}
-                </p>
-              </div>
-              <div
-                className={`border rounded-xl p-4 text-center ${achieved >= activeTarget && activeTarget > 0
-                    ? "bg-green-50 border-green-200"
-                    : "bg-orange-50 border-orange-200"
+              <div role="radiogroup" aria-label="Target source" className="space-y-3">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={targetMode === "tier"}
+                  disabled={!employeeTier || targetSaving}
+                  onClick={handleUseTierTarget}
+                  className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${T.focus} ${
+                    targetMode === "tier" ? "border-blue-500 bg-blue-500/10" : `${T.line} ${T.card}`
                   }`}
-              >
-                <p
-                  className={`text-xs font-medium mb-1 ${achieved >= activeTarget && activeTarget > 0
-                      ? "text-green-600"
-                      : "text-orange-600"
-                    }`}
                 >
+                  <Award className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                  <span className="flex-1">
+                    <span className={`block font-semibold ${T.title}`}>
+                      Use tier target {employeeTier && <span className="ml-1 text-xs font-semibold text-blue-600">${employeeTier.monthly_target_usd}/mo</span>}
+                    </span>
+                    <span className={`text-xs ${T.muted}`}>Saves immediately and follows the tier if it changes.</span>
+                  </span>
+                  {targetMode === "tier" && <CheckCircle className="h-5 w-5 shrink-0 text-blue-600" />}
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={targetMode === "manual"}
+                  onClick={() => setTargetMode("manual")}
+                  className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-left transition ${T.focus} ${
+                    targetMode === "manual" ? "border-violet-500 bg-violet-500/10" : `${T.line} ${T.card}`
+                  }`}
+                >
+                  <Edit className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
+                  <span className="flex-1">
+                    <span className={`block font-semibold ${T.title}`}>Manual override</span>
+                    <span className={`text-xs ${T.muted}`}>Set a custom target for this month only.</span>
+                  </span>
+                  {targetMode === "manual" && <CheckCircle className="h-5 w-5 shrink-0 text-violet-600" />}
+                </button>
+              </div>
+            </section>
+
+            {/* Overview */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className={`rounded-xl border p-4 text-center ${T.line}`}>
+                <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">Monthly Target</p>
+                <p className={`mt-1 text-2xl font-bold tabular-nums ${T.title}`}>${activeTarget.toLocaleString()}</p>
+                <p className={`text-xs ${T.muted}`}>{targetMode === "tier" ? "From tier" : "Manual"}</p>
+              </div>
+              <div className={`rounded-xl border p-4 text-center ${T.line}`}>
+                <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: achieved >= activeTarget && activeTarget > 0 ? T.series.active : T.series.warn }}>
                   Achieved
                 </p>
-                <p
-                  className={`text-2xl font-bold ${achieved >= activeTarget && activeTarget > 0
-                      ? "text-green-700"
-                      : "text-orange-700"
-                    }`}
-                >
-                  ${achieved.toLocaleString()}
-                </p>
-                <p className="text-xs text-gray-500 mt-1">
-                  From {employee.sales_count || 0} sales
-                </p>
+                <p className={`mt-1 text-2xl font-bold tabular-nums ${T.title}`}>${achieved.toLocaleString()}</p>
+                <p className={`text-xs ${T.muted}`}>From {employee.salesCount} sale{employee.salesCount !== 1 ? "s" : ""}</p>
               </div>
-              <div
-                className={`border rounded-xl p-4 text-center ${remaining <= 0
-                    ? "bg-green-50 border-green-200"
-                    : "bg-gray-50 border-gray-200"
-                  }`}
-              >
-                <p
-                  className={`text-xs font-medium mb-1 ${remaining <= 0 ? "text-green-600" : "text-gray-600"
-                    }`}
-                >
-                  Remaining
-                </p>
-                <p
-                  className={`text-2xl font-bold ${remaining <= 0 ? "text-green-700" : "text-gray-700"
-                    }`}
-                >
-                  {remaining <= 0
-                    ? "Target Met!"
-                    : `$${remaining.toLocaleString()}`}
+              <div className={`rounded-xl border p-4 text-center ${T.line}`}>
+                <p className={`text-xs font-semibold uppercase tracking-wider ${T.muted}`}>Remaining</p>
+                <p className={`mt-1 text-2xl font-bold tabular-nums ${T.title}`}>
+                  {activeTarget <= 0 ? "—" : remaining <= 0 ? "Target met!" : `$${remaining.toLocaleString()}`}
                 </p>
               </div>
             </div>
 
-            {/* Progress Bar */}
             {activeTarget > 0 && (
               <div>
-                <div className="flex justify-between text-sm text-gray-600 mb-2">
+                <div className={`mb-1.5 flex justify-between text-sm ${T.muted}`}>
                   <span>Progress</span>
-                  <span>{progressPercent.toFixed(0)}%</span>
+                  <span className="font-semibold tabular-nums">{progress.toFixed(0)}%</span>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-3">
+                <div className={`h-3 overflow-hidden rounded-full ${T.track}`}>
                   <div
-                    className={`h-3 rounded-full transition-all duration-500 ${progressPercent >= 100
-                        ? "bg-green-500"
-                        : progressPercent >= 50
-                          ? "bg-blue-500"
-                          : "bg-orange-500"
-                      }`}
-                    style={{ width: `${Math.min(progressPercent, 100)}%` }}
-                  ></div>
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${progress}%`, background: progress >= 100 ? T.series.active : progress >= 50 ? T.series.total : T.series.warn }}
+                  />
                 </div>
               </div>
             )}
 
-            {/* Sales History Table */}
-            <div className="border-t border-gray-200 pt-4">
-              <div className="flex items-center justify-between mb-3">
-                <h4 className="font-semibold text-gray-900 flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5 text-purple-600" />
-                  Sales History
-                </h4>
+            {/* History */}
+            <section className={`border-t pt-4 ${T.line}`}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className={`flex items-center gap-2 font-semibold ${T.title}`}>
+                  <BarChart3 className="h-5 w-5" style={{ color: T.series.dept }} /> Sales History
+                </h3>
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedHistoryYear(selectedHistoryYear - 1)
-                    }
-                    className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500"
-                  >
-                    &#8249;
+                  <button type="button" onClick={() => setHistoryYear((y) => y - 1)} aria-label="Previous year" className={`rounded-lg p-1.5 ${T.btnGhost}`}>
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <span className="text-sm font-semibold text-gray-700 min-w-[3rem] text-center">
-                    {selectedHistoryYear}
-                  </span>
+                  <span className={`min-w-[3rem] text-center text-sm font-semibold tabular-nums ${T.text}`}>{historyYear}</span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setSelectedHistoryYear(selectedHistoryYear + 1)
-                    }
-                    disabled={selectedHistoryYear >= new Date().getFullYear()}
-                    className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500 disabled:opacity-30"
+                    onClick={() => setHistoryYear((y) => y + 1)}
+                    disabled={historyYear >= new Date().getFullYear()}
+                    aria-label="Next year"
+                    className={`rounded-lg p-1.5 disabled:opacity-30 ${T.btnGhost}`}
                   >
-                    &#8250;
+                    <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
               </div>
 
-              {salesHistoryLoading ? (
-                <div className="flex items-center justify-center py-6 text-gray-400">
-                  <RefreshCw className="h-5 w-5 animate-spin mr-2" /> Loading
-                  history...
-                </div>
+              {historyLoading ? (
+                <p className={`py-6 text-center text-sm ${T.muted}`}>
+                  <RefreshCw className="mr-2 inline h-4 w-4 animate-spin" /> Loading history…
+                </p>
+              ) : salesHistory.length === 0 ? (
+                <p className={`py-6 text-center text-sm ${T.faint}`}>No history for {historyYear}.</p>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-gray-200">
+                <div className={`overflow-x-auto rounded-xl border ${T.line}`}>
                   <table className="w-full text-sm">
-                    <thead>
-                      <tr className="bg-gray-50 border-b border-gray-200">
-                        <th className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase">
-                          Month
-                        </th>
-                        <th className="px-4 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase">
-                          Target
-                        </th>
-                        <th className="px-4 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase">
-                          Achieved
-                        </th>
-                        <th className="px-4 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase">
-                          Remaining
-                        </th>
-                        <th className="px-4 py-2.5 text-center text-xs font-semibold text-gray-500 uppercase">
-                          Sales
-                        </th>
-                        <th className="px-4 py-2.5 text-center text-xs font-semibold text-gray-500 uppercase">
-                          Status
-                        </th>
+                    <thead className={T.thead}>
+                      <tr>
+                        <Th>Month</Th>
+                        <Th className="text-right">Target</Th>
+                        <Th className="text-right">Achieved</Th>
+                        <Th className="text-right">Remaining</Th>
+                        <Th className="text-center">Sales</Th>
+                        <Th className="text-center">Status</Th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {salesHistory.map((row) => (
+                    <tbody>
+                      {salesHistory.map((row, idx) => (
                         <tr
                           key={row.month}
-                          className={`${row.is_current
-                              ? "bg-blue-50/60"
-                              : row.is_future
-                                ? "bg-gray-50/40"
-                                : "bg-white"
-                            } hover:bg-gray-50 transition-colors`}
+                          className={row.is_current ? T.rowSelected : ""}
+                          style={{
+                            borderBottom:
+                              idx === salesHistory.length - 1
+                                ? "none"
+                                : "1px solid var(--line, #222A39)",
+                          }}
                         >
-                          <td className="px-4 py-2.5 font-medium text-gray-800">
+                          <td className={`whitespace-nowrap px-4 py-2.5 font-medium ${T.title}`}>
                             {row.month_name}
-                            {row.is_current && (
-                              <span className="ml-1.5 text-[10px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded-full font-semibold">
-                                Now
-                              </span>
-                            )}
+                            {row.is_current && <span className="ml-1.5 rounded-full bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-600">Now</span>}
                           </td>
-                          <td className="px-4 py-2.5 text-right">
-                            {row.target_set ? (
-                              <span className="text-gray-800 font-medium">
-                                ${(row.monthly_target || 0).toLocaleString()}
-                              </span>
-                            ) : (
-                              <span className="text-gray-400 text-xs">
-                                Not Set
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2.5 text-right">
-                            {row.is_future ? (
-                              <span className="text-gray-300 text-xs">—</span>
-                            ) : (
-                              <span
-                                className={
-                                  row.achieved > 0
-                                    ? "font-medium text-gray-800"
-                                    : "text-gray-400"
-                                }
-                              >
-                                ${(row.achieved || 0).toLocaleString()}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2.5 text-right">
+                          <td className={`px-4 py-2.5 text-right tabular-nums ${T.text}`}>{row.target_set ? `$${num(row.monthly_target).toLocaleString()}` : <span className={`text-xs ${T.faint}`}>Not set</span>}</td>
+                          <td className={`px-4 py-2.5 text-right tabular-nums ${T.text}`}>{row.is_future ? "—" : `$${num(row.achieved).toLocaleString()}`}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">
                             {row.is_future || !row.target_set ? (
-                              <span className="text-gray-300 text-xs">—</span>
+                              <span className={T.faint}>—</span>
                             ) : row.remaining <= 0 ? (
-                              <span className="text-green-600 font-medium text-xs">
-                                Met ✓
-                              </span>
+                              <span className="text-xs font-semibold text-emerald-600">Met ✓</span>
                             ) : (
-                              <span className="text-orange-600 font-medium">
-                                ${(row.remaining || 0).toLocaleString()}
-                              </span>
+                              <span className="font-medium text-amber-600">${num(row.remaining).toLocaleString()}</span>
                             )}
                           </td>
+                          <td className={`px-4 py-2.5 text-center ${T.text}`}>{row.is_future ? "—" : row.sales_count ?? 0}</td>
                           <td className="px-4 py-2.5 text-center">
                             {row.is_future ? (
-                              <span className="text-gray-300">—</span>
-                            ) : (
-                              <span className="text-gray-600">
-                                {row.sales_count ?? 0}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2.5 text-center">
-                            {row.is_future ? (
-                              <span className="text-xs text-gray-400">
-                                Upcoming
-                              </span>
+                              <span className={`text-xs ${T.faint}`}>Upcoming</span>
                             ) : row.hit_target ? (
-                              <span className="inline-flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
-                                ✓ Hit
-                              </span>
+                              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${T.pillOn}`}>Hit</span>
                             ) : row.target_set ? (
-                              <span className="inline-flex items-center gap-1 text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-medium">
-                                In Progress
-                              </span>
+                              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${T.warnBox}`}>In progress</span>
                             ) : (
-                              <span className="text-xs text-gray-400">
-                                No Target
-                              </span>
+                              <span className={`text-xs ${T.faint}`}>No target</span>
                             )}
                           </td>
                         </tr>
@@ -3579,961 +2116,313 @@ const EditEmployeeModal = ({ employee, onClose, onSave, onUpdateEmployee }) => {
                   </table>
                 </div>
               )}
-            </div>
+            </section>
 
-            {/* Save Section */}
-            <div className="border-t border-gray-200 pt-4">
+            {/* Save */}
+            <section className={`border-t pt-4 ${T.line}`}>
               {targetMode === "tier" ? (
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-center">
-                  <div className="flex items-center justify-center gap-2 text-blue-700 mb-1">
-                    <CheckCircle className="h-5 w-5" />
-                    <span className="font-semibold">
-                      Target is managed by tier
-                    </span>
-                  </div>
-                  <p className="text-xs text-blue-600">
-                    Changes to <strong>"{employeeTier?.name}"</strong> tier will
-                    automatically reflect here.
+                <div className={`rounded-xl border p-4 text-center ${T.infoBox}`}>
+                  <p className="flex items-center justify-center gap-2 font-semibold">
+                    <CheckCircle className="h-5 w-5" /> Target is managed by the tier
                   </p>
+                  <p className="mt-1 text-xs">Changes to “{employeeTier?.name}” will automatically reflect here.</p>
                 </div>
               ) : (
-                <>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Custom Target Amount ($){" "}
-                        <span className="text-red-500">*</span>
-                      </label>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <Field T={T} label="Custom Target Amount ($)" required>
                       <input
                         type="number"
-                        value={salesTarget.monthly_target}
-                        onChange={(e) =>
-                          setSalesTarget((prev) => ({
-                            ...prev,
-                            monthly_target: e.target.value,
-                          }))
-                        }
                         min="0"
                         step="100"
+                        value={salesTarget.monthly_target}
+                        onChange={(e) => setSalesTarget((p) => ({ ...p, monthly_target: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleManualTargetSave();
+                        }}
                         placeholder="e.g., 5000"
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        className={`${input} mt-1.5 font-normal`}
                       />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Notes (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={salesTarget.notes}
-                        onChange={(e) =>
-                          setSalesTarget((prev) => ({
-                            ...prev,
-                            notes: e.target.value,
-                          }))
-                        }
-                        placeholder="e.g., Q3 special target"
-                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
-                    </div>
+                    </Field>
+                    <Field T={T} label="Notes (optional)">
+                      <input type="text" value={salesTarget.notes} onChange={(e) => setSalesTarget((p) => ({ ...p, notes: e.target.value }))} placeholder="e.g., Q3 special target" className={`${input} mt-1.5 font-normal`} />
+                    </Field>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={handleSalesTargetSave}
-                      disabled={
-                        salesTargetLoading ||
-                        !salesTarget.monthly_target ||
-                        parseFloat(salesTarget.monthly_target) <= 0
-                      }
-                      className="px-6 py-2.5 bg-purple-600 text-white rounded-xl hover:bg-purple-700 transition duration-200 text-sm flex items-center gap-2 disabled:opacity-50"
-                    >
-                      {salesTargetLoading ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        <>
-                          <Save className="h-4 w-4" />
-                          Save Custom Target
-                        </>
-                      )}
-                    </button>
-                    {salesTargetSaved && (
-                      <span className="text-sm text-green-600 flex items-center gap-1">
-                        <CheckCircle className="h-4 w-4" />
-                        Custom target saved!
-                      </span>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </>
-    );
-  };
-
-  // ═══════════════════════════════════════════════════════════
-  // MAIN RENDER
-  // ═══════════════════════════════════════════════════════════
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center p-6 border-b border-gray-200 sticky top-0 bg-white z-10">
-          <div className="flex items-center">
-            <h4 className="text-lg font-semibold text-gray-900 mr-3">
-              Edit Employee
-            </h4>
-            <span className="text-sm text-gray-600">
-              Employee ID: {formData.employeeId}
-            </span>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-lg"
-            disabled={loading}
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <div className="px-6 pt-6">
-            <ul
-              className="flex border-b border-gray-200 flex-wrap"
-              role="tablist"
-            >
-              <li className="mr-2" role="presentation">
-                <button
-                  type="button"
-                  className={`px-4 py-3 text-sm font-medium rounded-t-lg ${activeTab === "basic"
-                      ? "text-blue-600 border-b-2 border-blue-600"
-                      : "text-gray-500 hover:text-gray-700"
-                    }`}
-                  onClick={() => setActiveTab("basic")}
-                >
-                  Basic Information
-                </button>
-              </li>
-              <li className="mr-2" role="presentation">
-                <button
-                  type="button"
-                  className={`px-4 py-3 text-sm font-medium rounded-t-lg ${activeTab === "salary"
-                      ? "text-blue-600 border-b-2 border-blue-600"
-                      : "text-gray-500 hover:text-gray-700"
-                    }`}
-                  onClick={() => setActiveTab("salary")}
-                >
-                  Salary & Allowances
-                </button>
-              </li>
-              <li role="presentation">
-                <button
-                  type="button"
-                  className={`px-4 py-3 text-sm font-medium rounded-t-lg ${activeTab === "resources"
-                      ? "text-blue-600 border-b-2 border-blue-600"
-                      : "text-gray-500 hover:text-gray-700"
-                    }`}
-                  onClick={() => setActiveTab("resources")}
-                >
-                  Resources
-                </button>
-              </li>
-              {isSalesEmployee && (
-                <li className="mr-2" role="presentation">
                   <button
                     type="button"
-                    className={`px-4 py-3 text-sm font-medium rounded-t-lg ${activeTab === "salesTarget"
-                        ? "text-blue-600 border-b-2 border-blue-600"
-                        : "text-gray-500 hover:text-gray-700"
-                      }`}
-                    onClick={() => setActiveTab("salesTarget")}
+                    onClick={handleManualTargetSave}
+                    disabled={targetSaving || !(parseFloat(salesTarget.monthly_target) > 0)}
+                    className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50 ${T.btnPrimary}`}
                   >
-                    Sales Target
+                    {targetSaving ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    {targetSaving ? "Saving…" : "Save custom target"}
                   </button>
-                </li>
+                </div>
               )}
-            </ul>
+            </section>
           </div>
-
-          <div className="tab-content">
-            {activeTab === "basic" && renderBasicInfoTab()}
-            {activeTab === "salary" && renderSalaryTab()}
-            {activeTab === "resources" && renderResourcesTab()}
-            {activeTab === "salesTarget" &&
-              isSalesEmployee &&
-              renderSalesTargetTab()}
-          </div>
-
-          <div className="modal-footer flex justify-center p-6 border-t border-gray-200 sticky bottom-0 bg-white">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-3 text-sm text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition duration-200 border border-gray-300 mr-3"
-              disabled={loading}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-3 text-sm text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition duration-200 flex items-center gap-2"
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                "Save Changes"
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        )}
+      </form>
+    </Modal>
   );
 };
 
-// Updated ProfileDetailModal component
-const ProfileDetailModal = ({
-  employee,
-  onClose,
-  onEdit,
-  onToggleStatus,
-  onDelete,
-  onSendEmail,
-  onCall,
-  onCopyEmail,
-  onCopyPhone,
-}) => {
-  // ========== ADD THESE MISSING STATES ==========
+/* ------------------------------------------------------------------ */
+/* Profile detail modal                                                */
+/* ------------------------------------------------------------------ */
+
+const ProfileDetailModal = ({ T, employee, onClose, onEdit }) => {
+  const isSales = employee.department === "Sales";
   const [salesTarget, setSalesTarget] = useState(null);
   const [loadingTarget, setLoadingTarget] = useState(false);
-  // ==============================================
 
-  // Add this function to fetch sales target
-  const fetchEmployeeSalesTarget = useCallback(async (employeeId) => {
-    if (!employeeId) return null;
-
-    setLoadingTarget(true);
-    try {
-      const token = localStorage.getItem("token");
-      const currentDate = new Date();
-      const currentYear = currentDate.getFullYear();
-      const currentMonth = currentDate.getMonth() + 1;
-
-      const response = await fetch(
-        `${process.env.REACT_APP_API_URL || "http://localhost:5000"}/api/v1/sales-targets/${employeeId}?month=${currentMonth}&year=${currentYear}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        },
-      );
-
-      const result = await response.json();
-      if (result.success && result.data) {
-        return result.data;
-      }
-      return null;
-    } catch (error) {
-      console.error("Error fetching sales target:", error);
-      return null;
-    } finally {
-      setLoadingTarget(false);
-    }
-  }, []);
-
-  // Fetch target when employee changes
   useEffect(() => {
-    if (
-      employee &&
-      (employee.department === "Sales" ||
-        employee.role?.toLowerCase().includes("sales"))
-    ) {
-      fetchEmployeeSalesTarget(employee.id).then((target) => {
-        setSalesTarget(target);
-      });
-    } else {
+    if (!isSales) {
       setSalesTarget(null);
+      return undefined;
     }
-  }, [employee, fetchEmployeeSalesTarget]);
+    let cancelled = false;
+    setLoadingTarget(true);
+    const now = new Date();
+    fetchJson(`${API_ROOT}/api/v1/sales-targets/${employee.id}?month=${now.getMonth() + 1}&year=${now.getFullYear()}`, {
+      headers: authHeaders(false),
+    })
+      .then((res) => {
+        if (!cancelled) setSalesTarget(res.success ? res.data || null : null);
+      })
+      .catch((err) => console.error("Error fetching sales target:", err))
+      .finally(() => !cancelled && setLoadingTarget(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [employee.id, isSales]);
 
-  // Status badge function
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case "active":
-        return (
-          <span className="px-3 py-1 text-sm rounded-full bg-green-100 text-green-800 border border-green-200 flex items-center gap-1">
-            <CheckCircle className="h-3 w-3" /> Active
-          </span>
-        );
-      case "inactive":
-        return (
-          <span className="px-3 py-1 text-sm rounded-full bg-red-100 text-red-800 border border-red-200 flex items-center gap-1">
-            <XCircle className="h-3 w-3" /> Inactive
-          </span>
-        );
-      default:
-        return (
-          <span className="px-3 py-1 text-sm rounded-full bg-gray-100 text-gray-800 border border-gray-200">
-            Unknown
-          </span>
-        );
-    }
-  };
+  const targetAmount = num(salesTarget?.monthly_target);
+  const targetAchieved = num(salesTarget?.achieved);
+  const targetPct = targetAmount > 0 ? Math.min(100, Math.round((targetAchieved / targetAmount) * 100)) : 0;
 
-  // Performance badge function
-  // const getPerformanceBadge = (performance) => {
-  //   switch (performance) {
-  //     case "Top Performer":
-  //       return (
-  //         <span className="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200 flex items-center gap-1">
-  //           <Star className="h-3 w-3" /> Top Performer
-  //         </span>
-  //       );
-  //     case "Excellent":
-  //       return (
-  //         <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800 border border-green-200 flex items-center gap-1">
-  //           <Zap className="h-3 w-3" /> Excellent
-  //         </span>
-  //       );
-  //     case "Good":
-  //       return (
-  //         <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
-  //           <Activity className="h-3 w-3" /> Good
-  //         </span>
-  //       );
-  //     default:
-  //       return null;
-  //   }
-  // };
+  const Row = ({ label, children }) => (
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:gap-4">
+      <dt className={`text-sm sm:w-28 sm:shrink-0 ${T.muted}`}>{label}</dt>
+      <dd className={`min-w-0 break-words text-sm font-medium ${T.title}`}>{children}</dd>
+    </div>
+  );
 
-  // Skill icon function
-  const getSkillIcon = (skill) => {
-    const skillLower = skill.toLowerCase();
-    if (
-      skillLower.includes("react") ||
-      skillLower.includes("javascript") ||
-      skillLower.includes("node")
-    ) {
-      return <Code className="h-3 w-3" />;
-    } else if (
-      skillLower.includes("aws") ||
-      skillLower.includes("docker") ||
-      skillLower.includes("postgres")
-    ) {
-      return <Database className="h-3 w-3" />;
-    } else if (
-      skillLower.includes("adobe") ||
-      skillLower.includes("photoshop") ||
-      skillLower.includes("figma")
-    ) {
-      return <Palette className="h-3 w-3" />;
-    } else if (
-      skillLower.includes("sales") ||
-      skillLower.includes("crm") ||
-      skillLower.includes("lead")
-    ) {
-      return <Target className="h-3 w-3" />;
-    } else if (
-      skillLower.includes("hr") ||
-      skillLower.includes("training") ||
-      skillLower.includes("recruitment")
-    ) {
-      return <Shield className="h-3 w-3" />;
-    }
-    return <Layers className="h-3 w-3" />;
-  };
-
-  // Role specific metrics
-  const renderRoleSpecificMetrics = () => {
-    switch (employee.department) {
-      case "Development":
-        return (
-          <>
-            <div className="bg-green-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <CheckCircle className="h-4 w-4 text-green-600" />
-                <div className="text-sm text-green-600">Project Done</div>
-              </div>
-              <div className="text-2xl font-bold">
-                {employee.projectdone || 0}
-              </div>
-            </div>
-            <div className="bg-orange-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <GitBranch className="h-4 w-4 text-orange-600" />
-                <div className="text-sm text-orange-600">Pending</div>
-              </div>
-              <div className="text-2xl font-bold">
-                {employee.pullRequests || 0}
-              </div>
-            </div>
-            <div className="bg-purple-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <Bug className="h-4 w-4 text-purple-600" />
-                <div className="text-sm text-purple-600">On Progress</div>
-              </div>
-              <div className="text-2xl font-bold">
-                {employee.bugsFixed || 0}
-              </div>
-            </div>
-          </>
-        );
-      case "Sales":
-        return (
-          <>
-            <div className="bg-green-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <Target className="h-4 w-4 text-green-600" />
-                <div className="text-sm text-green-600">Revenue Target</div>
-              </div>
-              <div className="text-2xl font-bold">
-                ${(employee.target || 0).toLocaleString()}
-              </div>
-            </div>
-            <div className="bg-blue-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <Dollar className="h-4 w-4 text-blue-600" />
-                <div className="text-sm text-blue-600">Revenue Achieved</div>
-              </div>
-              <div
-                className={`text-2xl font-bold ${employee.achieved >= employee.target
-                  ? "text-green-600"
-                  : "text-orange-600"
-                  }`}
-              >
-                ${(employee.achieved || 0).toLocaleString()}
-              </div>
-            </div>
-            <div className="bg-purple-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <FileText className="h-4 w-4 text-purple-600" />
-                <div className="text-sm text-purple-600">Deals Closed</div>
-              </div>
-              <div className="text-2xl font-bold">
-                {employee.dealsClosed || 0}
-              </div>
-            </div>
-          </>
-        );
-      case "Human Resources":
-        return (
-          <>
-            <div className="bg-green-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <UsersIcon className="h-4 w-4 text-green-600" />
-                <div className="text-sm text-green-600">Hires</div>
-              </div>
-              <div className="text-2xl font-bold">{employee.hires || 0}</div>
-            </div>
-            <div className="bg-blue-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <Users className="h-4 w-4 text-blue-600" />
-                <div className="text-sm text-blue-600">Candidates</div>
-              </div>
-              <div className="text-2xl font-bold">
-                {employee.candidates || 0}
-              </div>
-            </div>
-            <div className="bg-orange-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <ClipboardList className="h-4 w-4 text-orange-600" />
-                <div className="text-sm text-orange-600">Interviews</div>
-              </div>
-              <div className="text-2xl font-bold">
-                {employee.interviews || 0}
-              </div>
-            </div>
-          </>
-        );
-      case "Design":
-        return (
-          <>
-            <div className="bg-green-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <PaletteIcon className="h-4 w-4 text-green-600" />
-                <div className="text-sm text-green-600">Designs Created</div>
-              </div>
-              <div className="text-2xl font-bold">{employee.designs || 0}</div>
-            </div>
-            <div className="bg-orange-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <RefreshCw className="h-4 w-4 text-orange-600" />
-                <div className="text-sm text-orange-600">Revisions</div>
-              </div>
-              <div className="text-2xl font-bold">
-                {employee.revisions || 0}
-              </div>
-            </div>
-            <div className="bg-purple-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <FileText className="h-4 w-4 text-purple-600" />
-                <div className="text-sm text-purple-600">Projects</div>
-              </div>
-              <div className="text-2xl font-bold">{employee.projects || 0}</div>
-            </div>
-          </>
-        );
-      default:
-        return (
-          <>
-            <div className="bg-blue-50 rounded-xl p-4">
-              <div className="text-sm text-blue-600">Projects</div>
-              <div className="text-2xl font-bold">{employee.projects || 0}</div>
-            </div>
-            <div className="bg-green-50 rounded-xl p-4">
-              <div className="text-sm text-green-600">Done</div>
-              <div className="text-2xl font-bold">{employee.done || 0}</div>
-            </div>
-            <div className="bg-orange-50 rounded-xl p-4">
-              <div className="text-sm text-orange-600">Progress</div>
-              <div className="text-2xl font-bold">{employee.progress || 0}</div>
-            </div>
-          </>
-        );
-    }
-  };
-
-  // Format date function
-  const formatDate = (dateString) => {
-    try {
-      return format(new Date(dateString), "MMMM d, yyyy");
-    } catch (error) {
-      return dateString || "N/A";
-    }
-  };
+  const Section = ({ icon: Icon, title, children }) => (
+    <section className={`rounded-2xl p-4 sm:p-5 ${T.soft}`}>
+      <h3 className={`mb-4 flex items-center gap-2 text-sm font-semibold ${T.title}`}>
+        <Icon className="h-4 w-4" /> {title}
+      </h3>
+      {children}
+    </section>
+  );
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center p-6 border-b border-gray-200 sticky top-0 bg-white">
-          <h3 className="text-lg font-semibold text-gray-900">
-            Employee Profile Details
-          </h3>
-          <button
-            onClick={onClose}
-            className="p-1 hover:bg-gray-100 rounded-lg"
-          >
-            <X className="h-5 w-5" />
+    <Modal
+      T={T}
+      title="Employee Profile"
+      subtitle={employeeCodeOf(employee)}
+      icon={Briefcase}
+      onClose={onClose}
+      footer={
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button onClick={onClose} className={`rounded-xl px-6 py-2.5 text-sm font-semibold ${T.btnGhost}`}>Close</button>
+          <button onClick={onEdit} className={`flex items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold ${T.btnPrimary}`}>
+            <Edit className="h-4 w-4" /> Edit
           </button>
         </div>
-
-        <div className="p-6">
-          {/* Top Section: Profile Header */}
-          <div className="flex flex-col md:flex-row gap-6 mb-8">
-            {/* Profile Image and Basic Info */}
-            <div className="flex flex-col items-center md:items-start md:flex-row md:gap-6">
-              <div className="relative mb-4 md:mb-0">
-                <div className="w-24 h-24 rounded-full border-4 border-blue-100 p-1">
-                  {/* SHOW PROFILE PICTURE FROM DATABASE */}
-                  {employee.profile_picture ? (
-                    <img
-                      src={employee.profile_picture}
-                      alt={employee.name}
-                      className="w-full h-full rounded-full object-cover"
-                      onError={(e) => {
-                        // If image fails to load, show initials
-                        e.target.style.display = "none";
-                        const initialsDiv = e.target.parentElement;
-                        initialsDiv.innerHTML = `
-                      <div class="w-full h-full bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center">
-                        <span class="text-gray-700 text-xl font-bold">
-                          ${employee.name
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")}
-                        </span>
-                      </div>
-                    `;
-                      }}
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center">
-                      <span className="text-gray-700 text-xl font-bold">
-                        {employee.name
-                          .split(" ")
-                          .map((n) => n[0])
-                          .join("")}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="text-center md:text-left">
-                <div className="flex flex-col md:flex-row md:items-center gap-3 mb-2">
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    {employee.name}
-                  </h2>
-                  {getStatusBadge(employee.status)}
-                </div>
-                <div className="flex flex-wrap gap-3 mb-3">
-                  <span className="flex items-center gap-2 text-gray-600">
-                    <Briefcase className="h-4 w-4" />
-                    {employee.role}
-                  </span>
-                  <span className="flex items-center gap-2 text-gray-600">
-                    <Building className="h-4 w-4" />
-                    {employee.department}
-                  </span>
-                  <span className="flex items-center gap-2 text-gray-600">
-                    <Calendar className="h-4 w-4" />
-                    Joined {formatDate(employee.joiningDate)}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-4">
-                  <button
-                    onClick={onEdit}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition duration-200"
-                  >
-                    <Edit className="h-4 w-4" />
-                    Edit
-                  </button>
-                  {/* <button
-                    onClick={onToggleStatus}
-                    className="flex items-center gap-2 px-4 py-2 bg-yellow-50 text-yellow-600 rounded-xl hover:bg-yellow-100 transition duration-200"
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                    {employee.status === "active" ? "Deactivate" : "Activate"}
-                  </button>
-                  <button
-                    onClick={onDelete}
-                    className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition duration-200"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Delete
-                  </button> */}
-                </div>
-              </div>
+      }
+    >
+      <div className="space-y-6 p-5 sm:p-6">
+        {/* Header */}
+        <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+          <Avatar src={employee.photo} name={employee.name} size="h-24 w-24" text="text-2xl" className="ring-4 ring-blue-500/20" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+              <h3 className={`text-2xl font-bold ${T.title}`}>{employee.name || "Unnamed"}</h3>
+              <StatusPill T={T} status={employee.status} />
+            </div>
+            <div className={`mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm sm:justify-start ${T.muted}`}>
+              <span className="flex items-center gap-1.5"><Briefcase className="h-4 w-4" /> {orDash(employee.designation)}</span>
+              <span className="flex items-center gap-1.5"><Building className="h-4 w-4" /> {orDash(employee.department)}</span>
+              <span className="flex items-center gap-1.5"><Calendar className="h-4 w-4" /> Joined {formatDate(employee.joinDate, true)}</span>
             </div>
           </div>
+        </div>
 
-          {/* Main Content Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Left Column: Contact & Personal Info */}
-            <div className="space-y-6">
-              {/* Contact Information */}
-              <div className="bg-gray-50 rounded-2xl p-5">
-                <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                  <Mail className="h-5 w-5 text-gray-500" />
-                  Contact Information
-                </h4>
-                <div className="space-y-4">
-                  <div className="flex items-start">
-                    <div className="w-32 text-gray-600">Email:</div>
-                    <div className="flex-1">
-                      <div className="font-medium">{employee.email}</div>
-                      <div className="flex gap-3 mt-1">
-                        <button
-                          onClick={onSendEmail}
-                          className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"
-                        >
-                          <Mail className="h-3 w-3" /> Email
-                        </button>
-                        <button
-                          onClick={onCopyEmail}
-                          className="text-sm text-gray-600 hover:text-gray-800 flex items-center gap-1"
-                        >
-                          <Copy className="h-3 w-3" /> Copy
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start">
-                    <div className="w-32 text-gray-600">Phone:</div>
-                    <div className="flex-1">
-                      <div className="font-medium">{employee.phone}</div>
-                      <div className="flex gap-3 mt-1">
-                        <button
-                          onClick={onCall}
-                          className="text-sm text-green-600 hover:text-green-800 flex items-center gap-1"
-                        >
-                          <Phone className="h-3 w-3" /> Call
-                        </button>
-                        <button
-                          onClick={onCopyPhone}
-                          className="text-sm text-gray-600 hover:text-gray-800 flex items-center gap-1"
-                        >
-                          <Copy className="h-3 w-3" /> Copy
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center">
-                    <div className="w-32 text-gray-600">Address:</div>
-                    <div className="flex-1 font-medium">{employee.address}</div>
-                  </div>
-
-                  <div className="flex items-center">
-                    <div className="w-32 text-gray-600">CNIC:</div>
-                    <div className="flex-1 font-medium">{employee.cnic}</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Job Information */}
-              <div className="bg-gray-50 rounded-2xl p-5">
-                <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                  <Briefcase className="h-5 w-5 text-gray-500" />
-                  Job Information
-                </h4>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <div className="text-sm text-gray-500 mb-1">
-                      Designation
-                    </div>
-                    <div className="font-medium">{employee.designation}</div>
-                  </div>
-                  <div>
-                    <div className="text-sm text-gray-500 mb-1">Department</div>
-                    <div className="font-medium">{employee.department}</div>
-                  </div>
-                  <div>
-                    <div className="text-sm text-gray-500 mb-1">
-                      Joining Date
-                    </div>
-                    <div className="font-medium">
-                      {formatDate(employee.joiningDate)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-sm text-gray-500 mb-1">Status</div>
-                    <div className="font-medium capitalize">
-                      {employee.status}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Salary & Resources */}
-            <div className="space-y-6">
-              {/* Salary Information */}
-              <div className="bg-gray-50 rounded-2xl p-5">
-                <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                  <DollarSign className="h-5 w-5 text-gray-500" />
-                  (PKR) Salary Information
-                </h4>
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center pb-3 border-b border-gray-200">
-                    <span className="text-gray-600">Base Salary</span>
-                    <span className="font-semibold text-lg">
-                      PKR {employee.base_salary?.toLocaleString() || "0"}
-                    </span>
-                  </div>
-                  {/* Show all allowances */}
-                  {employee.allowances && employee.allowances.length > 0 ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="space-y-6">
+            <Section icon={Mail} title="Contact Information">
+              <dl className="space-y-4">
+                <Row label="Email">
+                  {employee.email ? (
                     <>
-                      <div className="pb-3 border-b border-gray-200">
-                        <div className="text-gray-600 mb-2">Allowances</div>
-                        <div className="space-y-2">
-                          {employee.allowances.map((allowance, index) => (
-                            <div
-                              key={index}
-                              className="flex justify-between items-center"
-                            >
-                              <div className="text-sm text-gray-500">
-                                {allowance.allowance_name}
-                              </div>
-                              <span className="font-semibold">
-                                PKR{" "}
-                                {allowance.allowance_amount?.toLocaleString() ||
-                                  "0"}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                      <a href={`mailto:${employee.email}`} className={T.link}>{employee.email}</a>
+                      <button type="button" onClick={() => copyText(employee.email, "Email")} aria-label="Copy email" className={`ml-2 rounded p-1 align-middle ${T.muted} hover:opacity-70`}>
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
                     </>
                   ) : (
-                    <div className="flex justify-between items-center pb-3 border-b border-gray-200">
-                      <div>
-                        <div className="text-gray-600">Allowance</div>
-                        <div className="text-sm text-gray-500">
-                          {employee.allowance_name || "No allowances"}
-                        </div>
-                      </div>
-                      <span className="font-semibold text-lg">
-                        PKR {employee.allowance_amount?.toLocaleString() || "0"}
-                      </span>
-                    </div>
+                    "—"
                   )}
-                  <div className="flex justify-between items-center pt-2">
-                    <span className="text-gray-800 font-medium text-lg">
-                      Total Salary
-                    </span>
-                    <span className="text-xl font-bold text-green-600">
-                      PKR {employee.total_salary?.toLocaleString() || "0"}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                </Row>
+                <Row label="Phone">
+                  {employee.phone ? (
+                    <>
+                      <a href={telHref(employee.phone)} className={T.link}>{employee.phone}</a>
+                      <button type="button" onClick={() => copyText(employee.phone, "Phone number")} aria-label="Copy phone number" className={`ml-2 rounded p-1 align-middle ${T.muted} hover:opacity-70`}>
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </Row>
+                <Row label="Address">{orDash(employee.address)}</Row>
+                <Row label="CNIC">{orDash(employee.cnic)}</Row>
+              </dl>
+            </Section>
 
-              {/* Resource Information - Table Format */}
-              <div className="bg-gray-50 rounded-2xl p-5">
-                <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                  <Database className="h-5 w-5 text-gray-500" />
-                  Assigned Resources
-                  {employee.resources && employee.resources.length > 0 && (
-                    <span className="ml-2 text-sm px-2 py-1 bg-blue-100 text-blue-800 rounded-full">
-                      {employee.resources.length} items
-                    </span>
-                  )}
-                </h4>
-                {employee.resources && employee.resources.length > 0 ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse">
-                      <thead>
-                        <tr className="bg-gray-100">
-                          <th className="text-left p-3 text-sm font-medium text-gray-700 border-b border-gray-200">
-                            #
-                          </th>
-                          <th className="text-left p-3 text-sm font-medium text-gray-700 border-b border-gray-200">
-                            Resource Name
-                          </th>
-                          <th className="text-left p-3 text-sm font-medium text-gray-700 border-b border-gray-200">
-                            Serial Number
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {employee.resources.map((resource, index) => (
-                          <tr
-                            key={index}
-                            className="hover:bg-gray-50 transition duration-150"
-                          >
-                            <td className="p-3 border-b border-gray-200 text-sm text-gray-600">
-                              {index + 1}
-                            </td>
-                            <td className="p-3 border-b border-gray-200">
-                              <div className="font-medium text-gray-800">
-                                {resource.resource_name || "Unnamed Resource"}
-                              </div>
-                            </td>
-                            <td className="p-3 border-b border-gray-200">
-                              <div className="font-medium text-gray-800">
-                                {resource.resource_serial || "N/A"}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="text-center py-8">
-                    <Database className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                    <p className="text-gray-500 font-medium">
-                      No resources assigned
-                    </p>
-                    <p className="text-sm text-gray-400 mt-1">
-                      Resources will appear here once assigned
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
+            <Section icon={Briefcase} title="Job Information">
+              <dl className="space-y-4">
+                <Row label="Designation">{orDash(employee.designation)}</Row>
+                <Row label="Department">{orDash(employee.department)}</Row>
+                <Row label="Sub-department">{orDash(employee.subDepartment)}</Row>
+                <Row label="Joined">{formatDate(employee.joinDate, true)}</Row>
+              </dl>
+            </Section>
           </div>
 
-          {/* Sales Target Stats Card - Only for Sales employees */}
-          {(employee.department === "Sales" ||
-            employee.role?.toLowerCase().includes("sales")) &&
-            salesTarget && (
-              <div className="my-6 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-5 border border-blue-200">
-                <div className="flex items-center justify-between mb-4">
-                  <h4 className="font-semibold text-gray-900 flex items-center gap-2">
-                    <Target className="h-5 w-5 text-blue-600" />
-                    Sales Target -{" "}
-                    {new Date().toLocaleDateString("en-US", {
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </h4>
-                  {salesTarget.exceeded && (
-                    <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold">
-                      🎉 Target Exceeded!
-                    </span>
+          <div className="space-y-6">
+            <Section icon={DollarSign} title="Salary Information (PKR)">
+              <div className="space-y-3 text-sm">
+                <div
+                  className="flex items-center justify-between pb-3"
+                  style={{ borderBottom: "1px solid var(--line, #222A39)" }}
+                >
+                  <span className={T.muted}>Base Salary</span>
+                  <span className={`font-semibold tabular-nums ${T.title}`}>PKR {employee.baseSalary.toLocaleString()}</span>
+                </div>
+                <div
+                  className="pb-3"
+                  style={{ borderBottom: "1px solid var(--line, #222A39)" }}
+                >
+                  <p className={`mb-2 ${T.muted}`}>Allowances</p>
+                  {employee.allowances.length > 0 ? (
+                    <ul className="space-y-1.5">
+                      {employee.allowances.map((a, i) => (
+                        <li key={a.id ?? i} className="flex items-center justify-between gap-3">
+                          <span className={T.text}>{a.allowance_name || "Allowance"}</span>
+                          <span className={`font-semibold tabular-nums ${T.title}`}>PKR {num(a.allowance_amount).toLocaleString()}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className={T.faint}>No allowances</p>
                   )}
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                  <div className="bg-white rounded-xl p-4 shadow-sm">
-                    <div className="text-sm text-gray-500 mb-1">
-                      Monthly Target
-                    </div>
-                    <div className="text-2xl font-bold text-blue-600">
-                      ${salesTarget.monthly_target?.toLocaleString() || "0"}
-                    </div>
-                  </div>
-                  <div className="bg-white rounded-xl p-4 shadow-sm">
-                    <div className="text-sm text-gray-500 mb-1">Achieved</div>
-                    <div className="text-2xl font-bold text-green-600">
-                      ${salesTarget.achieved?.toLocaleString() || "0"}
-                    </div>
-                  </div>
-                  <div className="bg-white rounded-xl p-4 shadow-sm">
-                    <div className="text-sm text-gray-500 mb-1">Remaining</div>
-                    <div className="text-2xl font-bold text-orange-600">
-                      $
-                      {Math.max(0, salesTarget.remaining || 0).toLocaleString()}
-                    </div>
-                  </div>
+                <div className="flex items-center justify-between pt-1">
+                  <span className={`font-semibold ${T.title}`}>Total Salary</span>
+                  <span className="text-xl font-bold tabular-nums" style={{ color: T.series.active }}>
+                    PKR {employee.totalSalary.toLocaleString()}
+                  </span>
                 </div>
-
-                {/* Progress Bar */}
-                <div className="mt-2">
-                  <div className="flex justify-between text-sm text-gray-600 mb-1">
-                    <span>Progress</span>
-                    <span>
-                      {Math.min(
-                        100,
-                        Math.round(
-                          (salesTarget.achieved / salesTarget.monthly_target) *
-                          100,
-                        ),
-                      )}
-                      %
-                    </span>
-                  </div>
-                  <div className="w-full bg-blue-200 rounded-full h-2.5">
-                    <div
-                      className="bg-blue-600 h-2.5 rounded-full transition-all duration-500"
-                      style={{
-                        width: `${Math.min(100, (salesTarget.achieved / salesTarget.monthly_target) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Sales Count */}
-                {salesTarget.sales_count > 0 && (
-                  <div className="mt-3 text-sm text-gray-600">
-                    📊 {salesTarget.sales_count} sale
-                    {salesTarget.sales_count !== 1 ? "s" : ""} this month
-                  </div>
-                )}
-
-                {/* Notes if any */}
-                {salesTarget.notes && (
-                  <div className="mt-3 p-2 bg-yellow-50 rounded-lg text-sm text-yellow-700">
-                    📝 Note: {salesTarget.notes}
-                  </div>
-                )}
               </div>
-            )}
+            </Section>
+
+            <Section icon={Database} title={`Assigned Resources${employee.resources.length ? ` (${employee.resources.length})` : ""}`}>
+              {employee.resources.length > 0 ? (
+                <div className={`overflow-hidden rounded-xl border ${T.line}`}>
+                  <table className="w-full text-sm">
+                    <thead className={T.thead}>
+                      <tr>
+                        <Th>#</Th>
+                        <Th>Resource</Th>
+                        <Th>Serial</Th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {employee.resources.map((r, i) => (
+                        <tr
+                          key={i}
+                          style={{
+                            borderBottom:
+                              i === employee.resources.length - 1
+                                ? "none"
+                                : "1px solid var(--line, #222A39)",
+                          }}
+                        >
+                          <td className={`px-4 py-2.5 ${T.muted}`}>{i + 1}</td>
+                          <td className={`px-4 py-2.5 font-medium ${T.title}`}>{r.resource_name || "Unnamed resource"}</td>
+                          <td className={`px-4 py-2.5 ${T.text}`}>{orDash(r.resource_serial)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className={`py-6 text-center text-sm ${T.muted}`}>No resources assigned</p>
+              )}
+            </Section>
+          </div>
         </div>
+
+        {/* Sales target (sales only) */}
+        {isSales && (
+          <section className={`rounded-2xl border p-4 sm:p-5 ${T.line}`}>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h3 className={`flex items-center gap-2 font-semibold ${T.title}`}>
+                <Target className="h-5 w-5" style={{ color: T.series.total }} />
+                Sales Target — {new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+              </h3>
+              {salesTarget?.exceeded && (
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${T.pillOn}`}>Target exceeded</span>
+              )}
+            </div>
+
+            {loadingTarget ? (
+              <p className={`py-4 text-center text-sm ${T.muted}`}>
+                <RefreshCw className="mr-2 inline h-4 w-4 animate-spin" /> Loading target…
+              </p>
+            ) : salesTarget ? (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {[
+                    { label: "Monthly Target", value: `$${targetAmount.toLocaleString()}`, color: T.series.total },
+                    { label: "Achieved", value: `$${targetAchieved.toLocaleString()}`, color: T.series.active },
+                    { label: "Remaining", value: `$${Math.max(0, num(salesTarget.remaining)).toLocaleString()}`, color: T.series.warn },
+                  ].map((t) => (
+                    <div key={t.label} className={`rounded-xl p-4 ${T.soft}`}>
+                      <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: t.color }}>{t.label}</p>
+                      <p className={`mt-1 text-2xl font-bold tabular-nums ${T.title}`}>{t.value}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4">
+                  <div className={`mb-1.5 flex justify-between text-sm ${T.muted}`}>
+                    <span>Progress</span>
+                    <span className="font-semibold tabular-nums">{targetPct}%</span>
+                  </div>
+                  <div className={`h-2.5 overflow-hidden rounded-full ${T.track}`}>
+                    <div className="h-full rounded-full transition-all duration-500" style={{ width: `${targetPct}%`, background: T.series.total }} />
+                  </div>
+                </div>
+                {num(salesTarget.sales_count) > 0 && (
+                  <p className={`mt-3 text-sm ${T.muted}`}>
+                    {salesTarget.sales_count} sale{salesTarget.sales_count !== 1 ? "s" : ""} this month
+                  </p>
+                )}
+                {salesTarget.notes && (
+                  <p className={`mt-3 rounded-lg border px-3 py-2 text-sm ${T.warnBox}`}>Note: {salesTarget.notes}</p>
+                )}
+              </>
+            ) : (
+              <p className={`py-4 text-center text-sm ${T.faint}`}>No target set for this month.</p>
+            )}
+          </section>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 };
 

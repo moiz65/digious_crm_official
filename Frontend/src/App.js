@@ -75,6 +75,7 @@ import AttendanceCorrectionPage from "./components/AttendanceCorrectionPage";
 
 import { PasscodeProvider } from "../src/context/PasscodeContext";
 import { ChatProvider } from "../src/context/ChatContext";
+// import DesktopNotificationManager from "./components/DesktopNotificationManager";r
 import DesktopNotificationManager from "./components/DesktopNotificationManager";
 import { NotificationProvider } from "./components/Notifications";
 import ChatDashboard from "./components/ChatDashboard";
@@ -647,6 +648,7 @@ function AppContent() {
         {/* ChatDashboard ONLY on protected routes */}
         <ChatDashboardWrapper />
         <DesktopMonitor />
+        {/* <DesktopNotificationManager /> */}
         <DesktopNotificationManager />
         <CelebrationPopup />
       </div>

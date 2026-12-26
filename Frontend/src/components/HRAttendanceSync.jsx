@@ -1,7 +1,10 @@
-// HRDashboard.jsx - HR Only Sync Button
+// HRAttendanceSync.jsx - HR only sync bar
 import React, { useState, useEffect } from 'react';
 import { RefreshCw, CheckCircle, Loader, Clock, AlertCircle } from 'lucide-react';
 import { toast } from "react-hot-toast";
+import { useTheme, tokens } from '../utils/theme';
+
+const API = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 const getPakistanMonth = () => {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -23,7 +26,36 @@ const getMonthDateRange = (monthValue) => {
   };
 };
 
+// Layers theme.js does not define
+const ext = {
+  light: {
+    input: 'border-[#CCDCEC] bg-white text-[#10243C] disabled:bg-[#EEF3F9] disabled:text-[#5D718A]',
+    line: 'border-[#DCE7F3]',
+    divider: 'divide-[#E3EDF8]',
+    soft: 'bg-[#F7FAFE] border border-[#DCE7F3]',
+    disabled: 'bg-[#E3EDF8] text-[#5D718A]',
+    ok: 'bg-emerald-50 text-emerald-700',
+    bad: 'bg-rose-50 text-rose-700',
+    info: 'bg-[#EAF4FF] text-[#115FAC]',
+    neutral: 'bg-[#EEF3F9] text-[#334960]',
+  },
+  dark: {
+    input: 'border-white/10 bg-[#0A0D13] text-slate-100 disabled:bg-white/5 disabled:text-slate-500',
+    line: 'border-white/[0.08]',
+    divider: 'divide-white/5',
+    soft: 'bg-white/[0.03] border border-white/10',
+    disabled: 'bg-white/10 text-slate-400',
+    ok: 'bg-emerald-400/10 text-emerald-300',
+    bad: 'bg-rose-400/10 text-rose-300',
+    info: 'bg-sky-400/10 text-sky-300',
+    neutral: 'bg-white/5 text-slate-300',
+  },
+};
+
 const HRAttendanceSync = () => {
+  const { theme } = useTheme();
+  const T = tokens[theme];
+  const E = ext[theme];
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncProgress, setSyncProgress] = useState(0);
   const [syncStatus, setSyncStatus] = useState(null);
@@ -32,24 +64,20 @@ const HRAttendanceSync = () => {
   const [lastSyncInfo, setLastSyncInfo] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(getPakistanMonth);
 
-  // Get user info from localStorage
   const userInfo = JSON.parse(localStorage.getItem('user') || '{}');
   const userId = userInfo.employeeId || userInfo.id || userInfo.userId;
 
-  // Check for ongoing sync on load
   useEffect(() => {
     checkOngoingSync();
   }, []);
 
   const checkOngoingSync = async () => {
     try {
-      const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/v1/zkTime/sync-jobs`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-        },
+      const response = await fetch(`${API}/api/v1/zkTime/sync-jobs`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
       });
       const data = await response.json();
-      
+
       if (data.success && data.data.length > 0) {
         const ongoing = data.data.find(job => job.status === 'processing' || job.status === 'pending');
         if (ongoing) {
@@ -65,35 +93,28 @@ const HRAttendanceSync = () => {
 
   const handleSyncAll = async () => {
     if (isSyncing) return;
-    
+
     try {
       setIsSyncing(true);
       setSyncProgress(0);
+      setSyncStatus(null);
       setSyncLogs([]);
-      
-      // ✅ Get user ID from localStorage
-      const userInfo = JSON.parse(localStorage.getItem('user') || '{}');
-      const userId = userInfo.employeeId || userInfo.id || userInfo.userId;
-      
-      console.log("📤 Sending sync request with HR User ID:", userId);
-      
+
+      const info = JSON.parse(localStorage.getItem('user') || '{}');
+      const initiatedBy = info.employeeId || info.id || info.userId;
       const { date_from, date_to } = getMonthDateRange(selectedMonth);
 
-      const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/v1/zkTime/sync-all`, {
+      const response = await fetch(`${API}/api/v1/zkTime/sync-all`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${localStorage.getItem('token')}`,
         },
-        body: JSON.stringify({
-          date_from,
-          date_to,
-          initiated_by: userId,
-        }),
+        body: JSON.stringify({ date_from, date_to, initiated_by: initiatedBy }),
       });
-      
+
       const data = await response.json();
-      
+
       if (data.success) {
         setCurrentJobId(data.job_id);
         toast.success('Sync job initiated successfully!');
@@ -112,26 +133,24 @@ const HRAttendanceSync = () => {
   const startPolling = (jobId) => {
     let interval = setInterval(async () => {
       try {
-        const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/v1/zkTime/sync-status/${jobId}`, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
+        const response = await fetch(`${API}/api/v1/zkTime/sync-status/${jobId}`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
         });
         const data = await response.json();
-        
+
         if (data.success) {
           const status = data.data;
           setSyncStatus(status);
           setSyncProgress(status.progress_percentage || 0);
-          
+
           if (status.logs && status.logs.length > 0) {
             setSyncLogs(status.logs);
           }
-          
+
           if (status.status === 'completed' || status.status === 'failed') {
             clearInterval(interval);
             setIsSyncing(false);
-            
+
             if (status.status === 'completed') {
               toast.success(`✅ Sync completed! ${status.synced_records} records synced`);
               setLastSyncInfo({
@@ -148,160 +167,159 @@ const HRAttendanceSync = () => {
         console.error('Polling error:', error);
       }
     }, 3000);
-    
+
     return () => clearInterval(interval);
   };
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'pending': return 'text-yellow-500';
-      case 'processing': return 'text-blue-500';
-      case 'completed': return 'text-green-500';
-      case 'failed': return 'text-red-500';
-      default: return 'text-gray-500';
+      case 'pending': return T.tones.amber;
+      case 'processing': return T.tones.blue;
+      case 'completed': return T.tones.emerald;
+      case 'failed': return T.tones.rose;
+      default: return T.faint;
     }
   };
 
   const getStatusIcon = (status) => {
+    const color = getStatusColor(status);
     switch (status) {
-      case 'processing': return <Loader className="w-5 h-5 animate-spin" />;
-      case 'completed': return <CheckCircle className="w-5 h-5 text-green-500" />;
-      case 'failed': return <AlertCircle className="w-5 h-5 text-red-500" />;
-      default: return <Clock className="w-5 h-5 text-yellow-500" />;
+      case 'processing': return <Loader className={`h-4 w-4 animate-spin motion-reduce:animate-none ${color}`} />;
+      case 'completed': return <CheckCircle className={`h-4 w-4 ${color}`} />;
+      case 'failed': return <AlertCircle className={`h-4 w-4 ${color}`} />;
+      default: return <Clock className={`h-4 w-4 ${color}`} />;
     }
   };
 
+  const status = syncStatus?.status || 'pending';
+  const blocked = isSyncing || !selectedMonth;
+
   return (
-    <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-            <RefreshCw className="w-5 h-5 text-indigo-500" />
-            Attendance Sync
-          </h3>
-          <p className="text-sm text-gray-500">
-            Sync all employees' attendance from ZKTeco for the selected month
-          </p>
-          <p className="text-xs text-gray-400 mt-1">
-            HR ID: {userId || 'Not found'}
+    <section aria-label="Attendance sync" className={`overflow-hidden rounded-2xl ${T.card}`}>
+      {/* Slim control bar */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${E.info}`}>
+          <RefreshCw className={`h-5 w-5 ${isSyncing ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+        </span>
+
+        <div className="min-w-0 flex-1 basis-56">
+          <h3 className={`text-sm ${T.title}`}>Attendance sync</h3>
+          <p className={`truncate text-xs ${T.muted}`}>
+            Pull all employees from ZKTeco for one month
+            <span className={T.faint}> · HR ID {userId || 'not found'}</span>
           </p>
         </div>
-        
-        <div className="flex items-center gap-4">
-          <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
-            Attendance month
+
+        <div className="flex flex-wrap items-center gap-3">
+          <label className={`flex items-center gap-2 text-xs font-medium ${T.muted}`}>
+            <span>Month</span>
             <input
               type="month"
               value={selectedMonth}
               max={getPakistanMonth()}
               onChange={(event) => setSelectedMonth(event.target.value)}
               disabled={isSyncing}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-gray-100"
+              className={`h-10 rounded-lg border px-3 text-sm outline-none focus:border-[#349DFF] focus:ring-2 focus:ring-[#349DFF]/25 disabled:cursor-not-allowed ${E.input}`}
             />
           </label>
 
-          {lastSyncInfo && (
-            <div className="text-xs text-gray-400 text-right">
-              <div>Last sync: {lastSyncInfo.date}</div>
-              <div>Synced: {lastSyncInfo.synced} • Failed: {lastSyncInfo.failed}</div>
-            </div>
-          )}
-          
           <button
+            type="button"
             onClick={handleSyncAll}
-            disabled={isSyncing || !selectedMonth}
-            className={`
-              flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all duration-300
-              ${isSyncing 
-                ? 'bg-gray-200 text-gray-500 cursor-not-allowed' 
-                : 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white hover:shadow-lg hover:shadow-indigo-500/25'}
-            `}
+            disabled={blocked}
+            className={`flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed ${blocked ? E.disabled : T.endBtn}`}
           >
             {isSyncing ? (
               <>
-                <Loader className="w-5 h-5 animate-spin" />
+                <Loader className="h-4 w-4 animate-spin motion-reduce:animate-none" />
                 Syncing...
               </>
             ) : (
               <>
-                <RefreshCw className="w-5 h-5" />
-                Sync All Employees
+                <RefreshCw className="h-4 w-4" />
+                Sync all
               </>
             )}
           </button>
         </div>
       </div>
-      
-      {/* Progress Section */}
-      {isSyncing && syncStatus && (
-        <div className="mt-6 border-t border-gray-100 pt-4">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              {getStatusIcon(syncStatus.status)}
-              <span className={getStatusColor(syncStatus.status)}>
-                {syncStatus.status.charAt(0).toUpperCase() + syncStatus.status.slice(1)}
-              </span>
-              <span className="text-gray-400">•</span>
-              <span>{syncStatus.processed_employees || 0} / {syncStatus.total_employees || 0} employees</span>
-            </div>
-            <span className="text-sm font-semibold text-indigo-600">
-              {syncProgress}%
-            </span>
-          </div>
-          
-          {/* Progress Bar */}
-          <div className="w-full bg-gray-200 rounded-full h-2.5">
-            <div 
-              className="bg-gradient-to-r from-indigo-500 to-purple-600 h-2.5 rounded-full transition-all duration-500"
-              style={{ width: `${syncProgress}%` }}
-            />
-          </div>
-          
-          {/* Stats */}
-          <div className="grid grid-cols-3 gap-4 mt-4 text-center">
-            <div className="p-2 bg-green-50 rounded-lg">
-              <div className="text-lg font-bold text-green-600">
-                {syncStatus.synced_records || 0}
+
+      {lastSyncInfo && !isSyncing && (
+        <p className={`border-t px-4 py-2.5 text-xs sm:px-5 ${E.line} ${T.faint}`}>
+          Last sync {lastSyncInfo.date} · <span className={T.tones.emerald}>{lastSyncInfo.synced} synced</span> · <span className={T.tones.rose}>{lastSyncInfo.failed} failed</span>
+        </p>
+      )}
+
+      {/* Progress panel: progress + totals on the left, activity on the right */}
+      {isSyncing && (
+        <div className={`grid gap-5 border-t px-4 py-4 sm:px-5 md:grid-cols-2 ${E.line}`}>
+          <div className="min-w-0">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <div className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm ${T.text}`}>
+                {getStatusIcon(status)}
+                <span className={`font-semibold ${getStatusColor(status)}`}>
+                  {syncStatus ? status.charAt(0).toUpperCase() + status.slice(1) : 'Starting'}
+                </span>
+                <span className={`text-xs tabular-nums ${T.muted}`}>
+                  {syncStatus?.processed_employees || 0} of {syncStatus?.total_employees || 0} employees
+                </span>
               </div>
-              <div className="text-xs text-gray-500">Synced</div>
+              <span className={`text-sm font-semibold tabular-nums ${T.tones.blue}`}>{syncProgress}%</span>
             </div>
-            <div className="p-2 bg-red-50 rounded-lg">
-              <div className="text-lg font-bold text-red-600">
-                {syncStatus.failed_records || 0}
-              </div>
-              <div className="text-xs text-gray-500">Failed</div>
+
+            <div
+              role="progressbar"
+              aria-label="Sync progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Number(syncProgress)}
+              className={`h-2 w-full overflow-hidden rounded-full ${T.track}`}
+            >
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{ width: `${syncProgress}%`, backgroundColor: T.chart.bar }}
+              />
             </div>
-            <div className="p-2 bg-blue-50 rounded-lg">
-              <div className="text-lg font-bold text-blue-600">
-                {syncStatus.total_records || 0}
-              </div>
-              <div className="text-xs text-gray-500">Total</div>
-            </div>
-          </div>
-          
-          {/* Recent Logs */}
-          {syncLogs.length > 0 && (
-            <div className="mt-4 max-h-40 overflow-y-auto bg-gray-50 rounded-lg p-3">
-              <div className="text-xs font-semibold text-gray-500 mb-2">Recent Activity</div>
-              {syncLogs.slice(0, 10).map((log, index) => (
-                <div key={index} className="flex items-center justify-between py-1 text-xs border-b border-gray-100 last:border-0">
-                  <span className="text-gray-600">{log.employee_code || 'Unknown'}</span>
-                  <span className={`px-2 py-0.5 rounded ${
-                    log.status === 'inserted' ? 'bg-green-100 text-green-700' :
-                    log.status === 'updated' ? 'bg-blue-100 text-blue-700' :
-                    log.status === 'failed' ? 'bg-red-100 text-red-700' :
-                    'bg-gray-100 text-gray-700'
-                  }`}>
-                    {log.status}
-                  </span>
-                  <span className="text-gray-400">{log.message || ''}</span>
-                </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                { label: 'Synced', value: syncStatus?.synced_records, style: E.ok },
+                { label: 'Failed', value: syncStatus?.failed_records, style: E.bad },
+                { label: 'Total', value: syncStatus?.total_records, style: E.info },
+              ].map((stat) => (
+                <span key={stat.label} className={`rounded-lg px-3 py-1.5 text-xs ${stat.style}`}>
+                  {stat.label} <b className="ml-1 text-sm tabular-nums">{stat.value || 0}</b>
+                </span>
               ))}
             </div>
-          )}
+          </div>
+
+          <div className={`min-w-0 rounded-lg p-3 ${E.soft}`}>
+            <p className={`mb-1.5 text-xs font-semibold ${T.muted}`}>Recent activity</p>
+            {syncLogs.length > 0 ? (
+              <div className={`max-h-32 divide-y overflow-y-auto ${E.divider}`}>
+                {syncLogs.slice(0, 10).map((log, index) => (
+                  <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,2fr)] items-center gap-3 py-1.5 text-xs">
+                    <span className={`truncate ${T.text}`}>{log.employee_code || 'Unknown'}</span>
+                    <span className={`rounded px-2 py-0.5 ${
+                      log.status === 'inserted' ? E.ok :
+                      log.status === 'updated' ? E.info :
+                      log.status === 'failed' ? E.bad :
+                      E.neutral
+                    }`}>
+                      {log.status}
+                    </span>
+                    <span className={`truncate text-right ${T.faint}`} title={log.message || ''}>{log.message || ''}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className={`py-3 text-xs ${T.faint}`}>Waiting for the first records...</p>
+            )}
+          </div>
         </div>
       )}
-    </div>
+    </section>
   );
 };
 

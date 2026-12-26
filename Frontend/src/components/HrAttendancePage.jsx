@@ -15,6 +15,7 @@ import PagePreloader from "./PagePreloader";
 import { getPakistanDate } from "../utils/timezone";
 import { DashboardHeader, RoleBasedNav } from "./DashboardComponents";
 import { useAuth } from "../context/AuthContext";
+import { useTheme, tokens } from "../utils/theme";
 import {
   Calendar,
   Users,
@@ -95,6 +96,101 @@ ChartJS.register(
 );
 
 
+
+// Page styles built from utils/theme.js tokens.
+// `ext` holds the few layers theme.js does not define.
+const ext = {
+  light: {
+    line: "border-[#DCE7F3]",
+    divider: "divide-[#E8F0F8]",
+    soft: "bg-[#F7FAFE]",
+    rowHover: "hover:bg-[#F4F9FF]",
+    field: "bg-white text-[#10243C]",
+    accentSoft: "bg-[#EAF4FF] text-[#115FAC]",
+    selected: "border-[#1670C9] bg-[#EAF4FF] ring-2 ring-[#349DFF]/40",
+    dayOff: "border-transparent bg-[#EEF4FB] hover:border-[#9CCDFA]",
+    emptyBox: "border-[#B5CBE2]",
+    neutralPill: "bg-[#EEF3F9] text-[#334960]",
+    present: "bg-emerald-50 text-emerald-700",
+    late: "bg-orange-50 text-orange-700",
+    leave: "bg-[#EAF4FF] text-[#115FAC]",
+    halfday: "bg-amber-50 text-amber-800",
+    absent: "bg-rose-50 text-rose-700",
+    paidLeave: "bg-teal-50 text-teal-700",
+    lateText: "text-orange-700",
+    holidayDay: "border-purple-200 bg-purple-50",
+    workingDay: "border-green-200 bg-green-50",
+    holidayText: "text-purple-700",
+    workingText: "text-green-700",
+    danger: "border-red-200 text-red-700 hover:bg-red-50",
+    secondary: "bg-[#E3EDF8] text-[#1B314B] hover:bg-[#D3E2F1]",
+    toastSuccess: "bg-green-50 border-green-500 text-green-800",
+    toastError: "bg-red-50 border-red-500 text-red-800",
+    toastInfo: "bg-[#EFF7FF] border-[#2187EA] text-[#0F5290]",
+  },
+  dark: {
+    line: "border-white/[0.08]",
+    divider: "divide-white/5",
+    soft: "bg-white/[0.03]",
+    rowHover: "hover:bg-white/[0.04]",
+    field: "bg-[#0A0D13] text-slate-100",
+    accentSoft: "bg-sky-400/10 text-sky-300",
+    selected: "border-sky-400 bg-sky-400/10 ring-2 ring-sky-400/40",
+    dayOff: "border-transparent bg-white/[0.02] hover:border-white/20",
+    emptyBox: "border-white/15",
+    neutralPill: "bg-white/5 text-slate-300",
+    present: "bg-emerald-400/10 text-emerald-300",
+    late: "bg-orange-400/10 text-orange-300",
+    leave: "bg-sky-400/10 text-sky-300",
+    halfday: "bg-amber-400/10 text-amber-300",
+    absent: "bg-rose-400/10 text-rose-300",
+    paidLeave: "bg-teal-400/10 text-teal-300",
+    lateText: "text-orange-300",
+    holidayDay: "border-violet-400/30 bg-violet-400/10",
+    workingDay: "border-emerald-400/30 bg-emerald-400/10",
+    holidayText: "text-violet-300",
+    workingText: "text-emerald-300",
+    danger: "border-rose-400/30 text-rose-300 hover:bg-rose-400/10",
+    secondary: "bg-white/10 text-slate-100 hover:bg-white/20",
+    toastSuccess: "bg-[#11151D] border-emerald-500 text-emerald-200",
+    toastError: "bg-[#11151D] border-rose-500 text-rose-200",
+    toastInfo: "bg-[#11151D] border-sky-400 text-sky-200",
+  },
+};
+
+const useUI = () => {
+  const { theme, isDark, toggle } = useTheme();
+  const T = tokens[theme];
+  const E = ext[theme];
+
+  return {
+    ...E,
+    isDark,
+    toggle,
+    page: T.page,
+    panel: T.card,
+    card: `rounded-2xl ${T.card}`,
+    title: T.title,
+    text: T.text,
+    muted: T.muted,
+    track: T.track,
+    accent: T.tones.blue,
+    seg: T.seg,
+    segOn: T.segOn,
+    segOff: T.segOff,
+    day: T.tile,
+    input: `rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#349DFF]/40 ${E.line} ${E.field}`,
+    iconBtn: `grid h-9 w-9 place-items-center rounded-lg ${T.iconBtn}`,
+    primary: `rounded-lg px-4 py-2 text-sm font-semibold ${T.endBtn}`,
+    status: {
+      present: { label: "Present", pill: E.present, dot: "bg-emerald-500" },
+      late: { label: "Late", pill: E.late, dot: "bg-orange-500" },
+      leave: { label: "On Leave", pill: E.leave, dot: "bg-[#349DFF]" },
+      halfday: { label: "Half Day", pill: E.halfday, dot: "bg-amber-500" },
+      absent: { label: "Absent", pill: E.absent, dot: "bg-rose-500" },
+    },
+  };
+};
 
 // Professional Chart Component with Line and Area Chart Options
 const ColumnChartComponent = ({
@@ -1290,8 +1386,8 @@ const MonthlyOverview = ({
           {
             label: "Monthly Average",
             value: `${monthlyStats.attendanceRate}%`,
-            color: "text-blue-600",
-            bg: "bg-blue-50",
+            color: "text-[#1670C9]",
+            bg: "bg-[#EFF7FF]",
           },
           {
             label: "Total Present",
@@ -1340,16 +1436,16 @@ const MonthlyOverview = ({
           {
             label: "Current Week",
             value: `${currentWeekValue}h`,
-            color: "text-blue-600",
-            bg: "bg-blue-50",
+            color: "text-[#1670C9]",
+            bg: "bg-[#EFF7FF]",
             trend: trend,
             trendText: `${trend >= 0 ? "+" : ""}${trend}h from last week`,
           },
           {
             label: "Monthly Total",
             value: "53h",
-            color: "text-indigo-600",
-            bg: "bg-indigo-50",
+            color: "text-[#1670C9]",
+            bg: "bg-[#EFF7FF]",
           },
           {
             label: "Avg Daily OT",
@@ -1410,8 +1506,8 @@ const MonthlyOverview = ({
           {
             label: "Half Days",
             value: monthlyStats.halfday,
-            color: "text-blue-600",
-            bg: "bg-blue-50",
+            color: "text-[#1670C9]",
+            bg: "bg-[#EFF7FF]",
           },
           {
             label: "Absent",
@@ -1435,10 +1531,10 @@ const MonthlyOverview = ({
   const statsCards = getStatsCards();
 
   // return (
-  //   <div className="bg-gradient-to-br from-white via-gray-50 to-white rounded-3xl p-8 border border-gray-200 shadow-lg hover:shadow-xl transition-all duration-300 mb-8">
+  //   <div className="bg-white rounded-3xl p-8 border border-gray-200 shadow-sm transition-all duration-300 mb-8">
   //     <div className="flex items-center justify-between mb-8">
   //       <div>
-  //         <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-600 via-blue-700 to-blue-800 bg-clip-text text-transparent">
+  //         <h2 className="text-2xl font-bold text-gray-900">
   //           Monthly Overview
   //         </h2>
   //         <p className="text-gray-500 text-sm mt-1 font-medium">
@@ -1674,6 +1770,7 @@ const OverviewTab = ({
   setExplanationData,
   setIsExplanationModalOpen,
 }) => {
+  const UI = useUI();
   const [employeeStatusFilter, setEmployeeStatusFilter] = useState("active");
 
   const navigateMonth = (direction) => {
@@ -1732,68 +1829,72 @@ const OverviewTab = ({
     { value: "late", label: "Late" },
   ];
 
+  const monthLabel = currentDate.toLocaleString("default", {
+    month: "long",
+    year: "numeric",
+  });
+
+  const visibleRows = selectedDate
+    ? getFilteredAndSortedAttendance().filter(
+      (employee) => String(employee.status || "active").toLowerCase() === employeeStatusFilter,
+    )
+    : [];
+
+  const summary = [
+    { label: "Present", value: stats.presentToday, dot: UI.status.present.dot },
+    { label: "Absent", value: stats.absent, dot: UI.status.absent.dot },
+    { label: "On Leave", value: stats.onLeave, dot: UI.status.leave.dot },
+    { label: "Late", value: stats.lateToday, dot: UI.status.late.dot },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Calendar Section - Now First */}
-      <div className="bg-gradient-to-br from-white via-gray-50 to-white rounded-3xl p-8 border border-gray-200 shadow-lg hover:shadow-xl transition-all duration-300">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-600 via-blue-700 to-blue-800 bg-clip-text text-transparent">
-              {currentDate.toLocaleString("default", {
-                month: "long",
-                year: "numeric",
-              })}{" "}
-              Calendar
-            </h2>
-            <p className="text-sm text-gray-500 mt-1">
-              Track daily attendance and patterns
+      {/* Totals for today, or the latest day with records */}
+      <section aria-label="Totals for today or the latest recorded day" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {summary.map((item) => (
+          <div key={item.label} className={`${UI.card} p-4`}>
+            <p className={`flex items-center gap-2 text-sm ${UI.muted}`}>
+              <span className={`h-2 w-2 rounded-full ${item.dot}`} />
+              {item.label}
             </p>
+            <p className={`mt-1 text-3xl font-semibold tabular-nums ${UI.title}`}>{item.value}</p>
           </div>
-          <div className="flex items-center space-x-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
-            <button
-              onClick={() => navigateMonth(-1)}
-              className="p-2.5 rounded-lg border border-gray-300 hover:bg-white hover:border-blue-400 transition duration-300 text-gray-700 hover:text-blue-600"
-            >
+        ))}
+      </section>
+
+      {/* Calendar */}
+      <section className={`${UI.card} p-4 sm:p-6`}>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className={`text-xl font-semibold ${UI.title}`}>{monthLabel}</h2>
+            <p className={`text-sm ${UI.muted}`}>Select a date to see who was in.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="Previous month" onClick={() => navigateMonth(-1)} className={UI.iconBtn}>
               <ArrowLeft className="h-4 w-4" />
             </button>
-            <button
-              onClick={() => setCurrentDate(new Date())}
-              className="px-4 py-2 text-sm font-semibold bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:from-blue-600 hover:to-blue-700 transition duration-300 shadow-sm hover:shadow-md"
-            >
+            <button type="button" onClick={() => setCurrentDate(new Date())} className={UI.primary}>
               Today
             </button>
-            <span className="text-sm font-bold text-gray-700 min-w-[150px] text-center">
-              {currentDate.toLocaleString("default", {
-                month: "long",
-                year: "numeric",
-              })}
-            </span>
-            <button
-              onClick={() => navigateMonth(1)}
-              className="p-2.5 rounded-lg border border-gray-300 hover:bg-white hover:border-blue-400 transition duration-300 text-gray-700 hover:text-blue-600"
-            >
+            <button type="button" aria-label="Next month" onClick={() => navigateMonth(1)} className={UI.iconBtn}>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-4 mb-8">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-            <div
-              key={day}
-              className="text-center text-xs font-bold tracking-wider uppercase text-gray-700 py-3 border-b-2 border-gray-200"
-            >
+            <div key={day} className={`pb-1 text-center text-xs font-semibold ${UI.muted}`}>
               {day}
             </div>
           ))}
 
           {getDaysInMonth().map((date, index) => {
-            if (!date)
-              return <div key={`empty-${index}`} className="h-[110px]"></div>;
+            if (!date) return <div key={`empty-${index}`} aria-hidden="true" />;
 
-            // Use local timezone for date string
-            const dateStr = date.toLocaleDateString("en-CA"); // YYYY-MM-DD in local timezone
-            // Use calendar-specific data (no timeRange filter, only month filter)
+            // YYYY-MM-DD in local timezone
+            const dateStr = date.toLocaleDateString("en-CA");
+            // Calendar-specific data (no timeRange filter, only month filter)
             const dayAttendance = getCalendarAttendanceData().filter(
               (att) => att.date === dateStr,
             );
@@ -1802,119 +1903,64 @@ const OverviewTab = ({
             ).length;
             const totalCount = getFilteredEmployees().length;
 
-            // Debug logging for all dates with attendance
-            if (dayAttendance.length > 0) {
-              console.log("📅 Calendar Date:", {
-                dateStr,
-                isToday: dateStr === getWorkDate(),
-                dayAttendanceCount: dayAttendance.length,
-                presentCount,
-                totalCount,
-                sampleAttendance: dayAttendance
-                  .slice(0, 3)
-                  .map((a) => ({ name: a.name, status: a.status })),
-              });
-            }
-
             const isSelected = selectedDate === dateStr;
             const isToday = dateStr === getWorkDate(); // Use work date for 'Today' badge
             const isWeekend = date.getDay() === 0 || date.getDay() === 6;
-
             const percentage = totalCount
               ? Math.round((presentCount / totalCount) * 100)
               : 0;
 
             return (
-              <div
+              <button
+                type="button"
                 key={dateStr}
                 onClick={() => setSelectedDate(dateStr)}
-                className={`
-                  group relative p-4 rounded-2xl cursor-pointer border transition-all duration-300
-                  bg-white/80 backdrop-blur-md shadow-sm
-
-                  hover:shadow-lg hover:-translate-y-0.5
-
-                  ${isWeekend
-                    ? "border-gray-300 bg-gray-100/80"
-                    : isSelected
-                      ? "border-blue-300 ring-1 ring-blue-200"
-                      : "border-slate-200"
-                  }
-                `}
+                aria-pressed={isSelected}
+                aria-label={`${date.toDateString()}${isWeekend ? ", off day" : `, ${presentCount} of ${totalCount} present`}`}
+                className={`flex min-h-[72px] flex-col justify-between rounded-xl p-2 text-left sm:min-h-[92px] sm:p-3 ${isSelected
+                  ? `border ${UI.selected}`
+                  : isWeekend
+                    ? `border transition-colors ${UI.dayOff}`
+                    : UI.day
+                  }`}
               >
-                {/* Accent gradient bar */}
-                <div
-                  className={`
-                  absolute top-0 left-0 right-0 h-1.5 rounded-t-2xl
-                  ${isWeekend
-                      ? "bg-gradient-to-r from-gray-400 to-gray-300"
-                      : "bg-gradient-to-r from-emerald-500 to-teal-400"
-                    }
-                `}
-                ></div>
+                <span className="flex items-center justify-between">
+                  <span
+                    className={`grid h-6 min-w-6 place-items-center rounded-full px-1 text-sm font-semibold tabular-nums ${isToday
+                      ? UI.primary.replace("rounded-lg px-4 py-2 text-sm", "")
+                      : isWeekend ? UI.muted : UI.title
+                      }`}
+                  >
+                    {date.getDate()}
+                  </span>
+                  {isToday && <span className={`hidden text-xs font-medium md:inline ${UI.accent}`}>Today</span>}
+                </span>
 
-                <div className="flex flex-col h-full justify-between">
-                  {/* Header */}
-                  <div className="flex justify-between items-start">
-                    <span
-                      className={`
-                      text-base font-semibold
-                      ${isWeekend ? "text-gray-500" : "text-slate-800"}
-                    `}
-                    >
-                      {date.getDate()}
+                {isWeekend ? (
+                  <span className={`text-xs ${UI.muted}`}>Off</span>
+                ) : (
+                  <span className="block">
+                    <span className={`block text-xs tabular-nums ${UI.text}`}>
+                      {presentCount}/{totalCount}
+                      <span className="hidden md:inline"> present</span>
                     </span>
-
-                    {isToday && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-600 text-white font-medium shadow">
-                        Today
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Center Info */}
-                  <div className="text-center mt-2">
-                    {isWeekend ? (
-                      <span className="text-xs font-medium text-gray-600 bg-gray-200/60 px-2 py-1 rounded-lg">
-                        Off Day
-                      </span>
-                    ) : (
-                      <>
-                        <div className="text-sm font-semibold text-slate-700">
-                          {presentCount} / {totalCount}
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          Present
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Progress Bar */}
-                  {!isWeekend && (
-                    <div className="mt-3">
-                      <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-300"
-                          style={{ width: `${percentage}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
+                    <span className={`mt-1 block h-1.5 overflow-hidden rounded-full ${UI.track}`}>
+                      <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${percentage}%` }} />
+                    </span>
+                  </span>
+                )}
+              </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Attendance Details Section - Only show when a date is explicitly selected */}
-      {selectedDate && (
-        <div className="bg-white rounded-3xl p-7 border border-gray-200 shadow-md">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center space-x-4">
-              <h2 className="text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                Attendance for{" "}
+      {/* Attendance for the selected date */}
+      {selectedDate ? (
+        <section className={`${UI.card} overflow-hidden`}>
+          <div className={`flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:px-6 ${UI.line}`}>
+            <div>
+              <h2 className={`text-lg font-semibold ${UI.title}`}>
                 {new Date(selectedDate).toLocaleDateString("en-US", {
                   weekday: "long",
                   year: "numeric",
@@ -1922,68 +1968,32 @@ const OverviewTab = ({
                   day: "numeric",
                 })}
               </h2>
-            </div>
-            <div className="flex items-center space-x-4">
-              <span className="text-sm text-gray-500">
+              <p className={`text-sm ${UI.muted}`}>
                 {
                   getFilteredAttendanceData().filter(
                     (item) => item.date === selectedDate,
                   ).length
                 }{" "}
                 of {getFilteredEmployees().length} employees
-              </span>
-              <div className="relative">
-                <Search className="h-4 w-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search employees..."
-                  value={attendanceSearch}
-                  onChange={(e) => setAttendanceSearch(e.target.value)}
-                  className="pl-10 pr-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#349dff] focus:border-transparent text-sm w-48"
-                />
-              </div>
+              </p>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${UI.muted}`} />
+              <input
+                type="search"
+                aria-label="Search employees"
+                placeholder="Search employees"
+                value={attendanceSearch}
+                onChange={(e) => setAttendanceSearch(e.target.value)}
+                className={`w-full !pl-9 ${UI.input}`}
+              />
             </div>
           </div>
 
-          {/* Stats Cards */}
-          <div className="grid grid-cols-4 gap-4 mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-100">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">
-                {stats.presentToday}
-              </div>
-              <div className="text-xs text-gray-600 font-medium">Present</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-red-600">
-                {stats.absent}
-              </div>
-              <div className="text-xs text-gray-600 font-medium">Absent</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-orange-600">
-                {stats.onLeave}
-              </div>
-              <div className="text-xs text-gray-600 font-medium">On Leave</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-blue-600">
-                {stats.lateToday}
-              </div>
-              <div className="text-xs text-gray-600 font-medium">Late</div>
-            </div>
-          </div>
-
-          {/* Filters */}
-          <div className="flex items-center space-x-4 mb-6 p-4 bg-gray-50 rounded-xl border border-gray-200">
-            <div className="flex items-center space-x-2">
-              <span className="text-sm font-medium text-gray-700">
-                Filter by:
-              </span>
-              <select
-                value={attendanceFilter}
-                onChange={(e) => setAttendanceFilter(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
-              >
+          <div className={`flex flex-wrap gap-3 border-b px-4 py-3 sm:px-6 ${UI.soft} ${UI.line}`}>
+            <label className={`flex items-center gap-2 text-sm ${UI.muted}`}>
+              Status
+              <select value={attendanceFilter} onChange={(e) => setAttendanceFilter(e.target.value)} className={UI.input}>
                 <option value="all">All Status</option>
                 <option value="present">Present</option>
                 <option value="absent">Absent</option>
@@ -1992,230 +2002,125 @@ const OverviewTab = ({
                 <option value="halfday">Half Day</option>
                 <option value="unexplained">Uninformed Absent (UA)</option>
               </select>
-            </div>
-            <div className="flex items-center space-x-2">
-              <span className="text-sm font-medium text-gray-700">
-                Employee status:
-              </span>
-              <select
-                value={employeeStatusFilter}
-                onChange={(e) => setEmployeeStatusFilter(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
-              >
+            </label>
+            <label className={`flex items-center gap-2 text-sm ${UI.muted}`}>
+              Employees
+              <select value={employeeStatusFilter} onChange={(e) => setEmployeeStatusFilter(e.target.value)} className={UI.input}>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
-            </div>
-            <div className="flex items-center space-x-2">
-              <span className="text-sm font-medium text-gray-700">
-                Sort by:
-              </span>
-              <select
-                value={attendanceSort}
-                onChange={(e) => setAttendanceSort(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
-              >
+            </label>
+            <label className={`flex items-center gap-2 text-sm ${UI.muted}`}>
+              Sort by
+              <select value={attendanceSort} onChange={(e) => setAttendanceSort(e.target.value)} className={UI.input}>
                 <option value="name">Name</option>
                 <option value="department">Department</option>
                 <option value="status">Status</option>
               </select>
-            </div>
+            </label>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Employee
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Department
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Position
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Check In
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Check Out
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Late
-                  </th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {getFilteredAndSortedAttendance()
-                  .filter((employee) => String(employee.status || "active").toLowerCase() === employeeStatusFilter)
-                  .map((employee) => {
-                  // Filter attendance data directly by selectedDate
-                  const selectedDateAttendance = attendanceData.filter(
-                    (item) => item.date === selectedDate,
-                  );
-                  const attendance = selectedDateAttendance.find(
-                    (a) => a.employeeId === employee.id,
-                  );
-                  const rawStatus = attendance?.status || "absent";
-                  const isLate =
-                    rawStatus === "late" ||
-                    rawStatus === "ml" ||
-                    (attendance?.late && attendance.late !== "-");
-                  const isPresent =
-                    rawStatus === "present" || (attendance?.checkIn && attendance.checkIn !== "-" && !isLate);
-                  const status = isLate ? "late" : isPresent ? "present" : rawStatus;
-                  const holidayEntry = holidays.find(
-                    (holiday) =>
-                      holiday.date === selectedDate &&
-                      holiday.type === "holiday",
-                  );
-                  const isHoliday = Boolean(holidayEntry);
+          {visibleRows.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="min-w-full">
+                <thead>
+                  <tr className={`border-b ${UI.line}`}>
+                    {["Employee", "Department", "Position", "Check in", "Check out", "Late", "Status"].map((heading) => (
+                      <th key={heading} scope="col" className={`whitespace-nowrap px-4 py-3 text-left text-xs font-semibold sm:px-6 ${UI.muted}`}>
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className={`divide-y ${UI.divider}`}>
+                  {visibleRows.map((employee) => {
+                    // Filter attendance data directly by selectedDate
+                    const attendance = attendanceData.find(
+                      (a) => a.date === selectedDate && a.employeeId === employee.id,
+                    );
+                    const rawStatus = attendance?.status || "absent";
+                    const isLate =
+                      rawStatus === "late" ||
+                      rawStatus === "ml" ||
+                      (attendance?.late && attendance.late !== "-");
+                    const isPresent =
+                      rawStatus === "present" || (attendance?.checkIn && attendance.checkIn !== "-" && !isLate);
+                    const status = isLate ? "late" : isPresent ? "present" : rawStatus;
+                    const holidayEntry = holidays.find(
+                      (holiday) =>
+                        holiday.date === selectedDate &&
+                        holiday.type === "holiday",
+                    );
+                    const isHoliday = Boolean(holidayEntry);
+                    const style = UI.status[status] || {
+                      label: status,
+                      pill: UI.neutralPill,
+                      dot: "bg-slate-400",
+                    };
+                    const cell = `whitespace-nowrap px-4 py-3 text-sm sm:px-6 ${UI.text}`;
 
-                  return (
-                    <tr key={employee.id} className="hover:bg-gray-50 transition-colors duration-200">
-                      {/* Employee Info */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center">
-                          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center text-white font-semibold text-sm">
-                            {employee.avatar}
-                          </div>
-                          <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900">
-                              {employee.name}
+                    return (
+                      <tr key={employee.id} className={`transition-colors ${UI.rowHover}`}>
+                        <td className={cell}>
+                          <div className="flex items-center gap-3">
+                            <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${UI.accentSoft}`}>
+                              {employee.avatar}
                             </div>
+                            <span className={`font-medium ${UI.title}`}>{employee.name}</span>
                           </div>
-                        </div>
-                      </td>
-
-                      {/* Department */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">{employee.department}</div>
-                      </td>
-
-                      {/* Position */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">
-                          {employee.position || "-"}
-                        </div>
-                      </td>
-
-                      {/* Check In */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-gray-900">
-                          {attendance?.checkIn || "-"}
-                        </div>
-                      </td>
-
-                      {/* Check Out */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-gray-900">
-                          {attendance?.checkOut || "-"}
-                        </div>
-                      </td>
-
-                      {/* Late */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {attendance?.late && attendance.late !== "-" && !isHoliday ? (
-                          <span className="text-sm text-orange-600 font-medium">
-                            {attendance.late}
-                          </span>
-                        ) : (
-                          <span className="text-sm text-gray-400">-</span>
-                        )}
-                      </td>
-
-                      {/* Status Badge */}
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {isHoliday ? (
-                          <span
-                            className="px-3 py-1.5 rounded-md text-sm font-medium bg-teal-50 text-teal-700"
-                            title={holidayEntry.name}
-                          >
-                            PL
-                          </span>
-                        ) : (
-                          <span
-                            className={`px-3 py-1.5 rounded-md text-sm font-medium ${status === "late"
-                              ? "bg-orange-50 text-orange-700"
-                              : status === "present"
-                                ? "bg-green-50 text-green-700"
-                                : status === "leave"
-                                  ? "bg-blue-50 text-blue-700"
-                                  : status === "halfday"
-                                    ? "bg-yellow-50 text-yellow-700"
-                                    : status === "absent"
-                                      ? "bg-red-50 text-red-700"
-                                      : "bg-gray-50 text-gray-700"
-                              }`}
-                          >
-                            {status === "late"
-                              ? "Late"
-                              : status === "present"
-                                ? "Present"
-                                : status === "leave"
-                                  ? "On Leave"
-                                  : status === "halfday"
-                                    ? "Half Day"
-                                    : status === "absent"
-                                      ? "Absent"
-                                      : status}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
+                        </td>
+                        <td className={cell}>{employee.department}</td>
+                        <td className={cell}>{employee.position || "-"}</td>
+                        <td className={`${cell} tabular-nums`}>{attendance?.checkIn || "-"}</td>
+                        <td className={`${cell} tabular-nums`}>{attendance?.checkOut || "-"}</td>
+                        <td className={`${cell} tabular-nums`}>
+                          {attendance?.late && attendance.late !== "-" && !isHoliday ? (
+                            <span className={`font-medium ${UI.lateText}`}>{attendance.late}</span>
+                          ) : "-"}
+                        </td>
+                        <td className={cell}>
+                          {isHoliday ? (
+                            <span title={holidayEntry.name} className={`rounded-md px-2.5 py-1 text-xs font-semibold ${UI.paidLeave}`}>
+                              PL
+                            </span>
+                          ) : (
+                            <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${style.pill}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                              {style.label}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
                   })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Empty State */}
-          {getFilteredAndSortedAttendance().length === 0 && (
-            <div className="text-center py-12">
-              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Users className="h-8 w-8 text-gray-400" />
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                No employees found
-              </h3>
-              <p className="text-gray-500 mb-4">
-                Try adjusting your filters or search terms
-              </p>
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="px-6 py-12 text-center">
+              <Users className={`mx-auto mb-3 h-8 w-8 ${UI.muted}`} />
+              <h3 className={`font-semibold ${UI.title}`}>No employees found</h3>
+              <p className={`mt-1 text-sm ${UI.muted}`}>Try a different search or filter.</p>
               <button
+                type="button"
                 onClick={() => {
                   setAttendanceSearch("");
                   setAttendanceFilter("all");
+                  setEmployeeStatusFilter("active");
                 }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200"
+                className={`mt-4 ${UI.primary}`}
               >
-                Clear Filters
+                Clear filters
               </button>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Empty state when no date is selected */}
-      {!selectedDate && (
-        <div className="bg-white rounded-3xl p-12 border border-gray-200 shadow-md text-center">
-          <div className="w-24 h-24 bg-gradient-to-br from-blue-50 to-blue-100 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-            <Calendar className="h-12 w-12 text-blue-600" />
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-3">
-            Select a Date to View Attendance
-          </h2>
-          <p className="text-gray-600 text-lg mb-2">
-            Click on any date in the calendar above to view detailed attendance
-            information for that day.
-          </p>
-          <p className="text-gray-500 text-sm">
-            The attendance details will appear here with employee check-in
-            times, breaks, and status information.
+        </section>
+      ) : (
+        <div className={`rounded-2xl border border-dashed px-6 py-10 text-center ${UI.emptyBox}`}>
+          <Calendar className={`mx-auto mb-3 h-8 w-8 ${UI.accent}`} />
+          <h2 className={`font-semibold ${UI.title}`}>No date selected</h2>
+          <p className={`mt-1 text-sm ${UI.muted}`}>
+            Choose a date in the calendar to see check-in times and status for each employee.
           </p>
         </div>
       )}
@@ -2238,17 +2143,18 @@ const OverviewTab = ({
 
 // Breaks Management Component
 const BreaksManagement = ({ breaks, employees, onAddBreak, onDeleteBreak }) => {
+  const UI = useUI();
   const [isAddBreakModalOpen, setIsAddBreakModalOpen] = useState(false);
 
   return (
-    <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+    <div className={`${UI.panel} rounded-2xl p-6`}>
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-semibold text-gray-900">
+        <h2 className={`text-lg font-semibold ${UI.title}`}>
           Breaks Management
         </h2>
         <button
           onClick={() => setIsAddBreakModalOpen(true)}
-          className="flex items-center px-4 py-2 bg-[#349dff] text-white rounded-xl hover:bg-[#2980db] transition duration-300"
+          className="flex items-center px-4 py-2 bg-[#1670C9] text-white rounded-xl hover:bg-[#115FAC] transition duration-300"
         >
           <Plus className="h-4 w-4 mr-2" />
           Add Break
@@ -2266,7 +2172,7 @@ const BreaksManagement = ({ breaks, employees, onAddBreak, onDeleteBreak }) => {
           return (
             <div
               key={breakItem.id}
-              className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-200 hover:border-[#349dff] transition duration-300"
+              className={`flex items-center justify-between p-4 ${UI.soft} rounded-xl border ${UI.line} hover:border-[#349dff] transition duration-300`}
             >
               <div className="flex items-center space-x-4">
                 <div
@@ -2275,10 +2181,10 @@ const BreaksManagement = ({ breaks, employees, onAddBreak, onDeleteBreak }) => {
                   <IconComponent className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="font-medium text-gray-900">
+                  <h4 className={`font-medium ${UI.title}`}>
                     {employee?.name || "Employee"}
                   </h4>
-                  <p className="text-sm text-gray-600">
+                  <p className={`text-sm ${UI.muted}`}>
                     {breakItem.breakStart} - {breakItem.breakEnd || "Ongoing"} •{" "}
                     {breakItem.duration}min • {breakType.label}
                   </p>
@@ -2292,7 +2198,7 @@ const BreaksManagement = ({ breaks, employees, onAddBreak, onDeleteBreak }) => {
                 </span>
                 <button
                   onClick={() => onDeleteBreak(breakItem.id)}
-                  className="p-2 text-gray-400 hover:text-red-600 transition duration-300"
+                  className="p-2 text-[#74879E] hover:text-red-600 transition duration-300"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -2304,22 +2210,22 @@ const BreaksManagement = ({ breaks, employees, onAddBreak, onDeleteBreak }) => {
 
       {isAddBreakModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md">
+          <div className={`${UI.panel} rounded-2xl p-6 w-full max-w-md`}>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-gray-900">Add Break</h2>
+              <h2 className={`text-xl font-bold ${UI.title}`}>Add Break</h2>
               <button
                 onClick={() => setIsAddBreakModalOpen(false)}
-                className="p-2 hover:bg-gray-100 rounded-lg"
+                className={`p-2 ${UI.rowHover} rounded-lg`}
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className={`block text-sm font-medium ${UI.text} mb-1`}>
                   Employee
                 </label>
-                <select className="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                <select className={`w-full px-3 py-2 border ${UI.line} rounded-lg ${UI.field}`}>
                   <option value="">Select Employee</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
@@ -2329,10 +2235,10 @@ const BreaksManagement = ({ breaks, employees, onAddBreak, onDeleteBreak }) => {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className={`block text-sm font-medium ${UI.text} mb-1`}>
                   Break Type
                 </label>
-                <select className="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                <select className={`w-full px-3 py-2 border ${UI.line} rounded-lg ${UI.field}`}>
                   {Object.entries(BREAK_TYPES).map(([key, breakType]) => (
                     <option key={key} value={key}>
                       {breakType.label}
@@ -2343,7 +2249,7 @@ const BreaksManagement = ({ breaks, employees, onAddBreak, onDeleteBreak }) => {
               <div className="flex space-x-4 pt-4">
                 <button
                   onClick={() => setIsAddBreakModalOpen(false)}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition duration-300"
+                  className={`flex-1 px-4 py-2 border ${UI.line} rounded-lg ${UI.rowHover} transition duration-300`}
                 >
                   Cancel
                 </button>
@@ -2358,7 +2264,7 @@ const BreaksManagement = ({ breaks, employees, onAddBreak, onDeleteBreak }) => {
                     });
                     setIsAddBreakModalOpen(false);
                   }}
-                  className="flex-1 px-4 py-2 bg-[#349dff] text-white rounded-lg hover:bg-[#2980db] transition duration-300"
+                  className="flex-1 px-4 py-2 bg-[#1670C9] text-white rounded-lg hover:bg-[#115FAC] transition duration-300"
                 >
                   Add Break
                 </button>
@@ -2378,6 +2284,7 @@ const HolidaysManagement = ({
   onSave,
   onDelete,
 }) => {
+  const UI = useUI();
   const [selectedDate, setSelectedDate] = useState("");
   const [title, setTitle] = useState("");
   const [type, setType] = useState("holiday");
@@ -2421,29 +2328,29 @@ const HolidaysManagement = ({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
+    <section className={`rounded-2xl ${UI.panel} p-5 md:p-7`}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">Company Calendar</h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <h2 className={`text-xl font-semibold ${UI.title}`}>Company Calendar</h2>
+          <p className={`mt-1 text-sm ${UI.muted}`}>
             Mark company-wide paid holidays or override a weekend as a working day.
           </p>
         </div>
         <div className="flex items-center gap-3">
           <button
             aria-label="Previous month"
-            className="rounded-lg border border-slate-200 p-2 hover:bg-slate-50"
+            className={`rounded-lg border ${UI.line} p-2 ${UI.rowHover}`}
             onClick={() => onMonthChange(new Date(year, month - 1, 1))}
             type="button"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <h3 className="min-w-36 text-center font-semibold text-slate-800">
+          <h3 className={`min-w-36 text-center font-semibold ${UI.title}`}>
             {currentDate.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
           </h3>
           <button
             aria-label="Next month"
-            className="rounded-lg border border-slate-200 p-2 hover:bg-slate-50"
+            className={`rounded-lg border ${UI.line} p-2 ${UI.rowHover}`}
             onClick={() => onMonthChange(new Date(year, month + 1, 1))}
             type="button"
           >
@@ -2454,7 +2361,7 @@ const HolidaysManagement = ({
 
       <div className="grid grid-cols-7 gap-2">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-          <div key={day} className="py-2 text-center text-xs font-semibold uppercase text-slate-500">
+          <div key={day} className={`py-2 text-center text-xs font-semibold uppercase ${UI.muted}`}>
             {day}
           </div>
         ))}
@@ -2472,68 +2379,68 @@ const HolidaysManagement = ({
           return (
             <button
               key={date}
-              className={`min-h-20 rounded-xl border p-2 text-left transition hover:border-blue-400 hover:shadow-sm ${
+              className={`min-h-20 rounded-xl border p-2 text-left transition hover:border-[#349DFF] hover:shadow-sm ${
                 isHoliday
-                  ? "border-purple-200 bg-purple-50"
+                  ? UI.holidayDay
                   : isWorkingOverride
-                    ? "border-green-200 bg-green-50"
+                    ? UI.workingDay
                     : isWeekend
-                      ? "border-slate-200 bg-slate-50"
-                      : "border-slate-100 bg-white"
+                      ? `${UI.line} ${UI.soft}`
+                      : UI.panel
               }`}
               onClick={() => openDate(day)}
               title={entry?.name || (isWeekend ? "Weekly Off" : "Working day")}
               type="button"
             >
-              <span className="text-sm font-semibold text-slate-800">{day}</span>
-              <span className="mt-2 block truncate text-xs font-medium text-slate-600">
+              <span className={`text-sm font-semibold ${UI.title}`}>{day}</span>
+              <span className={`mt-2 block truncate text-xs font-medium ${UI.muted}`}>
                 {isHoliday ? "PL" : isWorkingOverride ? "Working" : isWeekend ? "Off" : ""}
               </span>
               {entry && (
-                <span className="block truncate text-[10px] text-slate-500">{entry.name}</span>
+                <span className={`block truncate text-[10px] ${UI.muted}`}>{entry.name}</span>
               )}
             </button>
           );
         })}
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-4 text-xs text-slate-600">
-        <span><b className="text-purple-700">PL</b> = paid company holiday (no deduction)</span>
+      <div className={`mt-5 flex flex-wrap gap-4 text-xs ${UI.muted}`}>
+        <span><b className={UI.holidayText}>PL</b> = paid company holiday (no deduction)</span>
         <span><b>Off</b> = default Saturday/Sunday</span>
-        <span><b className="text-green-700">Working</b> = weekend work override</span>
+        <span><b className={UI.workingText}>Working</b> = weekend work override</span>
       </div>
 
       {selectedDate && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
-          <div aria-labelledby="calendar-date-title" aria-modal="true" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" role="dialog">
+          <div aria-labelledby="calendar-date-title" aria-modal="true" className={`w-full max-w-md rounded-2xl ${UI.panel} p-6 shadow-2xl`} role="dialog">
             <div className="mb-5 flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-semibold text-slate-900" id="calendar-date-title">
+                <h3 className={`text-lg font-semibold ${UI.title}`} id="calendar-date-title">
                   {selectedEntry ? "Edit calendar date" : "Set calendar date"}
                 </h3>
-                <p className="text-sm text-slate-500">{selectedDate}</p>
+                <p className={`text-sm ${UI.muted}`}>{selectedDate}</p>
               </div>
-              <button aria-label="Close" className="rounded-lg p-2 hover:bg-slate-100" onClick={() => setSelectedDate("")} type="button">
+              <button aria-label="Close" className={`rounded-lg p-2 ${UI.rowHover}`} onClick={() => setSelectedDate("")} type="button">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <label className="block text-sm font-medium text-slate-700" htmlFor="company-calendar-title">
+            <label className={`block text-sm font-medium ${UI.text}`} htmlFor="company-calendar-title">
               Title
             </label>
             <input
               autoFocus
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+              className={`mt-1 w-full rounded-lg border ${UI.line} px-3 py-2 ${UI.field}`}
               id="company-calendar-title"
               maxLength={150}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="e.g. Independence Day or Weekly Off"
               value={title}
             />
-            <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="company-calendar-type">
+            <label className={`mt-4 block text-sm font-medium ${UI.text}`} htmlFor="company-calendar-type">
               Day type
             </label>
             <select
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+              className={`mt-1 w-full rounded-lg border ${UI.line} px-3 py-2 ${UI.field}`}
               id="company-calendar-type"
               onChange={(event) => setType(event.target.value)}
               value={type}
@@ -2543,15 +2450,15 @@ const HolidaysManagement = ({
             </select>
             <div className="mt-6 flex justify-between gap-3">
               {selectedEntry ? (
-                <button className="rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50" disabled={saving} onClick={deleteDate} type="button">
+                <button className={`rounded-lg border px-4 py-2 text-sm font-medium ${UI.danger}`} disabled={saving} onClick={deleteDate} type="button">
                   Remove
                 </button>
               ) : <span />}
               <div className="flex gap-2">
-                <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50" onClick={() => setSelectedDate("")} type="button">
+                <button className={`rounded-lg border ${UI.line} px-4 py-2 text-sm ${UI.rowHover}`} onClick={() => setSelectedDate("")} type="button">
                   Cancel
                 </button>
-                <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50" disabled={saving || !title.trim()} onClick={saveDate} type="button">
+                <button className="rounded-lg bg-[#1670C9] px-4 py-2 text-sm font-medium text-white hover:bg-[#115FAC] disabled:opacity-50" disabled={saving || !title.trim()} onClick={saveDate} type="button">
                   {saving ? "Saving..." : "Save"}
                 </button>
               </div>
@@ -2565,13 +2472,14 @@ const HolidaysManagement = ({
 
 // Leaves Summary Component
 const LeavesSummary = ({ employees, employeeLeaves, onApproveLeave }) => {
+  const UI = useUI();
   const handleApproveLeave = (employeeId) => {
     onApproveLeave(employeeId);
   };
 
   return (
-    <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
-      <h2 className="text-lg font-semibold text-gray-900 mb-6">
+    <div className="bg-white rounded-2xl p-6 border border-[#E0EAF5] shadow-sm">
+      <h2 className="text-lg font-semibold text-[#10243C] mb-6">
         Employee Leaves Summary
       </h2>
 
@@ -2583,15 +2491,15 @@ const LeavesSummary = ({ employees, employeeLeaves, onApproveLeave }) => {
           return (
             <div
               key={employee.id}
-              className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-200 hover:border-[#349dff] transition duration-300"
+              className="flex items-center justify-between p-4 bg-[#F7FAFE] rounded-xl border border-[#E0EAF5] hover:border-[#349dff] transition duration-300"
             >
               <div className="flex items-center space-x-4">
-                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white font-semibold">
+                <div className="w-10 h-10 bg-[#1670C9] rounded-xl flex items-center justify-center text-white font-semibold">
                   {employee.avatar}
                 </div>
                 <div>
-                  <h4 className="font-medium text-gray-900">{employee.name}</h4>
-                  <p className="text-sm text-gray-600">{employee.department}</p>
+                  <h4 className="font-medium text-[#10243C]">{employee.name}</h4>
+                  <p className="text-sm text-[#4A6078]">{employee.department}</p>
                 </div>
               </div>
 
@@ -2600,19 +2508,19 @@ const LeavesSummary = ({ employees, employeeLeaves, onApproveLeave }) => {
                   <div className="text-lg font-bold text-green-600">
                     {employee.leavesRemaining}
                   </div>
-                  <div className="text-xs text-gray-600">Remaining</div>
+                  <div className="text-xs text-[#4A6078]">Remaining</div>
                 </div>
                 <div className="text-center">
                   <div className="text-lg font-bold text-orange-600">
                     {employee.leavesTaken}
                   </div>
-                  <div className="text-xs text-gray-600">Taken</div>
+                  <div className="text-xs text-[#4A6078]">Taken</div>
                 </div>
                 <div className="text-center">
-                  <div className="text-lg font-bold text-blue-600">
+                  <div className="text-lg font-bold text-[#1670C9]">
                     {employee.totalLeaves}
                   </div>
-                  <div className="text-xs text-gray-600">Total</div>
+                  <div className="text-xs text-[#4A6078]">Total</div>
                 </div>
               </div>
 
@@ -2620,22 +2528,22 @@ const LeavesSummary = ({ employees, employeeLeaves, onApproveLeave }) => {
                 {leaves && (
                   <>
                     <div className="text-center">
-                      <div className="text-sm font-semibold text-blue-600">
+                      <div className="text-sm font-semibold text-[#1670C9]">
                         {leaves.casualLeaves}
                       </div>
-                      <div className="text-xs text-gray-600">Casual</div>
+                      <div className="text-xs text-[#4A6078]">Casual</div>
                     </div>
                     <div className="text-center">
                       <div className="text-sm font-semibold text-green-600">
                         {leaves.sickLeaves}
                       </div>
-                      <div className="text-xs text-gray-600">Sick</div>
+                      <div className="text-xs text-[#4A6078]">Sick</div>
                     </div>
                     <div className="text-center">
                       <div className="text-sm font-semibold text-purple-600">
                         {leaves.annualLeaves}
                       </div>
-                      <div className="text-xs text-gray-600">Annual</div>
+                      <div className="text-xs text-[#4A6078]">Annual</div>
                     </div>
                   </>
                 )}
@@ -2662,6 +2570,7 @@ const AddEmployeeModal = ({
   onAddEmployee,
   editingEmployee,
 }) => {
+  const UI = useUI();
   const [formData, setFormData] = useState(
     editingEmployee || {
       name: "",
@@ -2682,14 +2591,14 @@ const AddEmployeeModal = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl p-6 w-full max-w-md">
+      <div className={`${UI.panel} rounded-2xl p-6 w-full max-w-md`}>
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-900">
+          <h2 className={`text-xl font-bold ${UI.title}`}>
             {editingEmployee ? "Edit Employee" : "Add Employee"}
           </h2>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-lg"
+            className={`p-2 ${UI.rowHover} rounded-lg`}
           >
             <X className="h-5 w-5" />
           </button>
@@ -2697,7 +2606,7 @@ const AddEmployeeModal = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className={`block text-sm font-medium ${UI.text} mb-1`}>
               Full Name
             </label>
             <input
@@ -2706,13 +2615,13 @@ const AddEmployeeModal = ({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, name: e.target.value }))
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
+              className={`w-full px-3 py-2 border ${UI.line} rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent ${UI.field}`}
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className={`block text-sm font-medium ${UI.text} mb-1`}>
               Department
             </label>
             <select
@@ -2720,7 +2629,7 @@ const AddEmployeeModal = ({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, department: e.target.value }))
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
+              className={`w-full px-3 py-2 border ${UI.line} rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent ${UI.field}`}
             >
               <option value="Production">Production</option>
               <option value="Marketing">Marketing</option>
@@ -2731,7 +2640,7 @@ const AddEmployeeModal = ({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className={`block text-sm font-medium ${UI.text} mb-1`}>
               Position
             </label>
             <input
@@ -2740,13 +2649,13 @@ const AddEmployeeModal = ({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, position: e.target.value }))
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
+              className={`w-full px-3 py-2 border ${UI.line} rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent ${UI.field}`}
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className={`block text-sm font-medium ${UI.text} mb-1`}>
               Email
             </label>
             <input
@@ -2755,13 +2664,13 @@ const AddEmployeeModal = ({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, email: e.target.value }))
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
+              className={`w-full px-3 py-2 border ${UI.line} rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent ${UI.field}`}
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className={`block text-sm font-medium ${UI.text} mb-1`}>
               Phone
             </label>
             <input
@@ -2770,7 +2679,7 @@ const AddEmployeeModal = ({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, phone: e.target.value }))
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent"
+              className={`w-full px-3 py-2 border ${UI.line} rounded-lg focus:ring-2 focus:ring-[#349dff] focus:border-transparent ${UI.field}`}
             />
           </div>
 
@@ -2778,13 +2687,13 @@ const AddEmployeeModal = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition duration-300"
+              className={`flex-1 px-4 py-2 border ${UI.line} rounded-lg ${UI.rowHover} transition duration-300`}
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 px-4 py-2 bg-[#349dff] text-white rounded-lg hover:bg-[#2980db] transition duration-300"
+              className="flex-1 px-4 py-2 bg-[#1670C9] text-white rounded-lg hover:bg-[#115FAC] transition duration-300"
             >
               {editingEmployee ? "Update" : "Add"} Employee
             </button>
@@ -2797,16 +2706,17 @@ const AddEmployeeModal = ({
 
 // Notification Component
 const NotificationContainer = ({ notifications }) => {
+  const UI = useUI();
   return (
     <div className="fixed top-4 right-4 z-50 space-y-2 max-w-sm">
       {notifications.map((notification) => (
         <div
           key={notification.id}
           className={`p-4 rounded-lg shadow-lg border-l-4 transform transition-all duration-300 ${notification.type === "success"
-            ? "bg-green-50 border-green-500 text-green-800"
+            ? UI.toastSuccess
             : notification.type === "error"
-              ? "bg-red-50 border-red-500 text-red-800"
-              : "bg-blue-50 border-blue-500 text-blue-800"
+              ? UI.toastError
+              : UI.toastInfo
             }`}
         >
           <div className="flex items-center justify-between">
@@ -2880,6 +2790,7 @@ const getWorkDate = (date = new Date()) => {
 // Main HR Attendance Page Component
 export function HrAttendancePage({ initialTab = "overview" }) {
   const { role } = useAuth();
+  const UI = useUI();
   const location = useLocation();
   const navigate = useNavigate();
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -4344,7 +4255,7 @@ export function HrAttendancePage({ initialTab = "overview" }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-100 relative overflow-hidden">
+    <div className={`relative min-h-screen overflow-hidden ${UI.page}`}>
       <DashboardHeader
         title="HR Attendance Management"
         subtitle="Track attendance, breaks, holidays, and employee leaves"
@@ -4357,16 +4268,12 @@ export function HrAttendancePage({ initialTab = "overview" }) {
         />
       ) : (
         <>
-          <div className="absolute inset-0 overflow-hidden">
-            <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-100 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-pulse"></div>
-            <div className="absolute top-1/3 right-1/4 w-80 h-80 bg-cyan-100 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-pulse animation-delay-1000"></div>
-            <div className="absolute bottom-1/4 left-1/3 w-72 h-72 bg-sky-100 rounded-full mix-blend-multiply filter blur-3xl opacity-25 animate-pulse animation-delay-2000"></div>
-          </div>
 
-          <div className="relative z-10 p-6">
+          <div className="relative z-10 p-4 sm:p-6">
             {employeeView === "list" && (
               <>
-                <div className="flex border-b border-gray-200 mb-8">
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div className={`flex gap-1 rounded-xl ${UI.seg}`}>
                   {["overview", "employees", "calendar"].map((tab) => (
                     <button
                       key={tab}
@@ -4384,15 +4291,24 @@ export function HrAttendancePage({ initialTab = "overview" }) {
                         }
                         setActiveTab(tab);
                       }}
-                      className={`px-6 py-3 text-sm font-semibold transition duration-300 border-b-2 ${activeTab === tab
-                        ? "border-emerald-600 text-emerald-700"
-                        : "border-transparent text-gray-600 hover:text-gray-900"
+                      className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${activeTab === tab
+                        ? UI.segOn
+                        : UI.segOff
                         }`}
                     >
                       {tab.charAt(0).toUpperCase() + tab.slice(1)}
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={UI.toggle}
+                  aria-label={UI.isDark ? "Switch to light mode" : "Switch to dark mode"}
+                  className={UI.iconBtn}
+                >
+                  {UI.isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                </button>
+              </div>
 
                 {/*  */}
 
@@ -4523,9 +4439,9 @@ export function HrAttendancePage({ initialTab = "overview" }) {
           {/* Explanation Modal */}
           {isExplanationModalOpen && (
             <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-in">
+              <div className={`${UI.panel} rounded-2xl shadow-2xl max-w-md w-full p-6 animate-in`}>
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-bold text-gray-900">
+                  <h3 className={`text-xl font-bold ${UI.title}`}>
                     Add Explanation
                   </h3>
                   <button
@@ -4537,13 +4453,13 @@ export function HrAttendancePage({ initialTab = "overview" }) {
                         explanation: "",
                       });
                     }}
-                    className="text-gray-400 hover:text-gray-600 transition"
+                    className="text-[#74879E] hover:opacity-70 transition"
                   >
                     <X className="h-6 w-6" />
                   </button>
                 </div>
 
-                <p className="text-sm text-gray-600 mb-4">
+                <p className={`text-sm ${UI.muted} mb-4`}>
                   Please provide a reason or explanation for this absence.
                 </p>
 
@@ -4556,7 +4472,7 @@ export function HrAttendancePage({ initialTab = "overview" }) {
                     }))
                   }
                   placeholder="Enter reason or remarks here..."
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 resize-none"
+                  className={`w-full px-4 py-3 border ${UI.line} rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 resize-none ${UI.field}`}
                   rows="4"
                 />
 
@@ -4570,7 +4486,7 @@ export function HrAttendancePage({ initialTab = "overview" }) {
                         explanation: "",
                       });
                     }}
-                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition font-medium"
+                    className={`flex-1 px-4 py-2 ${UI.secondary} rounded-lg transition font-medium`}
                   >
                     Cancel
                   </button>
@@ -4586,15 +4502,6 @@ export function HrAttendancePage({ initialTab = "overview" }) {
           )}
 
           <NotificationContainer notifications={notifications} />
-
-          <style>{`
-        .animation-delay-1000 {
-          animation-delay: 1s;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-      `}</style>
         </>
       )}
     </div>

@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
 import Sidebar from '../../components/Sidebar';
-
-// import AttendancePage, { HrAttendancePage } from '../../components/HrAttendancePage';
-
 import AdvancedSalesManagement from '../../components/AdvancedSalesManagement';
+import { DashboardHeader } from '../../components/DashboardComponents';
+import { useTheme } from '../../utils/theme';
 
 const Attendance = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState('dashboard');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { isDark } = useTheme();
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className={`flex h-screen ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
       {/* Sidebar */}
-      <Sidebar 
+      <Sidebar
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
         activeItem={activeItem}
@@ -27,17 +27,22 @@ const Attendance = () => {
         ${isSidebarCollapsed ? 'lg:ml-0' : 'lg:ml-0'}
       `}>
         {/* Mobile Header */}
-        <header className="lg:hidden bg-white border-b border-gray-200 p-4">
+        <header className={`lg:hidden p-4 border-b ${
+          isDark ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'
+        }`}>
           <div className="flex items-center justify-between">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-2 rounded-lg bg-gray-100"
+              className={`p-2 rounded-lg ${isDark ? 'bg-gray-800' : 'bg-gray-100'}`}
             >
-              <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg
+                className={`w-5 h-5 ${isDark ? 'text-gray-300' : 'text-gray-600'}`}
+                fill="none" stroke="currentColor" viewBox="0 0 24 24"
+              >
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            
+
             <div className="flex items-center">
               <div className="w-8 h-8 bg-[#349dff] rounded-lg flex items-center justify-center mr-3">
                 <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -55,21 +60,27 @@ const Attendance = () => {
           </div>
         </header>
 
+        {/* Header — same DashboardHeader used in SuperAdminDashboard */}
+        <DashboardHeader
+          title="Advanced Sales Management"
+          subtitle="Track sales, targets and pipeline performance"
+        />
+
         {/* Dashboard Content */}
         <main className="flex-1 overflow-y-auto">
-          <AdvancedSalesManagement/>
+          <AdvancedSalesManagement />
         </main>
       </div>
 
       {/* Mobile Sidebar Overlay */}
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div 
+          <div
             className="absolute inset-0 bg-black bg-opacity-50"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 w-64 bg-white">
-            <Sidebar 
+          <div className={`absolute inset-y-0 left-0 w-64 ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
+            <Sidebar
               isCollapsed={false}
               setIsCollapsed={setIsMobileMenuOpen}
               activeItem={activeItem}

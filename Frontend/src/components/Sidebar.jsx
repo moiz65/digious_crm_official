@@ -3,6 +3,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { confirmDialog } from '../utils/confirm';
+import { useTheme } from '../utils/theme';
+import {
 import { Megaphone,
   FileText,
   Settings,
@@ -11,13 +13,29 @@ import { Megaphone,
   SheetIcon,
   BarChart3,
   Briefcase,
-  DollarSign,
-  TrendingUp,
+  ClipboardList,
+  RefreshCw,
   Users,
+  FileText,
+  DollarSign,
+  CreditCard,
+  Wallet,
+  Banknote,
+  TrendingUp,
   Award,
   Calendar,
-  RefreshCw,
   Trophy,
+  Receipt,
+  Bell,
+  LogOut,
+  ChevronDown,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Menu,
+  Sun,
+  Moon,
+  X,
   MessageSquare,
   CreditCard,
   Wallet,
@@ -35,71 +53,138 @@ import { Megaphone,
   Network,
 } from 'lucide-react';
 
-const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const sidebarRef = useRef(null);
-  const { logoutNoCheckout } = useAuth();
+/**
+ * Responsive layout (mirrors HrSidebar / AdminSidebar)
+ *  - < 768px   : slide-in drawer (floating menu button, top-left)
+ *  - 768-1023  : slim floating icon rail (always collapsed)
+ *  - >= 1024   : floating sidebar card, collapsible via isCollapsed / setIsCollapsed
+ */
 
-  // By default koi bhi dropdown open nahi hoga
-  const [expandedItems, setExpandedItems] = useState(new Set());
-  const [closingItems, setClosingItems] = useState(new Set());
+const GROUP_ORDER = ['Overview', 'Business'];
+
+const bpOf = (w) => (w < 768 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop');
+
+const S = {
+  light: {
+    card: 'bg-white/95 border-blue-100 shadow-xl shadow-blue-900/10',
+    divider: 'border-blue-100',
+    brand: 'text-slate-900',
+    name: 'text-slate-800',
+    sub: 'text-slate-500',
+    heading: 'text-slate-400',
+    ghost: 'text-slate-500 hover:bg-blue-50 hover:text-blue-700',
+    navOff: 'text-slate-600 hover:bg-blue-50 hover:text-blue-700',
+    navIconOff: 'text-blue-500',
+    subOff: 'text-slate-500 hover:bg-blue-50 hover:text-blue-700',
+    subIconOff: 'text-blue-400',
+    profile: 'bg-blue-50',
+    seg: 'bg-blue-50',
+    segOn: 'bg-white text-blue-700 shadow-sm',
+    segOff: 'text-slate-500 hover:text-slate-800',
+    logout: 'text-red-600 hover:bg-red-50',
+    copy: 'text-slate-400',
+  },
+  dark: {
+    card: 'bg-slate-900 border-slate-800 shadow-2xl shadow-black/40',
+    divider: 'border-slate-800',
+    brand: 'text-white',
+    name: 'text-white',
+    sub: 'text-slate-400',
+    heading: 'text-slate-500',
+    ghost: 'text-slate-400 hover:bg-slate-800 hover:text-cyan-300',
+    navOff: 'text-slate-400 hover:bg-slate-800 hover:text-white',
+    navIconOff: 'text-blue-400',
+    subOff: 'text-slate-400 hover:bg-slate-800 hover:text-slate-100',
+    subIconOff: 'text-blue-400',
+    profile: 'bg-slate-800',
+    seg: 'bg-slate-800',
+    segOn: 'bg-slate-950 text-cyan-300 shadow-sm',
+    segOff: 'text-slate-400 hover:text-slate-100',
+    logout: 'text-rose-300 hover:bg-rose-500/15',
+    copy: 'text-slate-600',
+  },
+};
+
+const ACTIVE = 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg shadow-blue-500/30';
+const ACTIVE_SUB = 'bg-blue-600/90 text-white shadow-md shadow-blue-500/30';
+
+// Route matches exactly, or is a nested route of the item (e.g. /employees/12)
+const matchesPath = (current, path) =>
+  !!path && (current === path || current.startsWith(`${path}/`));
+
+const Sidebar = ({
+  isCollapsed = false,
+  setIsCollapsed = () => {},
+  activeItem,
+  setActiveItem = () => {},
+}) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { logoutNoCheckout, user } = useAuth();
+  const { isDark, setTheme } = useTheme();
+  const s = isDark ? S.dark : S.light;
+
+  const [bp, setBp] = useState(() =>
+    typeof window === 'undefined' ? 'desktop' : bpOf(window.innerWidth),
+  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [expandedItems, setExpandedItems] = useState({}); // nothing open by default
+  const touchStartX = useRef(null);
+
+  const isMobile = bp === 'mobile';
+  const isDesktop = bp === 'desktop';
+  const collapsed = bp === 'tablet' || (isDesktop && isCollapsed);
 
   const menuItems = [
-    // Dashboard
-    { id: 'dashboard', label: 'Dashboard', icon: BarChart3, path: '/dashboard' },
+    // Overview
+    { id: 'dashboard', group: 'Overview', icon: BarChart3, label: 'Dashboard', path: '/dashboard' },
 
+    // Business
     // Announcements
     { id: 'announcements', label: 'Announcements', icon: Megaphone, path: '/announcements' },
 
     // Operations
     {
       id: 'operations',
-      label: 'Operations',
+      group: 'Business',
       icon: Briefcase,
-      children: [
-        { id: 'attendance', label: 'Attendance', icon: SheetIcon, path: '/attendance' },
-        // { id: 'activity-tracker', label: 'Activity Tracker', icon: RefreshCw, path: '/activity-tracker' },
-        { id: 'desktop-monitor', label: 'Desktop Monitor', icon: RefreshCw, path: '/admin/desktop-monitor' },
-        { id: 'employees', label: 'Employees', icon: Users, path: '/employees' },
-        { id: 'applications-memos', label: 'Applications', icon: FileText, path: '/admin/applications' },
-        // { id: 'employee-feedback', label: 'Employee Feedback', icon: MessageSquare, path: '/employee-feedback' },
-      ]
+      label: 'Operations',
+      hasSubmenu: true,
+      submenu: [
+        { id: 'attendance', label: 'Attendance', path: '/attendance', icon: ClipboardList },
+        { id: 'desktop-monitor', label: 'Desktop Monitor', path: '/admin/desktop-monitor', icon: RefreshCw },
+        { id: 'employees', label: 'Employees', path: '/employees', icon: Users },
+        { id: 'applications-memos', label: 'Applications', path: '/admin/applications', icon: FileText },
+      ],
     },
-    // Finance
     {
       id: 'finance',
-      label: 'Finance',
+      group: 'Business',
       icon: DollarSign,
-      children: [
-        { id: 'payroll', label: 'Payroll', icon: CreditCard, path: '/admin/payroll' },
-        { id: 'expenses', label: 'Expenses', icon: Wallet, path: '/expenses' },
-        { id: 'advances', label: 'Advances & Loans', icon: Banknote, path: '/admin/advances' },
-      ]
+      label: 'Finance',
+      hasSubmenu: true,
+      submenu: [
+        { id: 'payroll', label: 'Payroll', path: '/admin/payroll', icon: CreditCard },
+        { id: 'expenses', label: 'Expenses', path: '/expenses', icon: Wallet },
+        { id: 'advances', label: 'Advances & Loans', path: '/admin/advances', icon: Banknote },
+      ],
     },
-    // Business Development
     {
       id: 'business-development',
-      label: 'Sales Insights',
+      group: 'Business',
       icon: TrendingUp,
-      children: [
-        { id: 'sales', label: 'Sales', icon: TrendingUp, path: '/admin/sales' },
-        { id: 'customers', label: 'Customers', icon: Users, path: '/admin/customers' },
-        // { id: 'leads', label: 'Leads', icon: Phone, path: '/admin/leads' },
-        { id: 'sales-tiers', label: 'Sales Tiers', icon: Award, path: '/admin/sales-tiers' },
-        { id: 'sales-quarters', label: 'Sales Quarters', icon: Calendar, path: '/admin/sales-quarters' },
-        { id: 'sales-performance', label: 'Performance', icon: Trophy, path: '/admin/sales-performance' },
-        { id: 'sales-employees', label: 'Sales Employees', icon: Users, path: '/admin/sales-employees' },
-      ]
+      label: 'Sales Insights',
+      hasSubmenu: true,
+      submenu: [
+        { id: 'sales', label: 'Sales', path: '/admin/sales', icon: TrendingUp },
+        { id: 'customers', label: 'Customers', path: '/admin/customers', icon: Users },
+        { id: 'sales-tiers', label: 'Sales Tiers', path: '/admin/sales-tiers', icon: Award },
+        { id: 'sales-quarters', label: 'Sales Quarters', path: '/admin/sales-quarters', icon: Calendar },
+        { id: 'sales-performance', label: 'Performance', path: '/admin/sales-performance', icon: Trophy },
+        { id: 'sales-employees', label: 'Sales Employees', path: '/admin/sales-employees', icon: Users },
+      ],
     },
-
-    // Invoice
-    {
-      id: 'invoice',
-      label: 'Invoice',
-      icon: Receipt,
-      path: '/admin/invoice'
-    },
+    { id: 'invoice', group: 'Business', icon: Receipt, label: 'Invoice', path: '/admin/invoice' },
 
     // System Settings
     {
@@ -121,130 +206,115 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
     },
   ];
 
-  // Helper functions
-  const isChildActive = (childItem) => {
-    return location.pathname === childItem.path || activeItem === childItem.id;
-  };
+  const groups = GROUP_ORDER.map((name) => ({
+    name,
+    items: menuItems.filter((i) => i.group === name),
+  })).filter((g) => g.items.length > 0);
 
-  const isItemActive = (item) => {
-    if (item.path) {
-      return location.pathname === item.path || activeItem === item.id;
-    }
+  const displayName = user?.name || user?.username || user?.email || 'Super Admin';
+  const initial = String(displayName).charAt(0).toUpperCase();
 
-    if (item.children) {
-      return item.children.some(child => isChildActive(child));
-    }
+  /* ---------------------------- effects ---------------------------- */
 
-    return activeItem === item.id;
-  };
-
-  // Click outside to close sidebar on mobile only
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      // Only collapse on mobile viewport
-      if (window.innerWidth >= 1024) return;
-      // Ignore clicks on interactive elements (selects, inputs, buttons) to prevent forced close
-      const tag = event.target.tagName?.toLowerCase();
-      if (['select', 'option', 'input', 'button', 'textarea'].includes(tag)) return;
-      if (event.target.closest('select, input, button, textarea, [role="listbox"], [role="menu"]')) return;
-      if (!isCollapsed && sidebarRef.current && !sidebarRef.current.contains(event.target)) {
-        setIsCollapsed(true);
-      }
-    };
+    const onResize = () => setBp(bpOf(window.innerWidth));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isCollapsed]);
-
-  // Close all dropdowns when sidebar collapses
-  useEffect(() => {
-    if (isCollapsed) {
-      setExpandedItems(new Set());
-      setClosingItems(new Set());
-    }
-  }, [isCollapsed]);
-
-  // Auto-expand current active item
+  // Sync active item + auto-expand the submenu that contains the current route
   useEffect(() => {
     const currentPath = location.pathname;
+    menuItems.forEach((item) => {
+      if (item.path && matchesPath(currentPath, item.path)) setActiveItem(item.id);
+      if (item.submenu) {
+        item.submenu.forEach((sub) => {
+          if (matchesPath(currentPath, sub.path)) {
+            setActiveItem(sub.id);
+            setExpandedItems((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: true }));
+          }
+        });
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, setActiveItem]);
 
-    // Find which parent item contains the current path
-    const activeParent = menuItems.find(item =>
-      item.children && item.children.some(child => currentPath.startsWith(child.path))
-    );
-
-    if (activeParent) {
-      // Smooth open for active parent
-      setExpandedItems(prev => {
-        const newSet = new Set(prev);
-        newSet.add(activeParent.id);
-        return newSet;
-      });
-    }
+  // Close drawer on route change
+  useEffect(() => {
+    setDrawerOpen(false);
   }, [location.pathname]);
 
-  const toggleExpanded = (itemId) => {
-    if (expandedItems.has(itemId)) {
-      // Close with animation
-      setClosingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.add(itemId);
-        return newSet;
-      });
+  // Close drawer when leaving mobile breakpoint
+  useEffect(() => {
+    if (!isMobile) setDrawerOpen(false);
+  }, [isMobile]);
 
-      setTimeout(() => {
-        setExpandedItems(prev => {
-          const newSet = new Set(prev);
-          newSet.delete(itemId);
-          return newSet;
-        });
-        setClosingItems(prev => {
-          const newSet = new Set(prev);
-          newSet.delete(itemId);
-          return newSet;
-        });
-      }, 300);
-    } else {
-      // Open immediately
-      setExpandedItems(prev => {
-        const newSet = new Set(prev);
-        newSet.add(itemId);
-        return newSet;
-      });
-      setClosingItems(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(itemId);
-        return newSet;
-      });
+  // Collapsing the sidebar closes all dropdowns
+  useEffect(() => {
+    if (collapsed) setExpandedItems({});
+  }, [collapsed]);
+
+  // Escape to close drawer
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && setDrawerOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Lock body scroll while drawer open
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [drawerOpen]);
+
+  /* ---------------------------- handlers --------------------------- */
+
+  const isItemActive = (item) => {
+    if (activeItem === item.id || matchesPath(location.pathname, item.path)) return true;
+    if (item.submenu) {
+      return item.submenu.some((sub) => sub.id === activeItem || matchesPath(location.pathname, sub.path));
     }
+    return false;
   };
 
-  const handleItemClick = (item) => {
-    if (item.path) {
-      setActiveItem(item.id);
-      navigate(item.path);
-      // Close sidebar on mobile after navigation
-      if (window.innerWidth < 1024) {
-        setIsCollapsed(true);
+  const isSubItemActive = (sub) => activeItem === sub.id || matchesPath(location.pathname, sub.path);
+
+  const handleNavigation = (item, isSubmenuItem = false) => {
+    if (item.hasSubmenu && !isSubmenuItem) {
+      if (collapsed) {
+        if (isDesktop) {
+          // Desktop rail: expand the sidebar and open this group
+          setIsCollapsed(false);
+          setExpandedItems({ [item.id]: true });
+        } else {
+          // Tablet rail can't expand: go to the group's first page
+          const first = item.submenu[0];
+          setActiveItem(first.id);
+          navigate(first.path);
+        }
+        return;
       }
-    } else if (item.children) {
-      toggleExpanded(item.id);
+      setExpandedItems((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
+      return;
     }
-  };
 
-  const handleChildClick = (childItem, parentId) => {
-    setActiveItem(childItem.id);
-    navigate(childItem.path);
-    // Close sidebar on mobile after navigation
-    if (window.innerWidth < 1024) {
-      setIsCollapsed(true);
-    }
+    setActiveItem(item.id);
+    navigate(item.path);
+    setDrawerOpen(false);
   };
 
   const handleLogout = async () => {
-    if (!await confirmDialog('Are you sure you want to logout?', { confirmText: 'Logout', type: 'warning' })) return;
+    if (
+      !(await confirmDialog('Are you sure you want to logout?', {
+        confirmText: 'Logout',
+        type: 'warning',
+      }))
+    )
+      return;
 
     try {
       await logoutNoCheckout(true);
@@ -258,52 +328,156 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
     }
   };
 
-  const renderMenuItem = (item, level = 0) => {
-    const Icon = item.icon;
-    const isActive = isItemActive(item);
-    const hasChildren = item.children && item.children.length > 0;
-    const isExpanded = expandedItems.has(item.id);
-    const isClosing = closingItems.has(item.id);
+  const onTouchStart = (e) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+  const onTouchEnd = (e) => {
+    if (touchStartX.current == null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (dx < -60) setDrawerOpen(false);
+  };
 
-    return (
-      <div key={item.id} className="space-y-1">
-        <button
-          onClick={() => handleItemClick(item)}
-          className={`
-            w-full flex items-center rounded-xl px-4 py-3 text-sm font-medium transition-all duration-300
-            backdrop-blur-sm border relative group
-            ${isActive
-              ? 'bg-blue-600 text-white shadow-xl shadow-blue-500/30 border-transparent'
-              : 'bg-white/70 text-slate-700 border-blue-200/40 hover:bg-white hover:border-blue-300 hover:shadow-lg'
-            }
-            ${isCollapsed ? 'justify-center' : 'justify-between'}
-            ${level > 0 ? 'ml-4' : ''}
-          `}
-          title={isCollapsed ? item.label : ""}
+  /* ----------------------------- pieces ---------------------------- */
+
+  const themeControl = (isCollapsedView) =>
+    isCollapsedView ? (
+      <button
+        onClick={() => setTheme(isDark ? 'light' : 'dark')}
+        title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        className={`flex h-10 w-full items-center justify-center rounded-xl transition ${s.ghost}`}
+      >
+        {isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+      </button>
+    ) : (
+      <div className={`grid grid-cols-2 gap-1 rounded-xl p-1 ${s.seg}`} role="group" aria-label="Theme">
+        {[
+          { id: 'light', label: 'Light', Icon: Sun },
+          { id: 'dark', label: 'Dark', Icon: Moon },
+        ].map(({ id, label, Icon }) => {
+          const on = (id === 'dark') === isDark;
+          return (
+            <button
+              key={id}
+              onClick={() => setTheme(id)}
+              aria-pressed={on}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                on ? s.segOn : s.segOff
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    );
+
+  const renderBody = (isCollapsedView, inDrawer) => (
+    <div className="flex h-full min-h-0 flex-col">
+      {/* header */}
+      <div
+        className={`flex shrink-0 items-center ${
+          isCollapsedView ? 'flex-col gap-2 px-2 pb-3 pt-4' : 'justify-between px-4 pb-3 pt-4'
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-600 text-sm font-bold text-white shadow-md shadow-blue-500/30">
+            D
+          </span>
+          {!isCollapsedView && (
+            <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>Digious CRM</span>
+          )}
+        </div>
+
+        {inDrawer && (
+          <button
+            aria-label="Close menu"
+            onClick={() => setDrawerOpen(false)}
+            className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${s.ghost}`}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+        {isDesktop && (
+          <button
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className={`flex h-8 w-8 items-center justify-center rounded-lg transition ${s.ghost}`}
+          >
+            {isCollapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+          </button>
+        )}
+      </div>
+
+      {/* profile */}
+      <div className="shrink-0 px-3 pb-2">
+        <div
+          className={`flex items-center rounded-2xl ${s.profile} ${
+            isCollapsedView ? 'justify-center p-2' : 'gap-3 p-3'
+          }`}
         >
-          <div className="flex items-center">
-            <Icon className={`h-5 w-5 ${isCollapsed ? '' : 'mr-3'} ${isActive ? 'text-white' : 'text-blue-500 group-hover:text-blue-600'
-              }`} />
-            {!isCollapsed && (
-              <span className={`font-semibold ${isActive ? 'text-white' : 'text-slate-800 group-hover:text-blue-800'}`}>
-                {item.label}
-              </span>
-            )}
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-cyan-600 text-sm font-semibold text-white shadow-md shadow-blue-500/30">
+            {initial}
           </div>
-
-          {!isCollapsed && hasChildren && (
-            <ChevronRight
-              className={`h-4 w-4 transition-transform duration-300 ${isExpanded ? 'rotate-90' : ''
-                } ${isActive ? 'text-white/80' : 'text-slate-500'}`}
-            />
+          {!isCollapsedView && (
+            <>
+              <div className="min-w-0 flex-1">
+                <p className={`truncate text-sm font-semibold ${s.name}`}>{displayName}</p>
+                <p className={`truncate text-xs ${s.sub}`}>{user?.designation || 'Administrator'}</p>
+              </div>
+              <button
+                title="Notifications"
+                className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition ${s.ghost}`}
+              >
+                <Bell className="h-4 w-4" />
+                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
+              </button>
+            </>
           )}
+        </div>
+      </div>
 
-          {/* Active indicator for collapsed view */}
-          {isCollapsed && isActive && (
-            <span className="absolute -right-1 top-1/2 transform -translate-y-1/2 w-1.5 h-8 bg-blue-500 rounded-l shadow-lg"></span>
-          )}
-        </button>
+      {/* nav */}
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        {groups.map((group, gi) => (
+          <div key={group.name} className={gi > 0 ? 'mt-3' : ''}>
+            {isCollapsedView ? (
+              gi > 0 && <div className={`mx-2 mb-2 border-t ${s.divider}`} />
+            ) : (
+              <p className={`mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] ${s.heading}`}>
+                {group.name}
+              </p>
+            )}
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = isItemActive(item);
+                const isExpanded = !!expandedItems[item.id];
 
+                return (
+                  <div key={item.id}>
+                    {/* Parent item */}
+                    <button
+                      onClick={() => handleNavigation(item)}
+                      title={item.label}
+                      aria-current={active ? 'page' : undefined}
+                      aria-expanded={item.hasSubmenu ? isExpanded : undefined}
+                      className={`flex w-full items-center rounded-xl text-sm font-semibold transition ${
+                        isCollapsedView ? 'h-10 justify-center' : 'gap-3 px-3 py-2.5'
+                      } ${active ? ACTIVE : s.navOff}`}
+                    >
+                      <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-white' : s.navIconOff}`} />
+                      {!isCollapsedView && (
+                        <>
+                          <span className="flex-1 truncate text-left">{item.label}</span>
+                          {item.hasSubmenu &&
+                            (isExpanded ? (
+                              <ChevronDown className="h-4 w-4 shrink-0 opacity-80" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4 shrink-0 opacity-80" />
+                            ))}
+                        </>
         {/* Render children if expanded and not collapsed */}
         {!isCollapsed && hasChildren && (
           <div
@@ -341,15 +515,60 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
                       {isChildActiveValue && (
                         <ChevronRight className="h-3 w-3 ml-auto" />
                       )}
-                    </div>
-                  </button>
+                    </button>
+
+                    {/* Submenu (expanded view only) */}
+                    {item.hasSubmenu && !isCollapsedView && isExpanded && (
+                      <div className={`mt-1 space-y-1 pl-3 ${isDark ? 'border-l border-slate-800' : 'border-l border-blue-100'}`}>
+                        {item.submenu.map((sub) => {
+                          const SubIcon = sub.icon;
+                          const subActive = isSubItemActive(sub);
+                          return (
+                            <button
+                              key={sub.id}
+                              onClick={() => handleNavigation(sub, true)}
+                              aria-current={subActive ? 'page' : undefined}
+                              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition ${
+                                subActive ? ACTIVE_SUB : s.subOff
+                              }`}
+                            >
+                              <SubIcon className={`h-4 w-4 shrink-0 ${subActive ? 'text-white' : s.subIconOff}`} />
+                              <span className="truncate text-left">{sub.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
             </div>
           </div>
+        ))}
+      </nav>
+
+      {/* footer */}
+      <div className={`shrink-0 space-y-2 border-t p-3 ${s.divider}`}>
+        {themeControl(isCollapsedView)}
+        <button
+          onClick={handleLogout}
+          title="Logout"
+          className={`flex w-full items-center rounded-xl text-sm font-semibold transition ${s.logout} ${
+            isCollapsedView ? 'h-10 justify-center' : 'gap-3 px-3 py-2.5'
+          }`}
+        >
+          <LogOut className="h-[18px] w-[18px] shrink-0" />
+          {!isCollapsedView && <span>Logout</span>}
+        </button>
+        {!isCollapsedView && (
+          <p className={`pt-1 text-center text-[11px] ${s.copy}`}>© 2026 Digious CRM</p>
         )}
       </div>
+    </div>
+  );
+
+  /* ----------------------------- render ---------------------------- */
     );
   };
 
@@ -444,40 +663,54 @@ const Sidebar = ({ isCollapsed, setIsCollapsed, activeItem, setActiveItem }) => 
           )}
         </div>
 
-        {/* Navigation Menu */}
-        <nav className="flex-1 overflow-y-auto py-6 px-3 lg:px-4">
-          <div className="space-y-2">
-            {menuItems.map((item) => renderMenuItem(item))}
-          </div>
-        </nav>
+  // Phones: floating menu button + drawer
+  if (isMobile) {
+    return (
+      <>
+        <button
+          aria-label="Open menu"
+          aria-expanded={drawerOpen}
+          onClick={() => setDrawerOpen(true)}
+          className="fixed left-3 top-3 z-40 flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg shadow-blue-500/30 transition active:scale-95"
+          style={{ marginTop: 'env(safe-area-inset-top)' }}
+        >
+          <Menu className="h-5 w-5" />
+        </button>
 
-        {/* Logout Button */}
-        <div className="p-4 border-t border-blue-200/40">
-          <button
-            onClick={handleLogout}
-            className={`
-              w-full flex items-center rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300 group
-              backdrop-blur-sm border
-              bg-white/80 text-red-600 hover:bg-gradient-to-r hover:from-red-500 hover:to-red-600 hover:text-white hover:border-red-500
-              hover:shadow-lg
-              ${isCollapsed ? 'justify-center' : ''}
-            `}
+        <div className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`} aria-hidden={!drawerOpen}>
+          <div
+            onClick={() => setDrawerOpen(false)}
+            className={`absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 ${
+              drawerOpen ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+          <aside
+            onTouchStart={onTouchStart}
+            onTouchEnd={onTouchEnd}
+            className={`absolute inset-y-0 left-0 w-[85%] max-w-xs rounded-r-3xl border-r transition-transform duration-300 ease-out ${s.card} ${
+              drawerOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
+            style={{
+              paddingTop: 'env(safe-area-inset-top)',
+              paddingBottom: 'env(safe-area-inset-bottom)',
+            }}
           >
-            <div className="flex items-center">
-              <LogOut className={`h-5 w-5 ${isCollapsed ? '' : 'mr-3'} group-hover:animate-pulse`} />
-              {!isCollapsed && <span>Logout</span>}
-            </div>
-          </button>
-
-          {/* Version info for expanded view */}
-          {!isCollapsed && (
-            <div className="mt-4 text-center">
-              <p className="text-xs text-slate-400 mt-1">© 2026 Digious CRM</p>
-            </div>
-          )}
+            {renderBody(false, true)}
+          </aside>
         </div>
-      </div>
-    </>
+      </>
+    );
+  }
+
+  // Tablet rail + desktop sidebar: floating card
+  return (
+    <aside
+      className={`sticky top-0 h-[100dvh] shrink-0 overflow-hidden border transition-[width] duration-300 ease-in-out ${s.card} ${
+        collapsed ? 'w-[76px]' : 'w-64'
+      }`}
+    >
+      {renderBody(collapsed, false)}
+    </aside>
   );
 };
 

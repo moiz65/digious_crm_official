@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
+import { Menu, Zap } from 'lucide-react';
 import HrSidebar from '../../components/HrSidebar';
 import MemosPage from '../../components/MemosPage';
+import { useTheme, tokens } from '../../utils/theme';
 
 const HrMemos = () => {
+  const { theme } = useTheme();
+  const T = tokens[theme];
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState('memos');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className={`flex h-screen ${T.page}`}>
       {/* Sidebar */}
-      <HrSidebar 
+      <HrSidebar
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
         activeItem={activeItem}
@@ -18,35 +22,28 @@ const HrMemos = () => {
       />
 
       {/* Main Content */}
-      <div className={`
-        flex-1 flex flex-col overflow-hidden
-        transition-all duration-300 ease-in-out
-        ${isSidebarCollapsed ? 'lg:ml-0' : 'lg:ml-0'}
-      `}>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Mobile Header */}
-        <header className="lg:hidden bg-white border-b border-gray-200 p-4">
+        <header className={`p-4 lg:hidden ${T.topbar}`}>
           <div className="flex items-center justify-between">
             <button
+              type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-2 rounded-lg bg-gray-100"
+              aria-label="Open menu"
+              aria-expanded={isMobileMenuOpen}
+              className={`rounded-lg p-2 ${T.iconBtn}`}
             >
-              <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
+              <Menu className="h-5 w-5" />
             </button>
-            
-            <div className="flex items-center">
-              <div className="w-8 h-8 bg-[#349dff] rounded-lg flex items-center justify-center mr-3">
-                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
+
+            <div className="flex items-center gap-3">
+              <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${T.endBtn}`}>
+                <Zap className="h-4 w-4" />
               </div>
-              <h1 className="text-lg font-bold bg-gradient-to-r from-[#349dff] to-[#1e87e6] bg-clip-text text-transparent">
-                Digious CRM
-              </h1>
+              <h1 className={`text-lg ${T.title}`}>Digious CRM</h1>
             </div>
 
-            <div className="w-8 h-8 bg-gradient-to-r from-[#349dff] to-[#1e87e6] rounded-full flex items-center justify-center text-white font-semibold text-sm">
+            <div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${T.endBtn}`}>
               HR
             </div>
           </div>
@@ -61,14 +58,14 @@ const HrMemos = () => {
       {/* Mobile Sidebar Overlay */}
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div 
-            className="absolute inset-0 bg-black bg-opacity-50"
+          <div
+            className="absolute inset-0 bg-black/50"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 w-64 bg-white">
-            <HrSidebar 
+          <div className={`absolute inset-y-0 left-0 w-64 ${T.page}`}>
+            <HrSidebar
               isCollapsed={false}
-              setIsCollapsed={setIsMobileMenuOpen}
+              setIsCollapsed={() => setIsMobileMenuOpen(false)}
               activeItem={activeItem}
               setActiveItem={setActiveItem}
             />
