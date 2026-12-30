@@ -136,17 +136,6 @@ const requestJson = async (url, token, signal, fallback) => {
     throw new Error(result?.message || `${fallback} (${response.status})`);
   }
   return result.data;
-const getMonitoringStatus = (employee) => {
-  const status = employee.monitoringStatus || (employee.isWorking ? "working" : "disconnected");
-  const statuses = {
-    working: { label: "Working now", className: "bg-green-50 text-green-700", dotClassName: "bg-green-500" },
-    idle: { label: "Idle", className: "bg-amber-50 text-amber-700", dotClassName: "bg-amber-500" },
-    break: { label: "On break", className: "bg-amber-50 text-amber-700", dotClassName: "bg-amber-500" },
-    "checked-out": { label: "Checked out", className: "bg-slate-100 text-slate-600", dotClassName: "bg-slate-400" },
-    paused: { label: "Paused", className: "bg-slate-100 text-slate-700", dotClassName: "bg-slate-400" },
-    disconnected: { label: "Disconnected", className: "bg-slate-100 text-slate-500", dotClassName: "bg-slate-400" },
-  };
-  return statuses[status] || statuses.disconnected;
 };
 
 // ─── Small pieces ─────────────────────────────────────────────────────────
@@ -211,23 +200,10 @@ const DesktopMonitoring = () => {
   const [toDate, setToDate] = useState(() => daysAgo(0));
   const [activeTab, setActiveTab] = useState("idle");
   const [reloadKey, setReloadKey] = useState(0);
-
-  const { token } = useAuth();
-  const activeItem = "desktop-monitor";
-  const [employees, setEmployees] = useState([]);
-  const [employeeId, setEmployeeId] = useState("");
-  const [employeeSearch, setEmployeeSearch] = useState("");
-  const [activity, setActivity] = useState(null);
-  const [activityFromDate, setActivityFromDate] = useState(getCurrentAttendanceDate);
-  const [activityToDate, setActivityToDate] = useState(getCurrentAttendanceDate);
-  const [activeActivityTab, setActiveActivityTab] = useState("idle");
   const [loadingEmployees, setLoadingEmployees] = useState(true);
   const [employeesError, setEmployeesError] = useState("");
-  // Result is tagged with the request it belongs to, so one employee's data
-  // can never be rendered under another employee's name.
   const [activityState, setActivityState] = useState({ key: "", data: null, error: "" });
-
-  const [preview, setPreview] = useState(null); // { screenshot, url, name }
+  const [preview, setPreview] = useState(null);
   const [previewLoadingId, setPreviewLoadingId] = useState(null);
   const [previewError, setPreviewError] = useState("");
   const previewRequest = useRef(null);
@@ -240,8 +216,6 @@ const DesktopMonitoring = () => {
       .filter((e) => String(e.status || "").trim().toLowerCase() === "active")
       .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""))),
     [employees],
-  const activeEmployees = employees.filter(
-    (employee) => String(employee.status || "").trim().toLowerCase() === "active",
   );
 
   const filteredEmployees = useMemo(() => {
@@ -386,9 +360,8 @@ const DesktopMonitoring = () => {
 
   const error = previewError || employeesError;
 
-  const tabClass = (tab) => `flex-1 rounded-md px-3 py-1.5 text-sm font-semibold transition ${
-    activeTab === tab ? "a-soft a-accent" : "a-muted a-hover"
-  }`;
+  const tabClass = (tab) => `flex-1 rounded-md px-3 py-1.5 text-sm font-semibold transition ${activeTab === tab ? "a-soft a-accent" : "a-muted a-hover"
+    }`;
 
   const cards = [
     { key: "all", label: "All active", color: "var(--accent)", count: activeEmployees.length },
@@ -426,335 +399,217 @@ const DesktopMonitoring = () => {
         </div>
 
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:p-6">
-    <PageLayout
-      title="Desktop Activity"
-      subtitle="Idle periods and primary display screenshots, recorded after the employee consents"
-      activeItem={activeItem}
-    >
-        <div className="space-y-6">
-          {error && (
-            <div role="alert" className="a-card flex items-center gap-3 px-4 py-3 text-sm font-medium"
-              style={{ borderColor: "var(--s-cancelled)", color: "var(--s-cancelled)" }}>
-              <AlertCircle size={18} className="flex-shrink-0" />
-              <span className="min-w-0 flex-1">{error}</span>
-              {previewError && (
-                <button onClick={() => setPreviewError("")} aria-label="Dismiss"><X size={16} /></button>
-              )}
-            </div>
-          )}
 
-          {/* Status cards double as filters */}
-          <div className="grid shrink-0 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            {cards.map((card) => (
-              <button key={card.key} type="button" aria-pressed={statusFilter === card.key}
-                onClick={() => setStatusFilter(card.key)}
-                className="a-card p-4 text-left transition"
-                style={statusFilter === card.key ? { borderColor: card.color, boxShadow: `0 0 0 1px ${card.color}` } : undefined}>
-                <span className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full" style={{ background: card.color }} />
-                  <span className="a-muted truncate text-xs font-semibold">{card.label}</span>
-                </span>
-                <span className="a-ink mt-2 block text-2xl font-extrabold">{loadingEmployees ? "–" : card.count}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="grid min-h-0 flex-1 gap-4 lg:min-h-[28rem] lg:grid-cols-[340px_minmax(0,1fr)]">
-            {/* Employee list */}
-            <section className="a-card flex min-h-0 flex-col overflow-hidden">
-              <div className="a-line border-b p-3">
-                <div className="relative">
-                  <Search className="a-faint absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
-                  <input type="search" autoComplete="off" placeholder="Search name, code or department"
-                    value={employeeSearch} onChange={(e) => setEmployeeSearch(e.target.value)}
-                    disabled={loadingEmployees} className="a-input !pl-9" aria-label="Search employees" />
-                </div>
-                <p className="a-muted mt-2 text-xs">{filteredEmployees.length} of {activeEmployees.length} employees</p>
-              </div>
-              <div className="a-track min-h-0 flex-1 overflow-y-auto">
-                {loadingEmployees ? (
-                  <div className="flex items-center justify-center gap-2 py-14">
-                    <RefreshCw className="a-accent h-5 w-5 animate-spin" />
-                    <span className="a-muted text-sm">Loading employees…</span>
-                  </div>
-                ) : filteredEmployees.length ? (
-                  <ul className="a-divide divide-y">
-                    {filteredEmployees.map((employee) => {
-                      const isSelected = String(employee.employeeId) === selectedId;
-                      return (
-                        <li key={employee.employeeId}>
-                          <button type="button" aria-pressed={isSelected}
-                            onClick={() => setEmployeeId(String(employee.employeeId))}
-                            className={`flex w-full items-center gap-3 px-3 py-3 text-left transition ${isSelected ? "a-soft" : "a-hover"}`}
-                            style={{ boxShadow: isSelected ? "inset 3px 0 0 var(--accent)" : "none" }}>
-                            <Avatar employee={employee} />
-                            <span className="min-w-0 flex-1">
-                              <span className="a-ink block truncate text-sm font-semibold">{employee.name}</span>
-                              <span className="a-muted block truncate text-xs">
-                                {[employee.employeeCode, employee.department || "No department"].filter(Boolean).join(" · ")}
-                              </span>
-                              <span className="mt-1.5 block"><StatusPill status={getMonitoringStatus(employee)} /></span>
-                            </span>
-                            <ChevronRight size={16} className="a-faint shrink-0" />
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <Empty icon={Users} title="No employees found"
-                    text={activeEmployees.length ? "Try another search or status filter." : "There are no active employees to show."} />
+          <div className="space-y-6">
+            {error && (
+              <div role="alert" className="a-card flex items-center gap-3 px-4 py-3 text-sm font-medium"
+                style={{ borderColor: "var(--s-cancelled)", color: "var(--s-cancelled)" }}>
+                <AlertCircle size={18} className="flex-shrink-0" />
+                <span className="min-w-0 flex-1">{error}</span>
+                {previewError && (
+                  <button onClick={() => setPreviewError("")} aria-label="Dismiss"><X size={16} /></button>
                 )}
               </div>
-            </section>
+            )}
 
-            {/* Detail: full-screen sheet on mobile, right pane on desktop */}
-            <section className={`a-card min-h-0 flex-col overflow-hidden ${selectedEmployee ? "fixed inset-0 z-50 flex !rounded-none lg:static lg:z-auto lg:!rounded-[14px]" : "hidden lg:flex"}`}>
-              {!selectedEmployee ? (
-                <div className="flex flex-1 items-center justify-center">
-                  <Empty icon={Monitor} title="Select an employee" text="Choose someone from the list to see their idle time and screenshots." />
+            {/* Status cards double as filters */}
+            <div className="grid shrink-0 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+              {cards.map((card) => (
+                <button key={card.key} type="button" aria-pressed={statusFilter === card.key}
+                  onClick={() => setStatusFilter(card.key)}
+                  className="a-card p-4 text-left transition"
+                  style={statusFilter === card.key ? { borderColor: card.color, boxShadow: `0 0 0 1px ${card.color}` } : undefined}>
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full" style={{ background: card.color }} />
+                    <span className="a-muted truncate text-xs font-semibold">{card.label}</span>
+                  </span>
+                  <span className="a-ink mt-2 block text-2xl font-extrabold">{loadingEmployees ? "–" : card.count}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="grid min-h-0 flex-1 gap-4 lg:min-h-[28rem] lg:grid-cols-[340px_minmax(0,1fr)]">
+              {/* Employee list */}
+              <section className="a-card flex min-h-0 flex-col overflow-hidden">
+                <div className="a-line border-b p-3">
+                  <div className="relative">
+                    <Search className="a-faint absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+                    <input type="search" autoComplete="off" placeholder="Search name, code or department"
+                      value={employeeSearch} onChange={(e) => setEmployeeSearch(e.target.value)}
+                      disabled={loadingEmployees} className="a-input !pl-9" aria-label="Search employees" />
+                  </div>
+                  <p className="a-muted mt-2 text-xs">{filteredEmployees.length} of {activeEmployees.length} employees</p>
                 </div>
-              ) : (
-                <>
-                  <div className="a-line flex items-center gap-3 border-b p-4">
-                    <Avatar employee={selectedEmployee} size="h-12 w-12" text="text-base" />
-                    <div className="min-w-0 flex-1">
-                      <h2 className="a-ink truncate text-base font-extrabold tracking-tight">{selectedEmployee.name}</h2>
-                      <p className="a-muted mt-0.5 truncate text-xs">
-                        {[selectedEmployee.employeeCode, selectedEmployee.department || "No department"].filter(Boolean).join(" · ")}
-                      </p>
+                <div className="a-track min-h-0 flex-1 overflow-y-auto">
+                  {loadingEmployees ? (
+                    <div className="flex items-center justify-center gap-2 py-14">
+                      <RefreshCw className="a-accent h-5 w-5 animate-spin" />
+                      <span className="a-muted text-sm">Loading employees…</span>
                     </div>
-                    <span className="hidden sm:block"><StatusPill status={getMonitoringStatus(selectedEmployee)} /></span>
-                    <button type="button" className="a-btn !p-2" onClick={() => setReloadKey((k) => k + 1)}
-                      disabled={loadingActivity || !validRange} aria-label="Refresh activity">
-                      <RefreshCw size={16} className={loadingActivity ? "animate-spin" : ""} />
-                    </button>
-                    <button type="button" className="a-btn !p-2" onClick={() => setEmployeeId("")} aria-label="Close details">
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  <div className="a-line a-surface2 flex flex-wrap items-end gap-3 border-b p-4">
-                    <div className="flex flex-wrap gap-1.5">
-                      {PRESETS.map((p) => {
-                        const on = fromDate === daysAgo(p.from) && toDate === daysAgo(p.to);
+                  ) : filteredEmployees.length ? (
+                    <ul className="a-divide divide-y">
+                      {filteredEmployees.map((employee) => {
+                        const isSelected = String(employee.employeeId) === selectedId;
                         return (
-                          <button key={p.label} type="button" aria-pressed={on}
-                            onClick={() => { setFromDate(daysAgo(p.from)); setToDate(daysAgo(p.to)); }}
-                            className={`a-btn !px-3 !py-1.5 !text-xs ${on ? "a-btn-primary" : ""}`}>
-                            {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:w-auto">
-                      <label className="min-w-0">
-                        <span className="a-muted mb-1 block text-[11px] font-semibold">From</span>
-                        <input type="date" value={fromDate} max={toDate || daysAgo(0)}
-                          onChange={(e) => setFromDate(e.target.value)} className="a-input min-w-0 !px-2 !py-1.5 !text-xs" />
-                      </label>
-                      <label className="min-w-0">
-                        <span className="a-muted mb-1 block text-[11px] font-semibold">To</span>
-                        <input type="date" value={toDate} min={fromDate || undefined} max={daysAgo(0)}
-                          onChange={(e) => setToDate(e.target.value)} className="a-input min-w-0 !px-2 !py-1.5 !text-xs" />
-                      </label>
-                    </div>
-                  </div>
-
-                  <div role="tablist" aria-label="Employee activity" className="a-line flex gap-1 border-b p-2">
-                    <button type="button" role="tab" aria-selected={activeTab === "idle"} onClick={() => setActiveTab("idle")} className={tabClass("idle")}>
-                      <span className="inline-flex items-center gap-1.5"><Clock size={14} /> Idle time{activity ? ` (${idleEvents.length})` : ""}</span>
-                    </button>
-                    <button type="button" role="tab" aria-selected={activeTab === "screenshots"} onClick={() => setActiveTab("screenshots")} className={tabClass("screenshots")}>
-                      <span className="inline-flex items-center gap-1.5"><ImageIcon size={14} /> Screenshots{activity ? ` (${screenshots.length})` : ""}</span>
-                    </button>
-                  </div>
-
-                  <div role="tabpanel" className="a-track min-h-0 flex-1 overflow-y-auto p-4">
-                    {previewError && <p className="mb-3 text-xs font-semibold lg:hidden" style={{ color: "var(--s-cancelled)" }}>{previewError}</p>}
-                    {!validRange ? (
-                      <Empty icon={AlertCircle} title="Invalid date range" text="Select a start date on or before the end date." />
-                    ) : loadingActivity ? (
-                      <div className="flex items-center justify-center gap-2 py-14">
-                        <RefreshCw className="a-accent h-5 w-5 animate-spin" />
-                        <span className="a-muted text-sm">Loading activity…</span>
-                      </div>
-                    ) : activityError ? (
-                      <div>
-                        <Empty icon={AlertCircle} title="Couldn't load activity" text={activityError} />
-                        <div className="text-center">
-                          <button type="button" className="a-btn" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
-                    <div className="space-y-5 p-5">
-                      <section aria-label="Employee information">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                          Employee details
-                        </h4>
-                        <dl className="mt-3 space-y-3 text-sm">
-                          <div className="flex justify-between gap-3">
-                            <dt className="text-slate-500">Department</dt>
-                            <dd className="text-right font-medium text-slate-800">
-                              {selectedEmployee.department || "Not specified"}
-                            </dd>
-                          </div>
-                          <div className="flex justify-between gap-3">
-                            <dt className="text-slate-500">Employment status</dt>
-                            <dd className="font-medium text-slate-800">{selectedEmployee.status || "Active"}</dd>
-                          </div>
-                        </dl>
-                      </section>
-
-                      <section aria-label="Activity date filter">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                          Attendance date range
-                        </h4>
-                        <div className="mt-3 grid grid-cols-2 gap-3">
-                          <label className="min-w-0">
-                            <span className="mb-1 block text-xs font-medium text-slate-600">From</span>
-                            <input
-                              type="date"
-                              value={activityFromDate}
-                              max={activityToDate || undefined}
-                              onChange={(event) => {
-                                setActivity(null);
-                                setActivityFromDate(event.target.value);
-                              }}
-                              className="w-full min-w-0 rounded-lg border border-slate-200 px-2 py-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-                            />
-                          </label>
-                          <label className="min-w-0">
-                            <span className="mb-1 block text-xs font-medium text-slate-600">To</span>
-                            <input
-                              type="date"
-                              value={activityToDate}
-                              min={activityFromDate || undefined}
-                              onChange={(event) => {
-                                setActivity(null);
-                                setActivityToDate(event.target.value);
-                              }}
-                              className="w-full min-w-0 rounded-lg border border-slate-200 px-2 py-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    ) : activeTab === "idle" ? (
-                      <>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--s-on_hold) 12%, transparent)" }}>
-                            <p className="a-muted text-xs font-semibold">Total idle time</p>
-                            <p className="mt-1 text-3xl font-extrabold" style={{ color: "var(--s-on_hold)" }}>{formatDuration(activity?.totalIdleSeconds)}</p>
-
-                      <section
-                        id="employee-activity-panel"
-                        role="tabpanel"
-                        aria-labelledby={activeActivityTab === "idle" ? "idle-activity-tab" : "screenshots-activity-tab"}
-                        className="min-h-32"
-                      >
-                        {!validActivityDateRange ? (
-                          <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
-                            Choose a valid date range to view activity.
-                          </p>
-                        ) : loadingActivity ? (
-                          <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
-                            Loading {activeActivityTab === "idle" ? "idle activity" : "screenshots"}...
-                          </p>
-                        ) : activeActivityTab === "idle" ? (
-                          <div className="space-y-3">
-                            <div className="rounded-xl bg-amber-50 p-4">
-                              <p className="text-xs font-medium text-amber-700">
-                                Unproductive hours in range
-                              </p>
-                              <p className="mt-1 text-2xl font-bold text-amber-900">
-                                {formatDuration(activity?.totalInactivitySeconds)}
-                              </p>
-                              <p className="mt-1 text-xs text-amber-700">
-                                Desktop idle: {formatDuration(activity?.totalIdleSeconds)}
-                                {" · "}
-                                Break duration: {formatDuration(activity?.breakDurationSeconds)}
-                              </p>
-                              <p className="mt-1 text-xs text-amber-700">
-                                {idleEvents.length} idle {idleEvents.length === 1 ? "period" : "periods"}
-                              </p>
-                            </div>
-                            <div className="rounded-xl bg-green-50 p-4">
-                              <p className="text-xs font-medium text-green-700">
-                                Productive hours in range
-                              </p>
-                              <p className="mt-1 text-2xl font-bold text-green-900">
-                                {formatDuration(activity?.productiveSeconds)}
-                              </p>
-                              <p className="mt-1 text-xs text-green-700">
-                                Working time minus breaks and desktop idle
-                              </p>
-                            </div>
-                            <h4 className="mt-5 text-xs font-bold uppercase tracking-wider text-slate-400">
-                              Idle periods
-                            </h4>
-                            {idleEvents.length ? (
-                              <div className="mt-2 divide-y divide-slate-100">
-                                {idleEvents.map((event) => (
-                                  <div key={event.id} className="flex items-center justify-between gap-3 py-2.5">
-                                    <p className="min-w-0 truncate text-xs text-slate-600">
-                                      {formatDate(event.occurredAt)}
-                                    </p>
-                                    <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                                      {formatDuration(event.idleSeconds)}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
-                                No idle periods recorded for this date range.
-                              </p>
-                            )}
-                          </div>
-                          <div className="a-surface2 rounded-xl p-4">
-                            <p className="a-muted text-xs font-semibold">Idle periods</p>
-                            <p className="a-ink mt-1 text-3xl font-extrabold">{idleEvents.length}</p>
-                          </div>
-                        </div>
-                        {idleEvents.length ? (
-                          <ul className="a-line a-divide mt-4 divide-y rounded-xl border">
-                            {idleEvents.map((event) => (
-                              <li key={event.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                                <p className="a-ink min-w-0 truncate text-sm font-medium">{formatDate(event.occurredAt)}</p>
-                                <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
-                                  style={{ color: "var(--s-on_hold)", background: "color-mix(in srgb, var(--s-on_hold) 14%, transparent)" }}>
-                                  {formatDuration(event.idleSeconds)}
+                          <li key={employee.employeeId}>
+                            <button type="button" aria-pressed={isSelected}
+                              onClick={() => setEmployeeId(String(employee.employeeId))}
+                              className={`flex w-full items-center gap-3 px-3 py-3 text-left transition ${isSelected ? "a-soft" : "a-hover"}`}
+                              style={{ boxShadow: isSelected ? "inset 3px 0 0 var(--accent)" : "none" }}>
+                              <Avatar employee={employee} />
+                              <span className="min-w-0 flex-1">
+                                <span className="a-ink block truncate text-sm font-semibold">{employee.name}</span>
+                                <span className="a-muted block truncate text-xs">
+                                  {[employee.employeeCode, employee.department || "No department"].filter(Boolean).join(" · ")}
                                 </span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <Empty icon={Clock} title="No idle periods" text="Nothing was recorded in this date range." />
-                        )}
-                      </>
-                    ) : screenshots.length ? (
-                      <ul className="a-line a-divide divide-y rounded-xl border">
-                        {screenshots.map((screenshot) => (
-                          <li key={screenshot.id} className="flex items-center gap-3 px-3 py-3">
-                            <span className="a-soft a-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"><ImageIcon size={18} /></span>
-                            <div className="min-w-0 flex-1">
-                              <p className="a-ink truncate text-sm font-semibold">{formatDate(screenshot.capturedAt)}</p>
-                              <p className="a-muted mt-0.5 text-xs">{formatSize(screenshot.fileSize)}</p>
-                            </div>
-                            <button type="button" disabled={previewLoadingId === screenshot.id}
-                              onClick={() => openScreenshot(screenshot, selectedEmployee.name)}
-                              className="a-btn a-btn-primary shrink-0 !px-3 !py-1.5 !text-xs">
-                              {previewLoadingId === screenshot.id
-                                ? <><RefreshCw size={13} className="animate-spin" /> Loading</>
-                                : <><Eye size={13} /> View</>}
+                                <span className="mt-1.5 block"><StatusPill status={getMonitoringStatus(employee)} /></span>
+                              </span>
+                              <ChevronRight size={16} className="a-faint shrink-0" />
                             </button>
                           </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <Empty icon={ImageIcon} title="No screenshots" text="Nothing was captured in this date range." />
-                    )}
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <Empty icon={Users} title="No employees found"
+                      text={activeEmployees.length ? "Try another search or status filter." : "There are no active employees to show."} />
+                  )}
+                </div>
+              </section>
+
+              {/* Detail: full-screen sheet on mobile, right pane on desktop */}
+              <section className={`a-card min-h-0 flex-col overflow-hidden ${selectedEmployee ? "fixed inset-0 z-50 flex !rounded-none lg:static lg:z-auto lg:!rounded-[14px]" : "hidden lg:flex"}`}>
+                {!selectedEmployee ? (
+                  <div className="flex flex-1 items-center justify-center">
+                    <Empty icon={Monitor} title="Select an employee" text="Choose someone from the list to see their idle time and screenshots." />
                   </div>
-                </>
-              )}
-            </section>
+                ) : (
+                  <>
+                    <div className="a-line flex items-center gap-3 border-b p-4">
+                      <Avatar employee={selectedEmployee} size="h-12 w-12" text="text-base" />
+                      <div className="min-w-0 flex-1">
+                        <h2 className="a-ink truncate text-base font-extrabold tracking-tight">{selectedEmployee.name}</h2>
+                        <p className="a-muted mt-0.5 truncate text-xs">
+                          {[selectedEmployee.employeeCode, selectedEmployee.department || "No department"].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <span className="hidden sm:block"><StatusPill status={getMonitoringStatus(selectedEmployee)} /></span>
+                      <button type="button" className="a-btn !p-2" onClick={() => setReloadKey((k) => k + 1)}
+                        disabled={loadingActivity || !validRange} aria-label="Refresh activity">
+                        <RefreshCw size={16} className={loadingActivity ? "animate-spin" : ""} />
+                      </button>
+                      <button type="button" className="a-btn !p-2" onClick={() => setEmployeeId("")} aria-label="Close details">
+                        <X size={16} />
+                      </button>
+                    </div>
+
+                    <div className="a-line a-surface2 flex flex-wrap items-end gap-3 border-b p-4">
+                      <div className="flex flex-wrap gap-1.5">
+                        {PRESETS.map((p) => {
+                          const on = fromDate === daysAgo(p.from) && toDate === daysAgo(p.to);
+                          return (
+                            <button key={p.label} type="button" aria-pressed={on}
+                              onClick={() => { setFromDate(daysAgo(p.from)); setToDate(daysAgo(p.to)); }}
+                              className={`a-btn !px-3 !py-1.5 !text-xs ${on ? "a-btn-primary" : ""}`}>
+                              {p.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:w-auto">
+                        <label className="min-w-0">
+                          <span className="a-muted mb-1 block text-[11px] font-semibold">From</span>
+                          <input type="date" value={fromDate} max={toDate || daysAgo(0)}
+                            onChange={(e) => setFromDate(e.target.value)} className="a-input min-w-0 !px-2 !py-1.5 !text-xs" />
+                        </label>
+                        <label className="min-w-0">
+                          <span className="a-muted mb-1 block text-[11px] font-semibold">To</span>
+                          <input type="date" value={toDate} min={fromDate || undefined} max={daysAgo(0)}
+                            onChange={(e) => setToDate(e.target.value)} className="a-input min-w-0 !px-2 !py-1.5 !text-xs" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div role="tablist" aria-label="Employee activity" className="a-line flex gap-1 border-b p-2">
+                      <button type="button" role="tab" aria-selected={activeTab === "idle"} onClick={() => setActiveTab("idle")} className={tabClass("idle")}>
+                        <span className="inline-flex items-center gap-1.5"><Clock size={14} /> Idle time{activity ? ` (${idleEvents.length})` : ""}</span>
+                      </button>
+                      <button type="button" role="tab" aria-selected={activeTab === "screenshots"} onClick={() => setActiveTab("screenshots")} className={tabClass("screenshots")}>
+                        <span className="inline-flex items-center gap-1.5"><ImageIcon size={14} /> Screenshots{activity ? ` (${screenshots.length})` : ""}</span>
+                      </button>
+                    </div>
+
+                    <div role="tabpanel" className="a-track min-h-0 flex-1 overflow-y-auto p-4">
+                      {previewError && <p className="mb-3 text-xs font-semibold lg:hidden" style={{ color: "var(--s-cancelled)" }}>{previewError}</p>}
+                      {!validRange ? (
+                        <Empty icon={AlertCircle} title="Invalid date range" text="Select a start date on or before the end date." />
+                      ) : loadingActivity ? (
+                        <div className="flex items-center justify-center gap-2 py-14">
+                          <RefreshCw className="a-accent h-5 w-5 animate-spin" />
+                          <span className="a-muted text-sm">Loading activity…</span>
+                        </div>
+                      ) : activityError ? (
+                        <div>
+                          <Empty icon={AlertCircle} title="Couldn't load activity" text={activityError} />
+                          <div className="text-center">
+                            <button type="button" className="a-btn" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
+                          </div>
+                        </div>
+                      ) : activeTab === "idle" ? (
+                        <>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--s-on_hold) 12%, transparent)" }}>
+                              <p className="a-muted text-xs font-semibold">Total idle time</p>
+                              <p className="mt-1 text-3xl font-extrabold" style={{ color: "var(--s-on_hold)" }}>{formatDuration(activity?.totalIdleSeconds)}</p>
+                            </div>
+                            <div className="a-surface2 rounded-xl p-4">
+                              <p className="a-muted text-xs font-semibold">Idle periods</p>
+                              <p className="a-ink mt-1 text-3xl font-extrabold">{idleEvents.length}</p>
+                            </div>
+                          </div>
+                          {idleEvents.length ? (
+                            <ul className="a-line a-divide mt-4 divide-y rounded-xl border">
+                              {idleEvents.map((event) => (
+                                <li key={event.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                                  <p className="a-ink min-w-0 truncate text-sm font-medium">{formatDate(event.occurredAt)}</p>
+                                  <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
+                                    style={{ color: "var(--s-on_hold)", background: "color-mix(in srgb, var(--s-on_hold) 14%, transparent)" }}>
+                                    {formatDuration(event.idleSeconds)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <Empty icon={Clock} title="No idle periods" text="Nothing was recorded in this date range." />
+                          )}
+                        </>
+                      ) : screenshots.length ? (
+                        <ul className="a-line a-divide divide-y rounded-xl border">
+                          {screenshots.map((screenshot) => (
+                            <li key={screenshot.id} className="flex items-center gap-3 px-3 py-3">
+                              <span className="a-soft a-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"><ImageIcon size={18} /></span>
+                              <div className="min-w-0 flex-1">
+                                <p className="a-ink truncate text-sm font-semibold">{formatDate(screenshot.capturedAt)}</p>
+                                <p className="a-muted mt-0.5 text-xs">{formatSize(screenshot.fileSize)}</p>
+                              </div>
+                              <button type="button" disabled={previewLoadingId === screenshot.id}
+                                onClick={() => openScreenshot(screenshot, selectedEmployee.name)}
+                                className="a-btn a-btn-primary shrink-0 !px-3 !py-1.5 !text-xs">
+                                {previewLoadingId === screenshot.id
+                                  ? <><RefreshCw size={13} className="animate-spin" /> Loading</>
+                                  : <><Eye size={13} /> View</>}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <Empty icon={ImageIcon} title="No screenshots" text="Nothing was captured in this date range." />
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            </div>
           </div>
         </main>
       </div>
@@ -775,28 +630,6 @@ const DesktopMonitoring = () => {
               <button type="button" className="a-btn !p-2" aria-label="Previous screenshot"
                 disabled={previewIndex <= 0 || previewLoadingId !== null} onClick={() => stepPreview(-1)}>
                 <ChevronLeft size={16} />
-        </div>
-
-      {previewUrl && preview && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Screenshot preview"
-          className="fixed inset-0 z-[11000] flex items-center justify-center bg-slate-950/80 p-4"
-          onClick={() => { setPreview(null); setPreviewUrl(""); }}
-        >
-          <div
-            className="max-h-full max-w-6xl rounded-xl bg-white p-4 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-3 flex items-center justify-between gap-4">
-              <p className="text-sm font-medium text-slate-700">{formatDate(preview.capturedAt)}</p>
-              <button
-                type="button"
-                onClick={() => { setPreview(null); setPreviewUrl(""); }}
-                className="rounded-lg px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                Close
               </button>
               <button type="button" className="a-btn !p-2" aria-label="Next screenshot"
                 disabled={previewIndex < 0 || previewIndex >= screenshots.length - 1 || previewLoadingId !== null} onClick={() => stepPreview(1)}>
@@ -813,7 +646,7 @@ const DesktopMonitoring = () => {
           </div>
         </div>
       )}
-    </PageLayout>
+    </div>
   );
 };
 

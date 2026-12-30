@@ -63,7 +63,6 @@ const usePageTheme = () => {
   return { ...tokens[theme], ...pageExt[theme] };
 };
 
-const DEPARTMENT_OPTIONS = [
 const FALLBACK_DEPARTMENTS = [
   "HR",
   "Sales",

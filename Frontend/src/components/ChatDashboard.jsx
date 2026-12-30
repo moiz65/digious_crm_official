@@ -1,5 +1,5 @@
 // src/components/Chat/ChatDashboard.jsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useChat } from '../context/ChatContext';
 import ChatSidebar from './ChatSidebar';
 import ChatWindow from './ChatWindow';
@@ -7,6 +7,7 @@ import { MessageCircle, X, Minus, Sun, Moon } from 'lucide-react';
 import { useTheme, tokens } from '../utils/theme';
 
 const ChatDashboard = () => {
+    const [conversations, setConversations] = useState([]);
     const { currentChat, selectChat, unreadCount, clearCurrentChat } = useChat();
     const { theme, isDark, toggle } = useTheme();
     const t = tokens[theme];

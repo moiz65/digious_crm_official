@@ -69,7 +69,7 @@ const HRMyAttendance = () => {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [currentPage, setCurrentPage] = useState(1);
-  
+
   const [pendingCheckout, setPendingCheckout] = useState(null);
   const [isOverlapWindow, setIsOverlapWindow] = useState(false);
 
@@ -411,13 +411,16 @@ const HRMyAttendance = () => {
     try {
       const token = localStorage.getItem("token");
       const response = await fetch(endpoints.attendance.checkIn, {
-        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ employee_id: getEmployeeId(), email: user?.email, name: user?.name, device_info: "Web Browser" }),
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employee_id: getEmployeeId(),
+          email: user?.email,
+          name: user?.name,
+          device_info: "Web Browser",
+        }),
       });
       const data = await response.json();
-      if (data.success) { setIsCheckedIn(true); await fetchTodayAttendance(); await fetchPendingCheckout(); await fetchMonthlyAttendance(); }
-      else toast.error(data.message || "Check-in failed");
-    } catch (error) { toast.error("Failed to check in"); }
       if (data.success) {
         console.log("[SUCCESS] Check-in successful:", data);
         setIsCheckedIn(true);
@@ -446,13 +449,11 @@ const HRMyAttendance = () => {
     try {
       const token = localStorage.getItem("token");
       const response = await fetch(endpoints.attendance.checkOut, {
-        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ employee_id: getEmployeeId() }),
       });
       const data = await response.json();
-      if (data.success) { toast.success("Checked out"); setIsCheckedIn(false); await fetchTodayAttendance(); await fetchPendingCheckout(); await fetchMonthlyAttendance(); }
-      else toast.error(data.message || "Check-out failed");
-    } catch (error) { toast.error("Failed to check out"); }
       if (data.success) {
         console.log("[SUCCESS] Check-out successful:", data);
         toast.success("Checked out successfully");
@@ -475,13 +476,15 @@ const HRMyAttendance = () => {
     try {
       const token = localStorage.getItem("token");
       const response = await fetch(endpoints.attendance.breakStart, {
-        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ employee_id: getEmployeeId(), break_type: breakType, reason: `${breakType} break` }),
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employee_id: getEmployeeId(),
+          break_type: breakType,
+          reason: `${breakType} break`,
+        }),
       });
       const data = await response.json();
-      if (data.success) fetchActiveBreaks();
-      else toast.error(data.message || "Failed to start break");
-    } catch (error) { toast.error("Failed to start break"); }
       if (data.success) {
         emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_STARTED);
         fetchActiveBreaks();
@@ -503,13 +506,15 @@ const HRMyAttendance = () => {
       const durationSeconds = breakTimers[breakId] ?? getBreakElapsedSeconds(breakRecord);
       const duration = Math.max(0, Math.floor(durationSeconds / 60));
       const response = await fetch(endpoints.attendance.breakEnd, {
-        method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ employee_id: employeeId, break_type: breakRecord.break_type, break_duration_minutes: duration }),
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employee_id: employeeId,
+          break_type: breakRecord.break_type,
+          break_duration_minutes: duration,
+        }),
       });
       const data = await response.json();
-      if (data.success) { fetchActiveBreaks(); fetchTodayAttendance(); }
-      else toast.error(data.message || "Failed to end break");
-    } catch (error) { toast.error("Failed to end break"); }
       if (data.success) {
         emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_ENDED);
         fetchActiveBreaks();
@@ -858,7 +863,7 @@ const HRMyAttendance = () => {
   const stats = getMonthlyStats();
   const monthData = getMonthlyData();
   const monthLabel = new Date(selectedYear, selectedMonth - 1).toLocaleDateString("en-US", { month: "long" });
-  
+
   const stripDays = [...monthData].sort((a, b) => a.date - b.date).map((d) => {
     const dt = new Date(selectedYear, selectedMonth - 1, d.date);
     const isFuture = dt > new Date() && dt.toDateString() !== new Date().toDateString();
@@ -878,7 +883,7 @@ const HRMyAttendance = () => {
 
   const elapsedWorkingDays = stripDays.filter((d) => !["hol", "wk", "future", "pending"].includes(d.tone)).length;
   const attendanceRate = elapsedWorkingDays > 0 ? Math.min(100, Math.round((stats.workDays / elapsedWorkingDays) * 100)) : 0;
-  
+
   const pillFor = (record) => {
     if (record.is_company_holiday) return { cls: "hol", text: "Paid Leave" };
     if (record.is_weekend) return { cls: "wk", text: "Weekend" };
@@ -909,11 +914,11 @@ const HRMyAttendance = () => {
   ];
 
   const goPrevMonth = () => {
-    if (selectedMonth === 1) { setSelectedMonth(12); setSelectedYear(selectedYear - 1); } 
+    if (selectedMonth === 1) { setSelectedMonth(12); setSelectedYear(selectedYear - 1); }
     else { setSelectedMonth(selectedMonth - 1); }
   };
   const goNextMonth = () => {
-    if (selectedMonth === 12) { setSelectedMonth(1); setSelectedYear(selectedYear + 1); } 
+    if (selectedMonth === 12) { setSelectedMonth(1); setSelectedYear(selectedYear + 1); }
     else { setSelectedMonth(selectedMonth + 1); }
   };
 
@@ -958,10 +963,10 @@ const HRMyAttendance = () => {
         {/* MAIN CONTENT: BENTO GRID */}
         <main className={`flex-1 overflow-y-auto p-4 md:p-6 ${t.page}`}>
           <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-6 lg:grid-cols-12">
-            
+
             {/* LEFT COLUMN */}
             <div className="flex flex-col gap-6 lg:col-span-4 xl:col-span-3">
-              
+
               {/* HERO: Month Navigator */}
               <section className={`p-5 rounded-2xl border ${t.card}`}>
                 <p className={`text-[11px] uppercase tracking-widest font-bold ${t.faint}`}>Attendance Records</p>
@@ -1028,7 +1033,7 @@ const HRMyAttendance = () => {
 
             {/* RIGHT COLUMN */}
             <div className="flex flex-col gap-6 lg:col-span-8 xl:col-span-9">
-              
+
               {/* FILTERS */}
               <section className={`p-3 rounded-2xl border flex flex-wrap items-center gap-2 ${t.card}`}>
                 <span className={`text-[11px] uppercase tracking-widest font-bold mr-2 ${t.faint}`}>Filter</span>
@@ -1071,7 +1076,7 @@ const HRMyAttendance = () => {
                         let filteredRecords = monthData;
                         if (statusFilter !== "All Status") filteredRecords = monthData.filter((r) => r.status === statusFilter);
                         if (filteredRecords.length === 0) return (<tr><td colSpan="9" className={`text-center py-12 text-sm ${t.muted}`}>No records found</td></tr>);
-                        
+
                         const startIndex = (currentPage - 1) * RECORDS_PER_PAGE;
                         const paginatedRecords = filteredRecords.slice(startIndex, startIndex + RECORDS_PER_PAGE);
 

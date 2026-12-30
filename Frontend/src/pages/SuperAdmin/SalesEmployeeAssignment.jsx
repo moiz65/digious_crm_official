@@ -10,7 +10,6 @@ import Sidebar from '../../components/Sidebar';
 import { useTheme } from '../../utils/theme';
 import { DashboardHeader } from '../../components/DashboardComponents';
 import toast from 'react-hot-toast';
-import PageLayout from '../../components/PageLayout';
 
 // Dark styles use [.dark_&]: so they follow the <html class="dark"> set by utils/theme,
 // with no darkMode setting needed in the Tailwind config.
@@ -197,6 +196,37 @@ const SalesEmployeeAssignment = () => {
     }
   };
 
+  const filterTabs = [
+    { key: 'all', label: 'All', count: employees.length },
+    { key: 'assigned', label: 'Assigned', count: assignedCount },
+    { key: 'unassigned', label: 'Unassigned', count: unassignedCount },
+  ];
+
+  const overlays = (
+    <>
+      {assignTargets && (
+        <AssignModal
+          employees={employees.filter((e) => assignTargets.includes(e.employee_id))}
+          tiers={tiers}
+          submitting={submitting}
+          onSubmit={handleAssignSubmit}
+          onClose={() => !submitting && setAssignTargets(null)}
+        />
+      )}
+
+      {removeTarget && (
+        <ConfirmDialog
+          title="Remove from tier?"
+          message={`${removeTarget.employee_name} will no longer have a tier (${removeTarget.tier_name || 'current tier'}) and will move to Unassigned.`}
+          confirmLabel="Remove from tier"
+          submitting={submitting}
+          onConfirm={handleRemoveConfirm}
+          onClose={() => !submitting && setRemoveTarget(null)}
+        />
+      )}
+    </>
+  );
+
   /* ── render ── */
 
   // `dark` scopes dark mode to this page; colorScheme themes native controls.
@@ -251,64 +281,6 @@ const SalesEmployeeAssignment = () => {
       </div>
     );
   }
-  if (loading) {
-    return (
-      <PageLayout title="Sales Employee Assignments" subtitle="Assign tiers to Sales department employees" activeItem="sales-employees">
-        <div className="flex items-center justify-center h-64"><Loader className="w-8 h-8 animate-spin text-blue-500" /></div>
-      </PageLayout>
-    );
-  }
-
-  return (
-    <PageLayout
-      title="Sales Employee Assignments"
-      subtitle="Assign tiers to Sales department employees"
-      activeItem="sales-employees"
-      actions={
-        <>
-          <button
-            onClick={handleBulkAssign}
-            disabled={selectedEmployees.length === 0}
-            className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all disabled:opacity-50"
-          >
-            <UserPlus className="w-5 h-5" />
-            Assign Tier ({selectedEmployees.length})
-          </button>
-        </>
-      }
-    >
-
-  const filterTabs = [
-    { key: 'all', label: 'All', count: employees.length },
-    { key: 'assigned', label: 'Assigned', count: assignedCount },
-    { key: 'unassigned', label: 'Unassigned', count: unassignedCount },
-  ];
-
-  const overlays = (
-    <>
-      {assignTargets && (
-        <AssignModal
-          employees={employees.filter((e) => assignTargets.includes(e.employee_id))}
-          tiers={tiers}
-          submitting={submitting}
-          onSubmit={handleAssignSubmit}
-          onClose={() => !submitting && setAssignTargets(null)}
-        />
-      )}
-
-      {removeTarget && (
-        <ConfirmDialog
-          title="Remove from tier?"
-          message={`${removeTarget.employee_name} will no longer have a tier (${removeTarget.tier_name || 'current tier'}) and will move to Unassigned.`}
-          confirmLabel="Remove from tier"
-          submitting={submitting}
-          onConfirm={handleRemoveConfirm}
-          onClose={() => !submitting && setRemoveTarget(null)}
-        />
-      )}
-    </>
-  );
-
   return shell(
     <>
       {/* Slim toolbar: refresh + assign all unassigned */}
@@ -622,9 +594,11 @@ const Stat = ({ label, value, icon: Icon, tone, className = '' }) => (
 
 const IndeterminateCheckbox = ({ checked, indeterminate, onChange, label }) => {
   const ref = useRef(null);
+
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = Boolean(indeterminate);
   }, [indeterminate]);
+
   return (
     <input
       ref={ref}
@@ -634,24 +608,6 @@ const IndeterminateCheckbox = ({ checked, indeterminate, onChange, label }) => {
       aria-label={label}
       className={checkboxCls}
     />
-        {/* Assign Modal */}
-        {showAssignModal && (
-          <AssignModal
-            employees={salesEmployees.filter(e => selectedEmployees.includes(e.employee_id))}
-            tiers={tiers}
-            selectedTier={selectedTier}
-            setSelectedTier={setSelectedTier}
-            joinedDate={joinedDate}
-            setJoinedDate={setJoinedDate}
-            onSubmit={handleAssignSubmit}
-            onClose={() => {
-              setShowAssignModal(false);
-              setSelectedEmployees([]);
-              setSelectedTier('');
-            }}
-          />
-        )}
-    </PageLayout>
   );
 };
 

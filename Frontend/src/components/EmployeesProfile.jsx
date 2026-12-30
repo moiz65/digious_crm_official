@@ -40,6 +40,7 @@ import { endpoints } from "../config/api";
 import { useTheme, tokens } from "../utils/theme";
 import Employee_onboarding_compo from "../components/Employee_onboarding_compo";
 import { DashboardHeader } from "../components/DashboardComponents";
+import { useOrgNames } from "../hooks/useOrgNames";
 
 /* ------------------------------------------------------------------ */
 /* Constants & helpers                                                 */
@@ -92,17 +93,7 @@ const fetchJson = async (url, opts) => {
     throw new Error(data?.message || `Request failed (${res.status})`);
   }
   return data ?? {};
-// import {
-//   Phone,
-//   Copy,
-//   Edit,
-//   RefreshCw,
-//   Trash2,
-//   DollarSign,
-//   X,
-// } from "lucide-react";
-import { useCallback } from "react";
-import { useOrgNames } from '../hooks/useOrgNames';
+};
 
 // Utility function to format sales amounts (thousands/millions)
 const formatSalesAmount = (val) => {
@@ -1462,16 +1453,6 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
         headers: authHeaders(),
         body: JSON.stringify(payload),
       });
-      const response = await fetch(
-        `${endpoints.employees.base}/${employee.id}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` },
-          body: JSON.stringify(updatedEmployee),
-        }
-      );
-
-      const data = await response.json();
 
       if (data.success) {
         toast.success("Employee details updated");
@@ -1494,63 +1475,6 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
     { id: "resources", label: "Resources" },
     ...(isSales ? [{ id: "salesTarget", label: "Sales Target" }] : []),
   ];
-  // ═══════════════════════════════════════════════════════════
-  // ALLOWANCES HANDLERS
-  // ═══════════════════════════════════════════════════════════
-  const handleAddAllowance = () => {
-    setFormData((prev) => ({
-      ...prev,
-      allowances: [
-        ...prev.allowances,
-        { allowance_name: "", allowance_amount: 0 },
-      ],
-    }));
-  };
-
-  const handleRemoveAllowance = (index) => {
-    setFormData((prev) => ({
-      ...prev,
-      allowances: prev.allowances.filter((_, i) => i !== index),
-    }));
-  };
-
-  const handleAllowanceChange = (index, field, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      allowances: prev.allowances.map((allowance, i) =>
-        i === index ? { ...allowance, [field]: value } : allowance
-      ),
-    }));
-  };
-
-  // ═══════════════════════════════════════════════════════════
-  // RESOURCES HANDLERS
-  // ═══════════════════════════════════════════════════════════
-  const handleAddResource = () => {
-    setFormData((prev) => ({
-      ...prev,
-      resources: [
-        ...prev.resources,
-        { resource_name: "", resource_serial: "" },
-      ],
-    }));
-  };
-
-  const handleRemoveResource = (index) => {
-    setFormData((prev) => ({
-      ...prev,
-      resources: prev.resources.filter((_, i) => i !== index),
-    }));
-  };
-
-  const handleResourceChange = (index, field, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      resources: prev.resources.map((resource, i) =>
-        i === index ? { ...resource, [field]: value } : resource
-      ),
-    }));
-  };
 
   // ═══════════════════════════════════════════════════════════
   // CONSTANTS

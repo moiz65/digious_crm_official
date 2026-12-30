@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Eye, EyeOff, Sun, Moon, Loader2, AlertCircle, Check, Circle,
   Shield, Users, BarChart3, Briefcase, Code2, Palette
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { endpoints } from '../config/api';
 import DforDigious from '../../src/DforDigious.png';
 
 /* ---------- Theme: same behaviour and storage key as the login page ---------- */
@@ -124,7 +124,6 @@ const Field = ({ name, label, error, hint, children }) => (
     {!error && hint && <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{hint}</p>}
   </div>
 );
-import { endpoints } from '../config/api';
 
 const DEFAULT_ALLOWED_DOMAINS = ['digioussolutions.com', 'digious.com'];
 
@@ -411,80 +410,6 @@ const SignUpPage = () => {
               'Use your official Digious Solutions email address.'
             )}
           </>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label htmlFor="firstName" className="block text-sm font-medium text-gray-700">
-                  First Name *
-                </label>
-                <input
-                  id="firstName"
-                  name="firstName"
-                  type="text"
-                  value={formData.firstName}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 ${
-                    errors.firstName 
-                      ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                      : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                  }`}
-                  placeholder="Enter your first name"
-                />
-                {errors.firstName && (
-                  <p className="text-sm text-red-600 animate-shake">{errors.firstName}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="lastName" className="block text-sm font-medium text-gray-700">
-                  Last Name *
-                </label>
-                <input
-                  id="lastName"
-                  name="lastName"
-                  type="text"
-                  value={formData.lastName}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 ${
-                    errors.lastName 
-                      ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                      : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                  }`}
-                  placeholder="Enter your last name"
-                />
-                {errors.lastName && (
-                  <p className="text-sm text-red-600 animate-shake">{errors.lastName}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                Work Email *
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 ${
-                  errors.email 
-                    ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                    : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                }`}
-                placeholder={`your.name@${allowedDomains[0] || 'digious.com'}`}
-              />
-              {errors.email ? (
-                <p className="text-sm text-red-600 animate-shake">{errors.email}</p>
-              ) : (
-                <p className="text-xs text-gray-500 flex items-center">
-                  <span className="w-2 h-2 bg-green-400 rounded-full mr-2"></span>
-                  Use an allowed company email ({allowedDomains.map((domain) => `@${domain}`).join(', ')})
-                </p>
-              )}
-            </div>
-          </div>
         );
 
       case 2:

@@ -101,7 +101,7 @@ const getInitialsOf = (name) => {
 /* ------------------------------------------------------------------ */
 
 export const DashboardHeader = ({ title, subtitle }) => {
-  const { user, role } = useAuth();
+  const { user } = useAuth();
   const { isDark } = useTheme();
   const t = isDark ? T.dark : T.light;
 
@@ -114,6 +114,7 @@ export const DashboardHeader = ({ title, subtitle }) => {
   useEffect(() => {
     const fetchEmployeeData = async () => {
       if (!user?.employeeId && !user?.id) {
+        setProfileImage(PLACEHOLDER_IMAGE);
         setLoading(false);
         return;
       }
@@ -137,6 +138,8 @@ export const DashboardHeader = ({ title, subtitle }) => {
           if (data.success && data.data) {
             setEmployeeData(data.data);
             setProfileImage(data.data.profile_photo || PLACEHOLDER_IMAGE);
+          } else {
+            setProfileImage(PLACEHOLDER_IMAGE);
           }
         } else {
           setProfileImage(PLACEHOLDER_IMAGE);
@@ -144,23 +147,6 @@ export const DashboardHeader = ({ title, subtitle }) => {
       } catch (error) {
         console.error('Error fetching employee data:', error);
         setProfileImage(PLACEHOLDER_IMAGE);
-            // Set profile photo from the response (if exists)
-            if (data.data.profile_photo) {
-              setProfileImage(data.data.profile_photo);
-            } else {
-              // No profile photo, use placeholder
-              setProfileImage(null);
-            }
-          }
-        } else {
-          console.error('Failed to fetch employee data:', response.status);
-          // Use placeholder if API fails
-          setProfileImage(null);
-        }
-      } catch (error) {
-        console.error('Error fetching employee data:', error);
-        // Use placeholder on error
-        setProfileImage(null);
       } finally {
         setLoading(false);
       }
@@ -180,18 +166,13 @@ export const DashboardHeader = ({ title, subtitle }) => {
   const handleImageError = () => {
     if (!imageError) {
       setImageError(true);
-      if (profileImage !== PLACEHOLDER_IMAGE) {
-        setProfileImage(null);
-      } else {
-        setProfileImage(null);
-      }
+      setProfileImage(null);
     }
   };
 
   return (
     <header className={`border-b ${t.bar}`}>
-      <div className="mx-auto flex  items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-        
+      <div className="mx-auto flex items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
         {/* Left Side: Title and Subtitle */}
         <div className="min-w-0">
           <h1 className={`truncate text-xl font-bold tracking-tight sm:text-2xl ${t.title}`}>
@@ -217,45 +198,6 @@ export const DashboardHeader = ({ title, subtitle }) => {
             ) : (
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-cyan-600 text-xs font-bold text-white shadow-sm">
                 {loading ? '...' : getUserInitials()}
-    <div className="bg-gradient-to-r from-white via-white to-blue-50 border-b border-blue-100 px-4 py-4 md:px-8 shadow-sm">
-      <div className="max-w-8xl mx-auto">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            {/* Profile Image as Logo/Brand */}
-            <div className="relative">
-              {!loading && profileImage && !imageError ? (
-                <img
-                  src={profileImage}
-                  alt={getUserName()}
-                  className="w-14 h-14 rounded-xl object-cover shadow-lg ring-2 ring-blue-500/20"
-                  onError={handleImageError}
-                />
-              ) : (
-                /* Fallback: Show initials if no image, loading failed, or placeholder failed */
-                <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg ring-2 ring-blue-500/20">
-                  {loading ? '...' : getUserInitials()}
-                </div>
-              )}
-              
-              {/* Status indicator */}
-              <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full ring-2 ring-white"></div>
-            </div>
-            
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{title}</h1>
-              {subtitle && <p className="text-gray-500 mt-1 text-sm font-medium">{subtitle}</p>}
-            </div>
-          </div>
-
-          <div className="hidden md:flex items-center space-x-6">
-            {/* User Info Card */}
-            <div className="flex items-center space-x-4 bg-white border border-blue-100 shadow-sm rounded-2xl px-5 py-2">
-              <div className="text-right">
-                <p className="text-sm font-semibold text-gray-900">{getUserName()}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{getUserEmail()}</p>
-                <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded-full mt-1 ${roleInfo[role]?.badgeColor}`}>
-                  {getUserDesignation()}
-                </span>
               </div>
             )}
             <div className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ${t.dotRing}`} />
@@ -276,7 +218,6 @@ export const DashboardHeader = ({ title, subtitle }) => {
             )}
           </div>
         </div>
-
       </div>
     </header>
   );

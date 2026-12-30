@@ -42,7 +42,6 @@ const fmtCompact = (v) => new Intl.NumberFormat("en-US", { notation: "compact", 
 const fmtRs = (v) => `Rs ${fmtNum(v)}`;
 const fmtUsd = (v) => `$${fmtNum(v)}`;
 
-// Prefer the backend's message over axios' generic "Request failed with status code 400"
 const errMsg = (err, fallback) =>
   err?.response?.data?.message || err?.response?.data?.error || err?.data?.message || err?.message || fallback;
 
@@ -352,11 +351,6 @@ const Modal = ({ T, title, subtitle, onClose, children, footer, initialFocusId, 
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
-import React, { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Award, DollarSign, Target, Loader, X, Users } from 'lucide-react';
-import { tierService, salesEmployeeService } from '../../services/salesTierService';
-import toast from 'react-hot-toast';
-import PageLayout from '../../components/PageLayout';
 
 const AdminSalesTiers = () => {
   const T = useT();
@@ -376,7 +370,7 @@ const AdminSalesTiers = () => {
   const [sortBy, setSortBy] = useState("level");
   const [statusFilter, setStatusFilter] = useState("all");
   const [view, setView] = useState("cards");
-  const [modal, setModal] = useState(null); // null = closed, { tier, trigger }
+  const [modal, setModal] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
   const mountedRef = useRef(true);
@@ -396,7 +390,7 @@ const AdminSalesTiers = () => {
     setRefreshing(true);
     try {
       const [tiersRes, empRes] = await Promise.allSettled([tierService.getAll(true), salesEmployeeService.getAll()]);
-      if (stale()) return; // a newer request has started; drop this response
+      if (stale()) return;
 
       if (tiersRes.status === "fulfilled") {
         setTiers(Array.isArray(tiersRes.value?.data) ? tiersRes.value.data : []);
@@ -467,7 +461,7 @@ const AdminSalesTiers = () => {
 
   const toggleActive = async (tier) => {
     if (actionLock.current) return;
-    actionLock.current = true; // taken before the confirm, so a double click can't open two
+    actionLock.current = true;
     try {
       const next = !isActive(tier);
       const count = employeeCount(tier.id);
@@ -527,7 +521,6 @@ const AdminSalesTiers = () => {
       <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} activeItem={activeItem} setActiveItem={setActiveItem} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Header — same DashboardHeader used in SuperAdminDashboard */}
         <DashboardHeader
           title="Sales Tiers"
           subtitle="Manage salary, targets and commission for your sales team"
@@ -544,21 +537,6 @@ const AdminSalesTiers = () => {
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
           </button>
-  if (loading) {
-    return (
-      <PageLayout title="Sales Tiers" subtitle="Configure salary tiers and sales targets" activeItem="sales-tiers">
-        <div className="flex items-center justify-center h-64"><Loader className="w-8 h-8 animate-spin text-blue-500" /></div>
-      </PageLayout>
-    );
-  }
-
-  return (
-    <PageLayout
-      title="Sales Tiers"
-      subtitle="Configure salary tiers and sales targets"
-      activeItem="sales-tiers"
-      actions={
-        <>
           <button
             type="button"
             onClick={() => openModal(null)}
@@ -567,9 +545,7 @@ const AdminSalesTiers = () => {
           >
             <Plus className="h-4 w-4" /> Create Tier
           </button>
-        </>
-      }
-    >
+        </div>
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto space-y-5 px-4 pb-10 pt-4 sm:space-y-6 sm:px-6 md:pt-6 lg:px-8">
@@ -782,19 +758,6 @@ const AdminSalesTiers = () => {
 
       {modal && <TierModal T={T} tier={modal.tier} trigger={modal.trigger} tiers={tiers} onClose={closeModal} onSaved={handleSaved} />}
     </div>
-        )}
-
-        {/* Modal */}
-        {showModal && (
-          <TierModal
-            editTier={editTier}
-            formData={formData}
-            setFormData={setFormData}
-            onSave={handleSave}
-            onClose={() => setShowModal(false)}
-          />
-        )}
-    </PageLayout>
   );
 };
 
@@ -843,7 +806,6 @@ const FieldError = ({ T, id, message }) =>
     </p>
   ) : null;
 
-// Stop the mouse wheel from silently changing a focused number field
 const blurOnWheel = (e) => e.currentTarget.blur();
 
 const TierModal = ({ T, tier, trigger, tiers, onClose, onSaved }) => {
@@ -891,7 +853,6 @@ const TierModal = ({ T, tier, trigger, tiers, onClose, onSaved }) => {
     try {
       ok = await confirmDialog("Discard your changes?");
     } finally {
-      // released a tick later, so the Escape that dismissed the confirm doesn't reopen it
       setTimeout(() => {
         confirmingRef.current = false;
       }, 0);

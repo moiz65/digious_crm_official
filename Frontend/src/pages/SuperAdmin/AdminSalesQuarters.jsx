@@ -45,8 +45,6 @@ const errMsg = (err, fallback) =>
 const pad = (n) => String(n).padStart(2, "0");
 const toYmd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-// "2026-04-01" stays as is. A full timestamp is converted to the LOCAL calendar day,
-// because split("T") on "2026-03-31T19:00:00.000Z" (1 April in Pakistan) gives 31 March.
 const dateKey = (value) => {
   if (!value) return "";
   const s = String(value);
@@ -350,11 +348,6 @@ const Modal = ({ T, title, subtitle, onClose, children, footer, wide, initialFoc
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
-import React, { useState, useEffect } from 'react';
-import { Plus, Calendar, Edit, Trash2, Play, Eye, Loader, X, CheckCircle } from 'lucide-react';
-import { quarterService } from '../../services/salesTierService';
-import toast from 'react-hot-toast';
-import PageLayout from '../../components/PageLayout';
 
 const AdminSalesQuarters = () => {
   const T = useT();
@@ -372,9 +365,9 @@ const AdminSalesQuarters = () => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [yearFilter, setYearFilter] = useState("all");
 
-  const [form, setForm] = useState(null); // null = closed, { quarter, trigger }
-  const [report, setReport] = useState(null); // null = closed, { data, quarter, mode, trigger }
-  const [busy, setBusy] = useState(null); // null or { type, id }
+  const [form, setForm] = useState(null);
+  const [report, setReport] = useState(null);
+  const [busy, setBusy] = useState(null);
 
   const mountedRef = useRef(true);
   const requestRef = useRef(0);
@@ -434,7 +427,6 @@ const AdminSalesQuarters = () => {
       .sort((a, b) => dateKey(b.start_date).localeCompare(dateKey(a.start_date)));
   }, [quarters, query, statusFilter, yearFilter]);
 
-  // One action at a time. The lock is taken before any dialog or request, so double clicks do nothing.
   const runAction = async (type, quarter, fn) => {
     if (actionLock.current) return;
     actionLock.current = true;
@@ -478,7 +470,6 @@ const AdminSalesQuarters = () => {
       } catch (err) {
         toast.error(errMsg(err, "Evaluation failed. Check the quarter's status before trying again."));
       }
-      // Also after a failure: a timed-out request may still have finished on the server
       await fetchQuarters();
     });
   };
@@ -515,7 +506,6 @@ const AdminSalesQuarters = () => {
       <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} activeItem={activeItem} setActiveItem={setActiveItem} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Header — same DashboardHeader used in SuperAdminDashboard */}
         <DashboardHeader
           title="Sales Quarters"
           subtitle="Manage evaluation periods, preview results and run tier reviews"
@@ -532,21 +522,6 @@ const AdminSalesQuarters = () => {
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
           </button>
-  if (loading) {
-    return (
-      <PageLayout title="Sales Quarters" subtitle="Manage quarterly evaluation periods" activeItem="sales-quarters">
-        <div className="flex items-center justify-center h-64"><Loader className="w-8 h-8 animate-spin text-blue-500" /></div>
-      </PageLayout>
-    );
-  }
-
-  return (
-    <PageLayout
-      title="Sales Quarters"
-      subtitle="Manage quarterly evaluation periods"
-      activeItem="sales-quarters"
-      actions={
-        <>
           <button
             type="button"
             onClick={() => openForm(null)}
@@ -555,9 +530,7 @@ const AdminSalesQuarters = () => {
           >
             <Plus className="h-4 w-4" /> Create Quarter
           </button>
-        </>
-      }
-    >
+        </div>
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto space-y-5 px-4 pb-10 pt-4 sm:space-y-6 sm:px-6 md:pt-6 lg:px-8">
@@ -641,17 +614,6 @@ const AdminSalesQuarters = () => {
       {form && <QuarterModal T={T} quarter={form.quarter} trigger={form.trigger} quarters={quarters} onClose={closeForm} onSaved={handleSaved} />}
       {report && <ReportModal T={T} {...report} onClose={() => setReport(null)} />}
     </div>
-        {/* Preview/Result Modal */}
-        {showPreview && previewData && (
-          <PreviewModal
-            data={previewData}
-            onClose={() => {
-              setShowPreview(false);
-              setPreviewData(null);
-            }}
-          />
-        )}
-    </PageLayout>
   );
 };
 
@@ -696,7 +658,6 @@ const QuarterModal = ({ T, quarter, trigger, quarters, onClose, onSaved }) => {
         next.quarter_name = `Q${Math.ceil(Number(value.split("-")[1]) / 3)}`;
         next.year = value.split("-")[0];
       }
-      // Follow the end date, unless the user picked their own evaluation date
       if (key === "end_date" && value && (!prev.evaluation_date || (prev.end_date && prev.evaluation_date === nextDay(prev.end_date)))) {
         next.evaluation_date = nextDay(value);
       }

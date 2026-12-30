@@ -285,16 +285,6 @@ const HRMyAttendance = () => {
       } else toast.error(data.message || "Check-out failed");
     } catch (e) {
       console.error("Check-out error:", e);
-        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_OUT);
-        await fetchTodayAttendance();
-        await fetchPendingCheckout();
-        await fetchMonthlyAttendance();
-      } else {
-        console.error("[ERROR] Check-out failed:", data.message);
-        toast.error(data.message || "Check-out failed");
-      }
-    } catch (error) {
-      console.error("Check-out error:", error);
       toast.error("Failed to check out");
     }
   };
@@ -310,29 +300,6 @@ const HRMyAttendance = () => {
       else toast.error(data.message || "Failed to start break");
     } catch (e) {
       console.error("Start break error:", e);
-      const token = localStorage.getItem("token");
-      const response = await fetch(endpoints.attendance.breakStart, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          employee_id: getEmployeeId(),
-          break_type: breakType,
-          reason: `${breakType.charAt(0).toUpperCase() + breakType.slice(1)} break`,
-        }),
-      });
-
-      const data = await response.json();
-      if (data.success) {
-        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_STARTED);
-        fetchActiveBreaks();
-      } else {
-        toast.error(data.message || "Failed to start break");
-      }
-    } catch (error) {
-      console.error("Start break error:", error);
       toast.error("Failed to start break");
     }
   };

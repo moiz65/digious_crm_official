@@ -112,135 +112,134 @@ const AdminSalesPerformance = () => {
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
+        </div>
 
-    <PageLayout
-      title="Sales Performance"
-      subtitle="Track quarterly performance and tier changes"
-      activeItem="sales-performance"
-      actions={
-        <>
-          <select
-            value={selectedQuarter}
-            onChange={(e) => setSelectedQuarter(e.target.value)}
-            aria-label="Quarter"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 [.dark_&]:border-slate-700 [.dark_&]:bg-[#11151D] [.dark_&]:text-slate-100 [.dark_&]:focus:border-blue-400 [.dark_&]:focus:ring-blue-400/30"
-          >
-            <option value="">Select Quarter</option>
-            {quarters.map((q) => (
-              <option key={q.id} value={q.id}>
-                {q.quarter_name} {q.year}
-              </option>
-            ))}
-          </select>
-        </>
-      }
-    >
-
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto px-4 pb-10 pt-4 sm:px-6 md:pt-6 lg:px-8">
-            {loading ? (
-              <div className="flex h-64 items-center justify-center" role="status" aria-live="polite">
-                <div className="flex flex-col items-center gap-3 text-slate-500 [.dark_&]:text-slate-400">
-                  <Loader className="h-8 w-8 animate-spin text-blue-600 [.dark_&]:text-blue-400" />
-                  <span className="text-sm">Loading performance…</span>
+        <PageLayout
+          title="Sales Performance"
+          subtitle="Track quarterly performance and tier changes"
+          activeItem="sales-performance"
+          actions={
+            <>
+              <select
+                value={selectedQuarter}
+                onChange={(e) => setSelectedQuarter(e.target.value)}
+                aria-label="Quarter"
+                className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 [.dark_&]:border-slate-700 [.dark_&]:bg-[#11151D] [.dark_&]:text-slate-100 [.dark_&]:focus:border-blue-400 [.dark_&]:focus:ring-blue-400/30"
+              >
+                <option value="">Select Quarter</option>
+                {quarters.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    {q.quarter_name} {q.year}
+                  </option>
+                ))}
+              </select>
+            </>
+          }
+        >
+          <main className="flex-1 overflow-y-auto">
+            <div className="mx-auto px-4 pb-10 pt-4 sm:px-6 md:pt-6 lg:px-8">
+              {loading ? (
+                <div className="flex h-64 items-center justify-center" role="status" aria-live="polite">
+                  <div className="flex flex-col items-center gap-3 text-slate-500 [.dark_&]:text-slate-400">
+                    <Loader className="h-8 w-8 animate-spin text-blue-600 [.dark_&]:text-blue-400" />
+                    <span className="text-sm">Loading performance…</span>
+                  </div>
                 </div>
-              </div>
-            ) : !selectedQuarter ? (
-              quarters.length === 0 ? (
-                <EmptyState title="No Quarters Available" body="Create a quarter first to see performance data." />
+              ) : !selectedQuarter ? (
+                quarters.length === 0 ? (
+                  <EmptyState title="No Quarters Available" body="Create a quarter first to see performance data." />
+                ) : (
+                  <EmptyState title="Select a Quarter" body="Choose a quarter to see its performance." />
+                )
+              ) : performance.length === 0 ? (
+                <EmptyState
+                  title="No Performance Data"
+                  body="No evaluation results yet. Evaluate a quarter to see performance."
+                />
               ) : (
-                <EmptyState title="Select a Quarter" body="Choose a quarter to see its performance." />
-              )
-            ) : performance.length === 0 ? (
-              <EmptyState
-                title="No Performance Data"
-                body="No evaluation results yet. Evaluate a quarter to see performance."
-              />
-            ) : (
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm [.dark_&]:border-white/[0.08] [.dark_&]:bg-[#11151D]">
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="border-b border-slate-200 bg-slate-50 [.dark_&]:border-white/[0.08] [.dark_&]:bg-slate-800/50">
-                      <tr>
-                        {HEADINGS.map(([label, align]) => (
-                          <th
-                            key={label}
-                            className={`px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-600 [.dark_&]:text-slate-400 ${align}`}
-                          >
-                            {label}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 [.dark_&]:divide-slate-800">
-                      {performance.map((p, idx) => {
-                        const changeColor = BADGE[p.tier_change] || BADGE.SAME;
-                        const endTierColor =
-                          p.tier_change === 'UPGRADE' || p.tier_change === 'DOWNGRADE'
-                            ? BADGE[p.tier_change]
-                            : BADGE.BLUE;
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm [.dark_&]:border-white/[0.08] [.dark_&]:bg-[#11151D]">
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead className="border-b border-slate-200 bg-slate-50 [.dark_&]:border-white/[0.08] [.dark_&]:bg-slate-800/50">
+                        <tr>
+                          {HEADINGS.map(([label, align]) => (
+                            <th
+                              key={label}
+                              className={`px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-600 [.dark_&]:text-slate-400 ${align}`}
+                            >
+                              {label}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 [.dark_&]:divide-slate-800">
+                        {performance.map((p, idx) => {
+                          const changeColor = BADGE[p.tier_change] || BADGE.SAME;
+                          const endTierColor =
+                            p.tier_change === 'UPGRADE' || p.tier_change === 'DOWNGRADE'
+                              ? BADGE[p.tier_change]
+                              : BADGE.BLUE;
 
-                        return (
-                          <tr key={idx} className="transition-colors hover:bg-blue-50/60 [.dark_&]:hover:bg-slate-800/50">
-                            <td className="px-6 py-4">
-                              <div className="flex items-center gap-3">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 font-bold text-white">
-                                  {(p.employee_name || 'U').charAt(0)}
+                          return (
+                            <tr key={idx} className="transition-colors hover:bg-blue-50/60 [.dark_&]:hover:bg-slate-800/50">
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 font-bold text-white">
+                                    {(p.employee_name || 'U').charAt(0)}
+                                  </div>
+                                  <div>
+                                    <p className="font-semibold text-slate-900 [.dark_&]:text-slate-100">{p.employee_name}</p>
+                                    <p className="text-xs text-slate-500 [.dark_&]:text-slate-400">{p.employee_email}</p>
+                                  </div>
                                 </div>
-                                <div>
-                                  <p className="font-semibold text-slate-900 [.dark_&]:text-slate-100">{p.employee_name}</p>
-                                  <p className="text-xs text-slate-500 [.dark_&]:text-slate-400">{p.employee_email}</p>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-6 py-4">
-                              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${BADGE.BLUE}`}>
-                                {p.tier_at_start_name}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4">
-                              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${endTierColor}`}>
-                                {p.tier_at_end_name}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 text-right font-medium tabular-nums text-slate-800 [.dark_&]:text-slate-200">
-                              ${parseFloat(p.total_sales_usd).toLocaleString()}
-                            </td>
-                            <td className="px-6 py-4 text-right tabular-nums text-slate-600 [.dark_&]:text-slate-400">
-                              ${parseFloat(p.quarterly_target_at_start).toLocaleString()}
-                            </td>
-                            <td className="px-6 py-4 text-right">
-                              <span
-                                className={`font-bold tabular-nums ${
-                                  parseFloat(p.achievement_percentage) >= 100
-                                    ? 'text-green-600 [.dark_&]:text-green-400'
-                                    : 'text-red-600 [.dark_&]:text-red-400'
-                                }`}
-                              >
-                                {parseFloat(p.achievement_percentage).toFixed(1)}%
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 text-center">
-                              <span className={`rounded-full px-3 py-1 text-xs font-bold ${changeColor}`}>
-                                {p.tier_change === 'UPGRADE' && '⬆️ '}
-                                {p.tier_change === 'DOWNGRADE' && '⬇️ '}
-                                {p.tier_change}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                              </td>
+                              <td className="px-6 py-4">
+                                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${BADGE.BLUE}`}>
+                                  {p.tier_at_start_name}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4">
+                                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${endTierColor}`}>
+                                  {p.tier_at_end_name}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 text-right font-medium tabular-nums text-slate-800 [.dark_&]:text-slate-200">
+                                ${parseFloat(p.total_sales_usd).toLocaleString()}
+                              </td>
+                              <td className="px-6 py-4 text-right tabular-nums text-slate-600 [.dark_&]:text-slate-400">
+                                ${parseFloat(p.quarterly_target_at_start).toLocaleString()}
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <span
+                                  className={`font-bold tabular-nums ${
+                                    parseFloat(p.achievement_percentage) >= 100
+                                      ? 'text-green-600 [.dark_&]:text-green-400'
+                                      : 'text-red-600 [.dark_&]:text-red-400'
+                                  }`}
+                                >
+                                  {parseFloat(p.achievement_percentage).toFixed(1)}%
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 text-center">
+                                <span className={`rounded-full px-3 py-1 text-xs font-bold ${changeColor}`}>
+                                  {p.tier_change === 'UPGRADE' && '⬆️ '}
+                                  {p.tier_change === 'DOWNGRADE' && '⬇️ '}
+                                  {p.tier_change}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        </main>
+              )}
+            </div>
+          </main>
+        </PageLayout>
       </div>
     </div>
-        )}
-    </PageLayout>
   );
 };
 
