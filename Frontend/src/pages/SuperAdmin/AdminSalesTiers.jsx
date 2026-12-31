@@ -352,11 +352,6 @@ const Modal = ({ T, title, subtitle, onClose, children, footer, initialFocusId, 
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
-import React, { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Award, DollarSign, Target, Loader, X, Users } from 'lucide-react';
-import { tierService, salesEmployeeService } from '../../services/salesTierService';
-import toast from 'react-hot-toast';
-import PageLayout from '../../components/PageLayout';
 
 const AdminSalesTiers = () => {
   const T = useT();
@@ -544,21 +539,6 @@ const AdminSalesTiers = () => {
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
           </button>
-  if (loading) {
-    return (
-      <PageLayout title="Sales Tiers" subtitle="Configure salary tiers and sales targets" activeItem="sales-tiers">
-        <div className="flex items-center justify-center h-64"><Loader className="w-8 h-8 animate-spin text-blue-500" /></div>
-      </PageLayout>
-    );
-  }
-
-  return (
-    <PageLayout
-      title="Sales Tiers"
-      subtitle="Configure salary tiers and sales targets"
-      activeItem="sales-tiers"
-      actions={
-        <>
           <button
             type="button"
             onClick={() => openModal(null)}
@@ -567,9 +547,7 @@ const AdminSalesTiers = () => {
           >
             <Plus className="h-4 w-4" /> Create Tier
           </button>
-        </>
-      }
-    >
+        </div>
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto space-y-5 px-4 pb-10 pt-4 sm:space-y-6 sm:px-6 md:pt-6 lg:px-8">
@@ -782,19 +760,6 @@ const AdminSalesTiers = () => {
 
       {modal && <TierModal T={T} tier={modal.tier} trigger={modal.trigger} tiers={tiers} onClose={closeModal} onSaved={handleSaved} />}
     </div>
-        )}
-
-        {/* Modal */}
-        {showModal && (
-          <TierModal
-            editTier={editTier}
-            formData={formData}
-            setFormData={setFormData}
-            onSave={handleSave}
-            onClose={() => setShowModal(false)}
-          />
-        )}
-    </PageLayout>
   );
 };
 

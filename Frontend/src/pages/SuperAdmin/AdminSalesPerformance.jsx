@@ -7,7 +7,6 @@ import Sidebar from '../../components/Sidebar';
 import { useTheme } from '../../utils/theme';
 import { DashboardHeader } from '../../components/DashboardComponents';
 import toast from 'react-hot-toast';
-import PageLayout from '../../components/PageLayout';
 
 const HEADINGS = [
   ['Employee', 'text-left'],
@@ -95,6 +94,7 @@ const AdminSalesPerformance = () => {
         activeItem={activeItem}
         setActiveItem={setActiveItem}
       />
+
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header — same DashboardHeader used in SuperAdminDashboard */}
         <DashboardHeader
@@ -102,28 +102,13 @@ const AdminSalesPerformance = () => {
           subtitle="Track quarterly performance and tier changes"
         />
 
-        {/* Slim toolbar: refresh + quarter selector */}
+        {/* Slim toolbar: quarter selector + refresh */}
         <div className="flex flex-wrap items-center justify-end gap-2 border-b border-slate-200 bg-white px-4 py-2.5 pl-14 [.dark_&]:border-white/[0.08] [.dark_&]:bg-[#11151D] lg:px-6 lg:pl-6">
-          <button
-            onClick={() => selectedQuarter && fetchPerformance(selectedQuarter, { silent: true })}
-            disabled={refreshing || !selectedQuarter}
-            aria-label="Refresh"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60 [.dark_&]:border-slate-700 [.dark_&]:bg-[#11151D] [.dark_&]:text-slate-200 [.dark_&]:hover:bg-slate-800"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-          </button>
-
-    <PageLayout
-      title="Sales Performance"
-      subtitle="Track quarterly performance and tier changes"
-      activeItem="sales-performance"
-      actions={
-        <>
           <select
             value={selectedQuarter}
             onChange={(e) => setSelectedQuarter(e.target.value)}
             aria-label="Quarter"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 [.dark_&]:border-slate-700 [.dark_&]:bg-[#11151D] [.dark_&]:text-slate-100 [.dark_&]:focus:border-blue-400 [.dark_&]:focus:ring-blue-400/30"
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 [.dark_&]:border-slate-700 [.dark_&]:bg-[#11151D] [.dark_&]:text-slate-100 [.dark_&]:focus:border-blue-400 [.dark_&]:focus:ring-blue-400/30"
           >
             <option value="">Select Quarter</option>
             {quarters.map((q) => (
@@ -132,9 +117,16 @@ const AdminSalesPerformance = () => {
               </option>
             ))}
           </select>
-        </>
-      }
-    >
+
+          <button
+            onClick={() => selectedQuarter && fetchPerformance(selectedQuarter, { silent: true })}
+            disabled={refreshing || !selectedQuarter}
+            aria-label="Refresh"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60 [.dark_&]:border-slate-700 [.dark_&]:bg-[#11151D] [.dark_&]:text-slate-200 [.dark_&]:hover:bg-slate-800"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
 
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto px-4 pb-10 pt-4 sm:px-6 md:pt-6 lg:px-8">
@@ -239,8 +231,6 @@ const AdminSalesPerformance = () => {
         </main>
       </div>
     </div>
-        )}
-    </PageLayout>
   );
 };
 

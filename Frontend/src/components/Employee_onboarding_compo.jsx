@@ -5,9 +5,77 @@ import { endpoints } from '../config/api';
 import {
   ArrowLeft, Save, Plus, CheckCircle, AlertCircle, Eye, EyeOff, X, RefreshCw
 } from 'lucide-react';
+import { useTheme, tokens } from '../utils/theme';
+
+/* Page colours, matched to utils/theme.js */
+const pageExt = {
+  light: {
+    surface: "bg-white",
+    soft: "bg-[#F5F9FE]",
+    track: "bg-[#E3EDF8]",
+    line: "border-[#DCE7F3]",
+    lineStrong: "border-[#8AA6C4]",
+    strong: "text-[#10243C]",
+    body: "text-[#334960]",
+    muted: "text-[#4A6078]",
+    faint: "text-[#55697F]",
+    hover: "hover:bg-[#EAF4FF]",
+    accentText: "text-[#1670C9]",
+    accentBg: "bg-[#1670C9]",
+    spinner: "border-[#D6E3F1] border-t-[#1670C9]",
+    input: "bg-white border-[#CBDAEA] text-[#10243C] placeholder:text-slate-400 focus:border-[#1670C9] focus:ring-[#1670C9]/30",
+    inputError: "bg-white border-[#D11F45] text-[#10243C] placeholder:text-slate-400 focus:border-[#D11F45] focus:ring-[#D11F45]/30",
+    inputOk: "bg-emerald-50 border-emerald-500 text-[#10243C] focus:ring-emerald-500/30",
+    inputOff: "bg-[#EEF3F9] border-[#E8EEF5] text-[#5D718A]",
+    inputGroup: "bg-white border-[#CBDAEA] focus-within:border-[#1670C9] focus-within:ring-[#1670C9]/30",
+    addon: "bg-[#E8F1FB] border-[#CBDAEA] text-[#334960]",
+    chip: "bg-[#E8F1FB] text-[#1263B3]",
+    error: "text-[#D11F45]",
+    danger: "bg-rose-50 text-[#D11F45] hover:bg-rose-100",
+    dangerBox: "bg-rose-50 border-rose-200",
+    okBox: "bg-emerald-50 border-emerald-200",
+    okText: "text-[#047857]",
+    okChip: "bg-emerald-50 text-[#047857]",
+    off: "bg-[#EEF3F9] text-[#5D718A]",
+    stepDone: "bg-emerald-600 text-white",
+  },
+  dark: {
+    surface: "bg-[#11151D]",
+    soft: "bg-white/[0.03]",
+    track: "bg-white/[0.07]",
+    line: "border-white/[0.08]",
+    lineStrong: "border-white/25",
+    strong: "text-slate-50",
+    body: "text-slate-300",
+    muted: "text-slate-400",
+    faint: "text-slate-400",
+    hover: "hover:bg-white/[0.06]",
+    accentText: "text-sky-400",
+    accentBg: "bg-sky-400",
+    spinner: "border-white/10 border-t-sky-400",
+    input: "bg-[#11151D] border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:ring-sky-400/30",
+    inputError: "bg-[#11151D] border-rose-400 text-slate-100 placeholder:text-slate-500 focus:border-rose-400 focus:ring-rose-400/30",
+    inputOk: "bg-emerald-400/10 border-emerald-400/60 text-slate-100 focus:ring-emerald-400/30",
+    inputOff: "bg-white/[0.03] border-white/5 text-slate-500",
+    inputGroup: "bg-[#11151D] border-white/10 focus-within:border-sky-400 focus-within:ring-sky-400/30",
+    addon: "bg-white/[0.06] border-white/10 text-slate-200",
+    chip: "bg-sky-400/10 text-sky-300",
+    error: "text-rose-400",
+    danger: "bg-rose-400/10 text-rose-300 hover:bg-rose-400/20",
+    dangerBox: "bg-rose-400/10 border-rose-400/25",
+    okBox: "bg-emerald-400/10 border-emerald-400/25",
+    okText: "text-emerald-400",
+    okChip: "bg-emerald-400/10 text-emerald-300",
+    off: "bg-white/[0.04] text-slate-500",
+    stepDone: "bg-emerald-500 text-slate-950",
+  },
+};
 
 const Employee_onboarding_compo = () => {
   const navigate = useNavigate();
+  const { theme } = useTheme();
+  const t = tokens[theme];
+  const ui = pageExt[theme];
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [activeItem, setActiveItem] = useState('employees');
   const [showPassword, setShowPassword] = useState(false);
@@ -793,15 +861,15 @@ const Employee_onboarding_compo = () => {
   ];
 
   return (
-    <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className={`flex h-screen supports-[height:100dvh]:h-[100dvh] ${t.page}`}>
       {/* Loading Overlay */}
       {isLoading && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-10 shadow-2xl flex flex-col items-center gap-4">
-            <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+          <div className={`mx-4 rounded-2xl p-6 sm:p-10 shadow-2xl flex flex-col items-center gap-4 ${t.card}`}>
+            <div className={`w-16 h-16 border-4 rounded-full animate-spin ${ui.spinner}`}></div>
             <div className="text-center">
-              <p className="text-lg font-bold text-gray-900">Processing Employee Data</p>
-              <p className="text-sm text-gray-600 mt-2">Please wait while we save the information...</p>
+              <p className={`text-lg font-bold ${ui.strong}`}>Processing Employee Data</p>
+              <p className={`text-sm ${ui.muted} mt-2`}>Please wait while we save the information...</p>
             </div>
           </div>
         </div>
@@ -816,20 +884,20 @@ const Employee_onboarding_compo = () => {
       /> */}
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-white border-b border-gray-200 px-8 py-5 shadow-sm">
+        <div className={`px-4 py-3 sm:px-6 lg:px-8 lg:py-5 ${t.topbar}`}>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
               <button
                 onClick={() => navigate(-1)}
-                className="p-2 hover:bg-gray-100 rounded-lg transition"
+                className={`p-2 ${ui.hover} rounded-lg transition`}
               >
-                <ArrowLeft className="w-6 h-6 text-gray-600" />
+                <ArrowLeft className={`w-6 h-6 ${ui.muted}`} />
               </button>
               <div>
-                <h1 className="text-3xl font-bold text-gray-900">Employee Onboarding</h1>
-                <p className="text-gray-500 text-sm mt-1">Complete onboarding process for new employees</p>
+                <h1 className={`text-xl sm:text-2xl lg:text-3xl font-bold ${ui.strong}`}>Employee Onboarding</h1>
+                <p className={`${ui.faint} text-sm mt-1`}>Complete onboarding process for new employees</p>
               </div>
             </div>
           </div>
@@ -837,18 +905,18 @@ const Employee_onboarding_compo = () => {
 
         {/* Success Message - Toast Notification */}
         {successMessage && (
-          <div className="fixed top-8 right-8 max-w-md z-50 animate-in fade-in slide-in-from-top-5 duration-500">
-            <div className="bg-gradient-to-r from-green-400 to-green-500 text-white rounded-xl shadow-2xl p-5 flex items-start gap-4 border-l-4 border-green-600">
+          <div className="fixed top-4 left-4 right-4 sm:left-auto sm:top-8 sm:right-8 sm:max-w-md z-50 animate-in fade-in slide-in-from-top-5 duration-500">
+            <div className={`rounded-xl shadow-2xl p-5 flex items-start gap-4 border-l-4 border-l-emerald-500 ${t.card} ${ui.strong}`}>
               <div className="flex-shrink-0">
                 <CheckCircle className="w-6 h-6 mt-0.5" />
               </div>
               <div className="flex-1">
                 <p className="font-bold text-base">{successMessage}</p>
-                <p className="text-sm text-green-50 mt-1">Redirecting back to employee list...</p>
+                <p className={`text-sm ${ui.muted} mt-1`}>Redirecting back to employee list...</p>
               </div>
               <button
                 onClick={() => setSuccessMessage('')}
-                className="text-green-200 hover:text-white transition"
+                className={`${ui.faint} hover:opacity-70 transition`}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -856,57 +924,57 @@ const Employee_onboarding_compo = () => {
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto px-6 py-10">
+        <div className="flex-1 overflow-y-auto px-3 py-5 sm:px-6 sm:py-10">
           <div className="w-full mx-auto">
             {/* Progress Indicator */}
-            <div className="mb-12">
+            <div className="mb-6 sm:mb-12">
               <div className="flex justify-between items-start mb-6">
                 {stepTitles.map((title, index) => (
-                  <div key={index} className="flex flex-col items-center flex-1">
+                  <div key={index} className="flex flex-col items-center flex-1 min-w-0 px-0.5">
                     <div
-                      className={`w-14 h-14 rounded-full flex items-center justify-center font-bold text-base transition-all shadow-md ${index + 1 === onboardingStep
-                        ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg scale-100'
+                      className={`w-10 h-10 sm:w-14 sm:h-14 rounded-full flex items-center justify-center font-bold text-sm sm:text-base transition-all shadow-md ${index + 1 === onboardingStep
+                        ? `${t.endBtn} scale-100`
                         : index + 1 < onboardingStep
-                          ? 'bg-gradient-to-r from-green-400 to-green-500 text-white'
-                          : 'bg-gray-200 text-gray-600'
+                          ? ui.stepDone
+                          : `${ui.track} ${ui.muted}`
                         }`}
                     >
                       {index + 1 < onboardingStep ? <span className="text-lg">✓</span> : index + 1}
                     </div>
-                    <p className={`text-xs font-semibold mt-3 text-center max-w-[80px] leading-tight transition-colors ${index + 1 <= onboardingStep ? 'text-slate-900' : 'text-gray-400'
+                    <p className={`text-[10px] sm:text-xs font-semibold mt-2 sm:mt-3 text-center max-w-[80px] leading-tight transition-colors ${index + 1 <= onboardingStep ? `${ui.strong}` : `${ui.faint}`
                       }`}>
                       {title}
                     </p>
                   </div>
                 ))}
               </div>
-              <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+              <div className={`h-2 ${ui.track} rounded-full overflow-hidden`}>
                 <div
-                  className="h-full bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 transition-all duration-500 ease-out"
+                  className={`h-full transition-all duration-500 ease-out ${ui.accentBg}`}
                   style={{ width: `${((onboardingStep - 1) / (stepTitles.length - 1)) * 100}%` }}
                 ></div>
               </div>
             </div>
 
             {/* Form Content */}
-            <div className="bg-white rounded-2xl shadow-xl p-12 border border-gray-100 mx-6">
+            <div className={`rounded-2xl p-4 sm:p-8 lg:p-12 lg:mx-6 ${t.card}`}>
               {/* Step 1: Basic Information */}
               {onboardingStep === 1 && (
                 <div className="space-y-8">
-                  <div className="mb-10">
-                    <h2 className="text-3xl font-bold text-gray-900">Basic Information</h2>
-                    <p className="text-gray-600 mt-3 text-base">Enter employee's personal, contact, CNIC and bank details</p>
+                  <div className="mb-6 sm:mb-10">
+                    <h2 className={`text-2xl sm:text-3xl font-bold ${ui.strong}`}>Basic Information</h2>
+                    <p className={`${ui.muted} mt-3 text-base`}>Enter employee's personal, contact, CNIC and bank details</p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-8">
                     <div>
-                      <label className="block text-sm font-bold text-slate-700 mb-3">
+                      <label className={`block text-sm font-bold ${ui.body} mb-3`}>
                         Employee ID *
-                        {/* <span className="ml-2 text-xs font-normal text-gray-500">(Auto-generated starting from 001)</span> */}
+                        {/* <span className={`ml-2 text-xs font-normal ${ui.faint}`}>(Auto-generated starting from 001)</span> */}
                       </label>
                       <div className="relative">
                         <div className="flex items-center">
-                          <span className="absolute left-4 text-slate-700 font-semibold text-base z-10">{EMPLOYEE_ID_PREFIX}-</span>
+                          <span className={`absolute left-4 ${ui.body} font-semibold text-base z-10`}>{EMPLOYEE_ID_PREFIX}-</span>
                           <div className="relative w-full">
                             <input
                               type="text"
@@ -915,33 +983,32 @@ const Employee_onboarding_compo = () => {
                               onChange={handleInputChange}
                               // readOnly={!isGeneratingId} // Make it read-only by default, but allow manual override if needed
                               placeholder="Auto-generated"
-                              className={`w-full pl-20 pr-12 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 transition-all bg-gray-50 ${errors.employeeId ? 'border-red-400 focus:ring-red-400 focus:border-red-400' :
-                                employeeIdStatus === 'generated' ? 'border-green-400 bg-green-50' :
-                                  'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                              className={`w-full pl-20 pr-12 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.employeeId ? ui.inputError :
+                                employeeIdStatus === 'generated' ? ui.inputOk : ui.input
                                 }`}
-                            />
+                          />
 
                             {/* Refresh button to generate new ID */}
                             <button
                               type="button"
                               onClick={handleRefreshId}
                               disabled={isGeneratingId}
-                              className="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 bg-blue-50 hover:bg-blue-100 rounded-full transition-colors"
+                              className={`absolute right-2 top-1/2 transform -translate-y-1/2 p-2 rounded-full transition hover:opacity-80 ${ui.chip}`}
                               title="Generate new ID"
                             >
-                              <RefreshCw className={`w-4 h-4 text-blue-600 ${isGeneratingId ? 'animate-spin' : ''}`} />
+                              <RefreshCw className={`w-4 h-4 ${isGeneratingId ? 'animate-spin' : ''}`} />
                             </button>
                           </div>
                         </div>
                       </div>
 
                       {/* Error message */}
-                      {errors.employeeId && <p className="text-red-500 text-sm mt-1">{errors.employeeId}</p>}
+                      {errors.employeeId && <p className={`${ui.error} text-sm mt-1`}>{errors.employeeId}</p>}
 
                       {/* Generating indicator */}
                       {isGeneratingId && (
-                        <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
-                          <p className="text-sm text-blue-700 font-medium flex items-center gap-1">
+                        <div className={`mt-2 p-2 rounded-lg ${ui.chip}`}>
+                          <p className="text-sm font-medium flex items-center gap-1">
                             <RefreshCw className="w-4 h-4 animate-spin" />
                             Generating next available ID...
                           </p>
@@ -950,34 +1017,33 @@ const Employee_onboarding_compo = () => {
                     </div>
 
                     <div>
-                      <label className="block text-sm font-bold text-slate-700 mb-3">Device user ID</label>
+                      <label className={`block text-sm font-bold ${ui.body} mb-3`}>Device user ID</label>
                       <input
                         type="text"
                         name="device_user_id"
                         value={formData.device_user_id}
                         onChange={handleInputChange}
                         placeholder="ZKTeco user id"
-                        className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 ${ui.input}`}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-bold text-slate-700 mb-3">Full Name *</label>
+                      <label className={`block text-sm font-bold ${ui.body} mb-3`}>Full Name *</label>
                       <input
                         type="text"
                         name="name"
                         value={formData.name}
                         onChange={handleInputChange}
                         placeholder="John Doe"
-                        className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.name ? 'border-red-400 focus:ring-red-400 focus:border-red-400' : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-                          }`}
+                        className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.name ? ui.inputError : ui.input}`}
                       />
-                      {errors.name && <p className="text-red-500 text-sm mt-2 font-medium">{errors.name}</p>}
+                      {errors.name && <p className={`${ui.error} text-sm mt-2 font-medium`}>{errors.name}</p>}
                     </div>
 
                     <div>
-                      <label className="block text-sm font-bold text-slate-700 mb-3">Email Address *</label>
-                      <div className="flex items-center gap-0 rounded-lg overflow-hidden border-2 border-gray-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500 transition-all">
+                      <label className={`block text-sm font-bold ${ui.body} mb-3`}>Email Address *</label>
+                      <div className={`flex items-center gap-0 rounded-lg overflow-hidden border-2 focus-within:ring-2 transition-all ${errors.email ? ui.dangerBox : ui.inputGroup}`}>
                         <input
                           type="text"
                           name="email"
@@ -989,7 +1055,7 @@ const Employee_onboarding_compo = () => {
                             setFormData({ ...formData, email: emailPart ? `${emailPart}@${domain}` : '' });
                           }}
                           placeholder="Name"
-                          className="flex-1 px-4 py-3 bg-white focus:outline-none text-gray-900"
+                          className={`min-w-0 flex-1 px-4 py-3 bg-transparent focus:outline-none ${ui.strong}`}
                         />
                         <select
                           aria-label="Email domain"
@@ -1000,46 +1066,44 @@ const Employee_onboarding_compo = () => {
                               : formData.email;
                             setFormData({ ...formData, email: local ? `${local}@${e.target.value}` : '' });
                           }}
-                          className="px-3 py-3 bg-blue-50 border-l border-gray-300 text-gray-700 font-semibold text-sm focus:outline-none"
+                          className={`max-w-[55%] px-2 sm:px-3 py-3 border-l font-semibold text-sm focus:outline-none ${ui.addon}`}
                         >
                           {allowedDomains.map((domain) => (
                             <option key={domain} value={domain}>@{domain}</option>
                           ))}
                         </select>
                       </div>
-                      {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
+                      {errors.email && <p className={`${ui.error} text-sm mt-1`}>{errors.email}</p>}
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">Phone Number *</label>
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Phone Number *</label>
                       <input
                         type="tel"
                         name="phone"
                         value={formData.phone}
                         onChange={handleInputChange}
                         placeholder="+92 300 1234567"
-                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.phone ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                          }`}
+                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.phone ? ui.inputError : ui.input}`}
                       />
-                      {errors.phone && <p className="text-red-500 text-sm mt-1">{errors.phone}</p>}
+                      {errors.phone && <p className={`${ui.error} text-sm mt-1`}>{errors.phone}</p>}
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">CNIC Number *</label>
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>CNIC Number *</label>
                       <input
                         type="text"
                         name="cnic"
                         value={formData.cnic}
                         onChange={handleInputChange}
                         placeholder="e.g. 12345-6789012-3"
-                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.cnic ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                          }`}
+                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.cnic ? ui.inputError : ui.input}`}
                       />
-                      {errors.cnic && <p className="text-red-500 text-sm mt-1">{errors.cnic}</p>}
+                      {errors.cnic && <p className={`${ui.error} text-sm mt-1`}>{errors.cnic}</p>}
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">CNIC Issue (DD / MM / YYYY) *</label>
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>CNIC Issue (DD / MM / YYYY) *</label>
                       <div>
                         <input
                           type="date"
@@ -1048,15 +1112,15 @@ const Employee_onboarding_compo = () => {
                           onChange={handleInputChange}
                           min="1900-01-01"
                           max="9999-12-31"
-                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.cnic_issue_date ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'}`}
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.cnic_issue_date ? ui.inputError : ui.input}`}
                         />
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">Pick date (DD / MM / YYYY). Selected: {formatToDDMMYYYY(formData.cnic_issue_date)}</p>
-                      {errors.cnic_issue_date && <p className="text-red-500 text-sm mt-1">{errors.cnic_issue_date}</p>}
+                      <p className={`text-xs ${ui.faint} mt-1`}>Pick date (DD / MM / YYYY). Selected: {formatToDDMMYYYY(formData.cnic_issue_date)}</p>
+                      {errors.cnic_issue_date && <p className={`${ui.error} text-sm mt-1`}>{errors.cnic_issue_date}</p>}
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">CNIC Expiry (DD / MM / YYYY) *</label>
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>CNIC Expiry (DD / MM / YYYY) *</label>
                       <div>
                         <input
                           type="date"
@@ -1065,105 +1129,99 @@ const Employee_onboarding_compo = () => {
                           onChange={handleInputChange}
                           min="1900-01-01"
                           max="9999-12-31"
-                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.cnic_expiry_date ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'}`}
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.cnic_expiry_date ? ui.inputError : ui.input}`}
                         />
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">Pick date (DD / MM / YYYY). Selected: {formatToDDMMYYYY(formData.cnic_expiry_date)}</p>
-                      {errors.cnic_expiry_date && <p className="text-red-500 text-sm mt-1">{errors.cnic_expiry_date}</p>}
+                      <p className={`text-xs ${ui.faint} mt-1`}>Pick date (DD / MM / YYYY). Selected: {formatToDDMMYYYY(formData.cnic_expiry_date)}</p>
+                      {errors.cnic_expiry_date && <p className={`${ui.error} text-sm mt-1`}>{errors.cnic_expiry_date}</p>}
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">Date of Birth</label>
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Date of Birth</label>
                       <input
                         type="date"
                         name="dob"
                         value={formData.dob}
                         onChange={handleInputChange}
-                        className="w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 border-blue-200 focus:ring-blue-500"
+                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${ui.input}`}
                       />
                     </div>
 
-                    <div className="col-span-2">
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">Address *</label>
+                    <div className="md:col-span-2">
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Address *</label>
                       <textarea
                         name="address"
                         value={formData.address}
                         onChange={handleInputChange}
                         placeholder="Enter full residential address"
                         rows="3"
-                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.address ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                          }`}
+                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.address ? ui.inputError : ui.input}`}
                       />
-                      {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>}
+                      {errors.address && <p className={`${ui.error} text-sm mt-1`}>{errors.address}</p>}
                     </div>
 
-                    <div className="col-span-2">
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">Emergency Contact</label>
-                      <div className="grid grid-cols-3 gap-4">
+                    <div className="md:col-span-2">
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Emergency Contact</label>
+                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                         <div>
-                          <label className="block text-xs font-medium text-slate-600 mb-1">Contact Person Name *</label>
+                          <label className={`block text-xs font-medium ${ui.muted} mb-1`}>Contact Person Name *</label>
                           <input
                             type="text"
                             name="emergencyContactName"
                             value={formData.emergencyContactName}
                             onChange={handleInputChange}
                             placeholder="John Doe"
-                            className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.emergencyContactName ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                              }`}
+                            className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.emergencyContactName ? ui.inputError : ui.input}`}
                           />
-                          {errors.emergencyContactName && <p className="text-red-500 text-sm mt-1">{errors.emergencyContactName}</p>}
+                          {errors.emergencyContactName && <p className={`${ui.error} text-sm mt-1`}>{errors.emergencyContactName}</p>}
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-slate-600 mb-1">Relationship with Employee *</label>
+                          <label className={`block text-xs font-medium ${ui.muted} mb-1`}>Relationship with Employee *</label>
                           <input
                             type="text"
                             name="emergencyContactRelationship"
                             value={formData.emergencyContactRelationship}
                             onChange={handleInputChange}
                             placeholder="Father, Mother, Spouse"
-                            className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.emergencyContactRelationship ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                              }`}
+                            className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.emergencyContactRelationship ? ui.inputError : ui.input}`}
                           />
-                          {errors.emergencyContactRelationship && <p className="text-red-500 text-sm mt-1">{errors.emergencyContactRelationship}</p>}
+                          {errors.emergencyContactRelationship && <p className={`${ui.error} text-sm mt-1`}>{errors.emergencyContactRelationship}</p>}
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-slate-600 mb-1">Phone Number *</label>
+                          <label className={`block text-xs font-medium ${ui.muted} mb-1`}>Phone Number *</label>
                           <input
                             type="tel"
                             name="emergencyContact"
                             value={formData.emergencyContact}
                             onChange={handleInputChange}
                             placeholder="+92 300 1234567"
-                            className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.emergencyContact ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                              }`}
+                            className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.emergencyContact ? ui.inputError : ui.input}`}
                           />
-                          {errors.emergencyContact && <p className="text-red-500 text-sm mt-1">{errors.emergencyContact}</p>}
+                          {errors.emergencyContact && <p className={`${ui.error} text-sm mt-1`}>{errors.emergencyContact}</p>}
                         </div>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">Account Title Name *</label>
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Account Title Name *</label>
                       <input
                         type="text"
                         name="account_title_name"
                         value={formData.account_title_name}
                         onChange={handleInputChange}
                         placeholder="Full name as on bank account"
-                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.account_title_name ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                          }`}
+                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.account_title_name ? ui.inputError : ui.input}`}
                       />
-                      {errors.account_title_name && <p className="text-red-500 text-sm mt-1">{errors.account_title_name}</p>}
+                      {errors.account_title_name && <p className={`${ui.error} text-sm mt-1`}>{errors.account_title_name}</p>}
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">Bank Name *</label>
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Bank Name *</label>
                       <select
                         name="bank_name"
                         value={formData.bank_name}
                         onChange={handleInputChange}
-                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.bank_name ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                          }`}
+                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.bank_name ? ui.inputError : ui.input}`}
                       >
                         <option value="">Select Bank</option>
                         <option value="HBL">Habib Bank Limited (HBL)</option>
@@ -1177,34 +1235,33 @@ const Employee_onboarding_compo = () => {
                         <option value="ADIB">Al Baraka Bank</option>
                         <option value="Other">Other</option>
                       </select>
-                      {errors.bank_name && <p className="text-red-500 text-sm mt-1">{errors.bank_name}</p>}
+                      {errors.bank_name && <p className={`${ui.error} text-sm mt-1`}>{errors.bank_name}</p>}
                     </div>
 
                     {formData.bank_name === 'Other' && (
                       <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Custom Bank Name *</label>
+                        <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Custom Bank Name *</label>
                         <input
                           type="text"
                           name="custom_bank_name"
                           value={formData.custom_bank_name || ''}
                           onChange={handleInputChange}
                           placeholder="Enter bank name"
-                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.custom_bank_name ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                            }`}
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.custom_bank_name ? ui.inputError : ui.input}`}
                         />
-                        {errors.custom_bank_name && <p className="text-red-500 text-sm mt-1">{errors.custom_bank_name}</p>}
+                        {errors.custom_bank_name && <p className={`${ui.error} text-sm mt-1`}>{errors.custom_bank_name}</p>}
                       </div>
                     )}
 
-                    <div className="col-span-2">
-                      <label className="block text-sm font-semibold text-slate-700 mb-2">Bank Account Number</label>
+                    <div className="md:col-span-2">
+                      <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Bank Account Number</label>
                       <input
                         type="text"
                         name="bankAccount"
                         value={formData.bankAccount}
                         onChange={handleInputChange}
                         placeholder="Enter bank account number (optional)"
-                        className="w-full px-4 py-3 border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${ui.input}`}
                       />
                     </div>
                   </div>
@@ -1214,22 +1271,22 @@ const Employee_onboarding_compo = () => {
               {/* Step 2: Security Setup */}
               {onboardingStep === 2 && (
                 <div className="space-y-8">
-                  <div className="mb-10">
-                    <h2 className="text-3xl font-bold text-gray-900">Security Setup</h2>
-                    <p className="text-gray-600 mt-3 text-base">Set up employee account security and role-based access</p>
+                  <div className="mb-6 sm:mb-10">
+                    <h2 className={`text-2xl sm:text-3xl font-bold ${ui.strong}`}>Security Setup</h2>
+                    <p className={`${ui.muted} mt-3 text-base`}>Set up employee account security and role-based access</p>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-8">
                     {/* Password Section */}
-                    <div className="col-span-2">
-                      <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-100 rounded-xl p-6">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-3">
-                          <span className="w-1 h-6 bg-blue-500 rounded"></span>
+                    <div className="md:col-span-2">
+                      <div className={`border rounded-xl p-4 sm:p-6 ${ui.soft} ${ui.line}`}>
+                        <h3 className={`text-lg font-bold ${ui.strong} mb-4 flex items-center gap-3`}>
+                          <span className={`w-1 h-6 ${ui.accentBg} rounded`}></span>
                           Default Password
                         </h3>
                         <div className="space-y-4">
                           <div>
-                            <label className="block text-sm font-semibold text-slate-700 mb-2">Password *</label>
+                            <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Password *</label>
                             <div className="relative">
                               <input
                                 type={showPassword ? 'text' : 'password'}
@@ -1238,21 +1295,21 @@ const Employee_onboarding_compo = () => {
                                 onChange={handleInputChange}
                                 placeholder="karachi123"
                                 disabled
-                                className="w-full px-4 py-3 border border-gray-300 bg-gray-100 rounded-xl focus:outline-none cursor-not-allowed text-gray-700"
+                                className={`w-full px-4 py-3 border rounded-xl focus:outline-none cursor-not-allowed ${ui.inputOff}`}
                               />
                               <button
                                 type="button"
                                 onClick={() => setShowPassword(!showPassword)}
-                                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                                className={`absolute right-4 top-1/2 transform -translate-y-1/2 ${ui.faint} hover:opacity-70`}
                               >
                                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                               </button>
                             </div>
-                            <p className="text-sm text-gray-600 mt-2">Default password for all new employees</p>
+                            <p className={`text-sm ${ui.muted} mt-2`}>Default password for all new employees</p>
                           </div>
 
                           <div>
-                            <label className="block text-sm font-semibold text-slate-700 mb-2">Confirm Password *</label>
+                            <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Confirm Password *</label>
                             <input
                               type={showPassword ? 'text' : 'password'}
                               name="confirmPassword"
@@ -1260,17 +1317,17 @@ const Employee_onboarding_compo = () => {
                               onChange={handleInputChange}
                               placeholder="karachi123"
                               disabled
-                              className="w-full px-4 py-3 border border-gray-300 bg-gray-100 rounded-xl focus:outline-none cursor-not-allowed text-gray-700"
+                              className={`w-full px-4 py-3 border rounded-xl focus:outline-none cursor-not-allowed ${ui.inputOff}`}
                             />
-                            <p className="text-sm text-gray-600 mt-2">Matches the default password</p>
+                            <p className={`text-sm ${ui.muted} mt-2`}>Matches the default password</p>
                           </div>
 
-                          <div className="p-4 bg-green-50 rounded-xl border border-green-200">
+                          <div className={`p-4 rounded-xl border ${ui.okBox}`}>
                             <div className="flex items-start gap-3">
-                              <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                              <CheckCircle className={`w-5 h-5 ${ui.okText} flex-shrink-0 mt-0.5`} />
                               <div>
-                                <p className="text-sm font-medium text-slate-700">✓ Password Set</p>
-                                <p className="text-xs text-gray-600 mt-1">Default password "karachi123" has been assigned. The employee will be required to change their password on first login for security.</p>
+                                <p className={`text-sm font-medium ${ui.body}`}>✓ Password Set</p>
+                                <p className={`text-xs ${ui.muted} mt-1`}>Default password "karachi123" has been assigned. The employee will be required to change their password on first login for security.</p>
                               </div>
                             </div>
                           </div>
@@ -1287,57 +1344,54 @@ const Employee_onboarding_compo = () => {
               {/* Step 3: Job Details (includes Allowances, Resources, and Employment Dates) */}
               {onboardingStep === 3 && (
                 <div className="space-y-10">
-                  <div className="mb-10">
-                    <h2 className="text-3xl font-bold text-gray-900">Job Details</h2>
-                    <p className="text-gray-600 mt-3 text-base">Enter job-related information, employment dates, salary, allowances, and resources</p>
+                  <div className="mb-6 sm:mb-10">
+                    <h2 className={`text-2xl sm:text-3xl font-bold ${ui.strong}`}>Job Details</h2>
+                    <p className={`${ui.muted} mt-3 text-base`}>Enter job-related information, employment dates, salary, allowances, and resources</p>
                   </div>
 
                   {/* Job Information Section */}
-                  <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-100 rounded-xl p-8">
-                    <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3"><span className="w-1 h-8 bg-blue-500 rounded"></span>Job Information</h3>
-                    <div className="grid grid-cols-2 gap-8">
+                  <div className={`border rounded-xl p-4 sm:p-6 lg:p-8 ${ui.soft} ${ui.line}`}>
+                    <h3 className={`text-xl font-bold ${ui.strong} mb-6 flex items-center gap-3`}><span className={`w-1 h-8 ${ui.accentBg} rounded`}></span>Job Information</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-8">
                       <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Department *</label>
+                        <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Department *</label>
                         <select
                           name="department"
                           value={formData.department}
                           onChange={handleInputChange}
-                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.department ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                            }`}
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.department ? ui.inputError : ui.input}`}
                         >
                           <option value="">Select Department</option>
                           {departments.map(dept => (
                             <option key={dept} value={dept}>{dept}</option>
                           ))}
                         </select>
-                        {errors.department && <p className="text-red-500 text-sm mt-1">{errors.department}</p>}
+                        {errors.department && <p className={`${ui.error} text-sm mt-1`}>{errors.department}</p>}
                       </div>
 
                       <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Sub-Department *</label>
+                        <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Sub-Department *</label>
                         <select
                           name="sub_department"
                           value={formData.sub_department}
                           onChange={handleInputChange}
-                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.sub_department ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                            }`}
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.sub_department ? ui.inputError : ui.input}`}
                         >
                           <option value="">Select Sub-Department</option>
                           {subDepartments.map((sub) => (
                             <option key={sub} value={sub}>{sub}</option>
                           ))}
                         </select>
-                        {errors.sub_department && <p className="text-red-500 text-sm mt-1">{errors.sub_department}</p>}
+                        {errors.sub_department && <p className={`${ui.error} text-sm mt-1`}>{errors.sub_department}</p>}
                       </div>
 
                       <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Employment Status *</label>
+                        <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Employment Status *</label>
                         <select
                           name="employment_status"
                           value={formData.employment_status}
                           onChange={handleInputChange}
-                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.employment_status ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                            }`}
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.employment_status ? ui.inputError : ui.input}`}
                         >
                           <option value="">Select Status</option>
                           <option value="Probation">Probation</option>
@@ -1346,25 +1400,24 @@ const Employee_onboarding_compo = () => {
                           <option value="MTO">MTO</option>
                           <option value="Permanent">Permanent</option>
                         </select>
-                        {errors.employment_status && <p className="text-red-500 text-sm mt-1">{errors.employment_status}</p>}
+                        {errors.employment_status && <p className={`${ui.error} text-sm mt-1`}>{errors.employment_status}</p>}
                       </div>
 
                       <div>
-                        <label for="designation" className="block text-sm font-semibold text-slate-700 mb-2">Designation</label>
+                        <label for="designation" className={`block text-sm font-semibold ${ui.body} mb-2`}>Designation</label>
                         {/* <input
                           type="text"
                           name="designation"
                           value={formData.designation}
                           onChange={handleInputChange}
                           placeholder="e.g. Senior Manager"
-                          className="w-full px-4 py-3 border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${ui.input}`}
                         /> */}
                         <select
                           name="designation"
                           value={formData.designation}
                           onChange={handleInputChange}
-                          className={`w-full px-3 py-2.5 border rounded-xl focus:outline-none focus:ring-2 ${errors.designation ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                            } custom_select_for_height text-sm leading-tight`}
+                          className={`w-full px-3 py-2.5 border rounded-xl focus:outline-none focus:ring-2 ${errors.designation ? ui.inputError : ui.input} custom_select_for_height text-sm leading-tight`}
                           size={1}
                           style={{ maxHeight: '42px' }}
                         >
@@ -1373,92 +1426,89 @@ const Employee_onboarding_compo = () => {
                             <option key={designation} value={designation}>{designation}</option>
                           ))}
                         </select>
-                        {errors.designation && <p className="text-red-500 text-sm mt-1">{errors.designation}</p>}
+                        {errors.designation && <p className={`${ui.error} text-sm mt-1`}>{errors.designation}</p>}
                       </div>
                     </div>
                   </div>
 
                   {/* Employment Dates Section */}
-                  <div className="bg-gradient-to-br from-purple-50 to-pink-50 border-2 border-purple-100 rounded-xl p-8">
-                    <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3"><span className="w-1 h-8 bg-purple-500 rounded"></span>Employment Dates</h3>
-                    <div className="grid grid-cols-2 gap-8">
+                  <div className={`border rounded-xl p-4 sm:p-6 lg:p-8 ${ui.soft} ${ui.line}`}>
+                    <h3 className={`text-xl font-bold ${ui.strong} mb-6 flex items-center gap-3`}><span className={`w-1 h-8 ${ui.accentBg} rounded`}></span>Employment Dates</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-8">
                       <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Join Date *</label>
+                        <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Join Date *</label>
                         <input
                           type="date"
                           name="joinDate"
                           value={formData.joinDate}
                           onChange={handleInputChange}
-                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.joinDate ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                            }`}
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.joinDate ? ui.inputError : ui.input}`}
                         />
-                        {errors.joinDate && <p className="text-red-500 text-sm mt-1">{errors.joinDate}</p>}
+                        {errors.joinDate && <p className={`${ui.error} text-sm mt-1`}>{errors.joinDate}</p>}
                       </div>
 
                       <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Confirmation Date </label>
+                        <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Confirmation Date </label>
                         <input
                           type="date"
                           name="confirmation_date"
                           value={formData.confirmation_date}
                           onChange={handleInputChange}
-                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.confirmation_date ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                            }`}
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.confirmation_date ? ui.inputError : ui.input}`}
                         />
-                        {errors.confirmation_date && <p className="text-red-500 text-sm mt-1">{errors.confirmation_date}</p>}
-                        <p className="text-xs text-gray-500 mt-1">Usually 3 months after joining</p>
+                        {errors.confirmation_date && <p className={`${ui.error} text-sm mt-1`}>{errors.confirmation_date}</p>}
+                        <p className={`text-xs ${ui.faint} mt-1`}>Usually 3 months after joining</p>
                       </div>
                     </div>
                   </div>
 
                   {/* Salary & Allowances Section */}
-                  <div className="bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-100 rounded-xl p-8">
-                    <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3"><span className="w-1 h-8 bg-green-500 rounded"></span>Salary & Allowances</h3>
+                  <div className={`border rounded-xl p-4 sm:p-6 lg:p-8 ${ui.soft} ${ui.line}`}>
+                    <h3 className={`text-xl font-bold ${ui.strong} mb-6 flex items-center gap-3`}><span className={`w-1 h-8 ${ui.accentBg} rounded`}></span>Salary & Allowances</h3>
                     <div className="space-y-6">
                       <div>
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Base Salary *</label>
+                        <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Base Salary *</label>
                         <input
                           type="number"
                           name="baseSalary"
                           value={formData.baseSalary}
                           onChange={handleInputChange}
                           placeholder="75000"
-                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.baseSalary ? 'border-red-500 focus:ring-red-500' : 'border-blue-200 focus:ring-blue-500'
-                            }`}
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${errors.baseSalary ? ui.inputError : ui.input}`}
                         />
-                        {errors.baseSalary && <p className="text-red-500 text-sm mt-1">{errors.baseSalary}</p>}
+                        {errors.baseSalary && <p className={`${ui.error} text-sm mt-1`}>{errors.baseSalary}</p>}
                       </div>
 
-                      <div className="p-6 bg-blue-50 rounded-xl border border-blue-100">
+                      <div className={`p-4 sm:p-6 ${ui.soft} rounded-xl border ${ui.line}`}>
                         <div className="space-y-4">
-                          <div className="grid grid-cols-2 gap-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                              <label className="block text-sm font-semibold text-slate-700 mb-2">Allowance Name</label>
+                              <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Allowance Name</label>
                               <input
                                 type="text"
                                 name="allowanceName"
                                 value={formData.allowanceName}
                                 onChange={handleInputChange}
                                 placeholder="e.g., Housing Allowance"
-                                className="w-full px-4 py-3 border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${ui.input}`}
                               />
                             </div>
                             <div>
-                              <label className="block text-sm font-semibold text-slate-700 mb-2">Amount</label>
+                              <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Amount</label>
                               <input
                                 type="number"
                                 name="allowanceAmount"
                                 value={formData.allowanceAmount}
                                 onChange={handleInputChange}
                                 placeholder="5000"
-                                className="w-full px-4 py-3 border border-blue-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${ui.input}`}
                               />
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={addAllowance}
-                            className="w-full px-4 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl hover:shadow-lg transition-all font-semibold flex items-center justify-center gap-2"
+                            className={`w-full px-4 py-3 rounded-xl font-semibold flex items-center justify-center gap-2 ${t.endBtn}`}
                           >
                             <Plus className="w-5 h-5" />
                             Add Allowance
@@ -1468,17 +1518,17 @@ const Employee_onboarding_compo = () => {
 
                       {formData.allowances.length > 0 && (
                         <div className="space-y-3">
-                          <h4 className="text-sm font-semibold text-gray-900">Current Allowances</h4>
+                          <h4 className={`text-sm font-semibold ${ui.strong}`}>Current Allowances</h4>
                           {formData.allowances.map((allowance, index) => (
-                            <div key={index} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-200">
+                            <div key={index} className={`flex items-center justify-between p-4 ${ui.soft} rounded-xl border ${ui.line}`}>
                               <div>
-                                <p className="font-semibold text-gray-900">{allowance.name}</p>
-                                <p className="text-sm text-gray-600">PKR {Number(allowance.amount).toLocaleString()}</p>
+                                <p className={`font-semibold ${ui.strong}`}>{allowance.name}</p>
+                                <p className={`text-sm ${ui.muted}`}>PKR {Number(allowance.amount).toLocaleString()}</p>
                               </div>
                               <button
                                 type="button"
                                 onClick={() => removeAllowance(index)}
-                                className="px-3 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition text-sm font-medium"
+                                className={`px-3 py-2 rounded-lg transition text-sm font-medium ${ui.danger}`}
                               >
                                 Remove
                               </button>
@@ -1490,19 +1540,19 @@ const Employee_onboarding_compo = () => {
                   </div>
 
                   {/* Resources Section */}
-                  <div className="bg-gradient-to-br from-orange-50 to-amber-50 border-2 border-orange-100 rounded-xl p-8">
-                    <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3"><span className="w-1 h-8 bg-orange-500 rounded"></span>Resources & Equipment</h3>
-                    <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                      <div className="border-b border-gray-200 pb-6">
-                        <h4 className="text-sm font-semibold text-gray-800 mb-3">Add Custom Resources</h4>
-                        <div className="flex gap-2 mb-4">
+                  <div className={`border rounded-xl p-4 sm:p-6 lg:p-8 ${ui.soft} ${ui.line}`}>
+                    <h3 className={`text-xl font-bold ${ui.strong} mb-6 flex items-center gap-3`}><span className={`w-1 h-8 ${ui.accentBg} rounded`}></span>Resources & Equipment</h3>
+                    <div className={`p-4 ${ui.soft} rounded-xl border ${ui.line}`}>
+                      <div className={`border-b ${ui.line} pb-6`}>
+                        <h4 className={`text-sm font-semibold ${ui.strong} mb-3`}>Add Custom Resources</h4>
+                        <div className="flex flex-col sm:flex-row gap-2 mb-4">
                           <input
                             type="text"
                             name="newResourceName"
                             value={formData.newResourceName}
                             onChange={handleInputChange}
                             placeholder="Resource name (e.g., Headphones, Monitor Stand, Docking Station)"
-                            className="flex-1 px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className={`w-full min-w-0 sm:flex-1 px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 ${ui.input}`}
                           />
                           <input
                             type="text"
@@ -1510,13 +1560,13 @@ const Employee_onboarding_compo = () => {
                             value={formData.newResourceSerial}
                             onChange={handleInputChange}
                             placeholder="Serial/Model (optional)"
-                            className="flex-1 px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className={`w-full min-w-0 sm:flex-1 px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 ${ui.input}`}
                           />
                           <button
                             type="button"
                             onClick={addDynamicResource}
                             disabled={!formData.newResourceName.trim()}
-                            className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 disabled:bg-gray-300 text-sm font-medium transition"
+                            className={`flex justify-center px-4 py-2 rounded-md text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed ${t.endBtn}`}
                           >
                             <Plus className="w-4 h-4" />
                           </button>
@@ -1526,15 +1576,15 @@ const Employee_onboarding_compo = () => {
                         {formData.dynamicResources.length > 0 && (
                           <div className="space-y-2 mb-4">
                             {formData.dynamicResources.map((resource) => (
-                              <div key={resource.id} className="flex items-center justify-between p-2 bg-white rounded-md border border-gray-200">
+                              <div key={resource.id} className={`flex items-center justify-between p-2 ${ui.surface} rounded-md border ${ui.line}`}>
                                 <div className="flex-1">
-                                  <p className="text-sm font-medium text-gray-800">{resource.name}</p>
-                                  <p className="text-xs text-gray-500">{resource.serial}</p>
+                                  <p className={`text-sm font-medium ${ui.strong}`}>{resource.name}</p>
+                                  <p className={`text-xs ${ui.faint}`}>{resource.serial}</p>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => removeDynamicResource(resource.id)}
-                                  className="p-2 text-red-500 hover:bg-red-50 rounded-md"
+                                  className={`p-2 rounded-md ${ui.danger}`}
                                   title="Remove resource"
                                 >
                                   <X className="w-4 h-4" />
@@ -1546,13 +1596,13 @@ const Employee_onboarding_compo = () => {
                       </div>
 
                       <div className="mt-4 pt-4">
-                        <label className="block text-sm font-semibold text-slate-700 mb-2">Notes</label>
+                        <label className={`block text-sm font-semibold ${ui.body} mb-2`}>Notes</label>
                         <textarea
                           name="resourcesNote"
                           value={formData.resourcesNote}
                           onChange={handleInputChange}
                           placeholder="Add notes about the resource allocation or special instructions"
-                          className="w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 border-blue-200"
+                          className={`w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 ${ui.input}`}
                           rows={3}
                         />
                       </div>
@@ -1564,179 +1614,179 @@ const Employee_onboarding_compo = () => {
               {/* Step 4: Review & Confirm */}
               {onboardingStep === 4 && (
                 <div className="space-y-8">
-                  <div className="mb-10">
-                    <h2 className="text-3xl font-bold text-gray-900">Review & Confirm</h2>
-                    <p className="text-gray-600 mt-3 text-base">Please review all information before submitting</p>
+                  <div className="mb-6 sm:mb-10">
+                    <h2 className={`text-2xl sm:text-3xl font-bold ${ui.strong}`}>Review & Confirm</h2>
+                    <p className={`${ui.muted} mt-3 text-base`}>Please review all information before submitting</p>
                   </div>
 
                   {errors.submit && (
-                    <div className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-center gap-3">
-                      <AlertCircle className="w-5 h-5 text-red-600" />
-                      <p className="text-red-700 font-medium">{errors.submit}</p>
+                    <div className={`p-4 border rounded-xl flex items-center gap-3 ${ui.dangerBox}`}>
+                      <AlertCircle className={`w-5 h-5 ${ui.error}`} />
+                      <p className={`${ui.error} font-medium`}>{errors.submit}</p>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-6">
-                    <div className="p-4 bg-gray-50 rounded-xl">
-                      <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Employee ID</p>
-                      <p className="text-lg font-bold text-gray-900 mt-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
+                    <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                      <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Employee ID</p>
+                      <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>
                         {EMPLOYEE_ID_PREFIX}-{formData.employeeId}
-                        <span className="ml-2 text-xs font-normal text-green-600 bg-green-50 px-2 py-1 rounded-full">Auto-generated (starting from 001)</span>
+                        <span className={`ml-2 text-xs font-normal px-2 py-1 rounded-full ${ui.okChip}`}>Auto-generated (starting from 001)</span>
                       </p>
                     </div>
-                    <div className="p-4 bg-gray-50 rounded-xl">
-                      <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Full Name</p>
-                      <p className="text-lg font-bold text-gray-900 mt-2">{formData.name}</p>
+                    <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                      <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Full Name</p>
+                      <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.name}</p>
                     </div>
-                    <div className="p-4 bg-gray-50 rounded-xl">
-                      <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Email</p>
-                      <p className="text-lg font-bold text-gray-900 mt-2">{formData.email}</p>
+                    <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                      <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Email</p>
+                      <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.email}</p>
                     </div>
-                    <div className="p-4 bg-gray-50 rounded-xl">
-                      <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Department</p>
-                      <p className="text-lg font-bold text-gray-900 mt-2">{formData.department}</p>
+                    <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                      <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Department</p>
+                      <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.department}</p>
                     </div>
                     {formData.sub_department && (
-                      <div className="p-4 bg-gray-50 rounded-xl">
-                        <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Sub-Department</p>
-                        <p className="text-lg font-bold text-gray-900 mt-2">{formData.sub_department}</p>
+                      <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                        <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Sub-Department</p>
+                        <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.sub_department}</p>
                       </div>
                     )}
 
                     {formData.employment_status && (
-                      <div className="p-4 bg-gray-50 rounded-xl">
-                        <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Employment Status</p>
-                        <p className="text-lg font-bold text-gray-900 mt-2">{formData.employment_status}</p>
+                      <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                        <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Employment Status</p>
+                        <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.employment_status}</p>
                       </div>
                     )}
-                    <div className="p-4 bg-gray-50 rounded-xl">
-                      <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Join Date</p>
-                      <p className="text-lg font-bold text-gray-900 mt-2">{formData.joinDate}</p>
+                    <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                      <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Join Date</p>
+                      <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.joinDate}</p>
                     </div>
-                    <div className="col-span-2 p-4 bg-gray-50 rounded-xl">
-                      <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Salary Breakdown</p>
-                      <div className="mt-3 space-y-3 p-3 bg-white rounded-lg border border-gray-200">
+                    <div className={`sm:col-span-2 min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                      <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Salary Breakdown</p>
+                      <div className={`mt-3 space-y-3 p-3 ${ui.surface} rounded-lg border ${ui.line}`}>
                         {/* Base Salary */}
-                        <div className="flex justify-between items-center pb-2 border-b border-gray-200">
-                          <p className="text-sm font-medium text-gray-700">Base Salary:</p>
-                          <p className="text-sm font-bold text-gray-900">PKR {Number(formData.baseSalary || 0).toLocaleString()}</p>
+                        <div className={`flex flex-wrap justify-between items-center gap-x-3 pb-2 border-b ${ui.line}`}>
+                          <p className={`text-sm font-medium ${ui.body}`}>Base Salary:</p>
+                          <p className={`text-sm font-bold ${ui.strong}`}>PKR {Number(formData.baseSalary || 0).toLocaleString()}</p>
                         </div>
 
                         {/* Allowed Allowances */}
                         {formData.allowances && formData.allowances.length > 0 && (
                           <>
                             <div className="space-y-2">
-                              <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Allowed Allowances:</p>
+                              <p className={`text-xs font-semibold ${ui.body} uppercase tracking-wide`}>Allowed Allowances:</p>
                               {formData.allowances.map((a, i) => (
-                                <div key={i} className="flex justify-between items-center text-sm ml-2 pl-2 border-l-2 border-blue-300">
-                                  <span className="text-gray-700">{a.name}</span>
-                                  <span className="font-semibold text-gray-900">PKR {Number(a.amount || 0).toLocaleString()}</span>
+                                <div key={i} className={`flex flex-wrap justify-between items-center gap-x-3 text-sm ml-2 pl-2 border-l-2 ${ui.lineStrong}`}>
+                                  <span className={`${ui.body}`}>{a.name}</span>
+                                  <span className={`font-semibold ${ui.strong}`}>PKR {Number(a.amount || 0).toLocaleString()}</span>
                                 </div>
                               ))}
                             </div>
 
                             {/* Allowances Subtotal */}
-                            <div className="flex justify-between items-center py-2 px-2 bg-blue-50 rounded border border-blue-200">
-                              <p className="text-sm font-semibold text-gray-700">Total Allowances:</p>
-                              <p className="text-sm font-bold text-blue-600">PKR {formData.allowances.reduce((sum, a) => sum + (Number(a.amount || 0)), 0).toLocaleString()}</p>
+                            <div className={`flex flex-wrap justify-between items-center gap-x-3 py-2 px-2 ${ui.soft} rounded border ${ui.line}`}>
+                              <p className={`text-sm font-semibold ${ui.body}`}>Total Allowances:</p>
+                              <p className={`text-sm font-bold ${ui.accentText}`}>PKR {formData.allowances.reduce((sum, a) => sum + (Number(a.amount || 0)), 0).toLocaleString()}</p>
                             </div>
                           </>
                         )}
 
                         {/* Total Compensation */}
-                        <div className="flex justify-between items-center pt-2 border-t-2 border-gray-400">
-                          <p className="text-sm font-bold text-gray-900">Total Compensation:</p>
-                          <p className="text-lg font-bold text-green-600">PKR {computeTotalSalary().toLocaleString()}</p>
+                        <div className={`flex flex-wrap justify-between items-center gap-x-3 pt-2 border-t-2 ${ui.lineStrong}`}>
+                          <p className={`text-sm font-bold ${ui.strong}`}>Total Compensation:</p>
+                          <p className={`text-lg font-bold ${ui.okText}`}>PKR {computeTotalSalary().toLocaleString()}</p>
                         </div>
                       </div>
                     </div>
-                    <div className="p-4 bg-gray-50 rounded-xl">
-                      <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Phone</p>
-                      <p className="text-lg font-bold text-gray-900 mt-2">{formData.phone}</p>
+                    <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                      <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Phone</p>
+                      <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.phone}</p>
                     </div>
                     {formData.cnic && (
                       <>
-                        <div className="p-4 bg-gray-50 rounded-xl">
-                          <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">CNIC</p>
-                          <p className="text-lg font-bold text-gray-900 mt-2">{formData.cnic}</p>
+                        <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                          <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>CNIC</p>
+                          <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.cnic}</p>
                         </div>
 
                         {formData.cnic_issue_date && (
-                          <div className="p-4 bg-gray-50 rounded-xl">
-                            <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">CNIC Issue</p>
-                            <p className="text-lg font-bold text-gray-900 mt-2">{formatMonthYear(formData.cnic_issue_date)}</p>
+                          <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                            <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>CNIC Issue</p>
+                            <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formatMonthYear(formData.cnic_issue_date)}</p>
                           </div>
                         )}
 
                         {formData.cnic_expiry_date && (
-                          <div className="p-4 bg-gray-50 rounded-xl">
-                            <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">CNIC Expiry</p>
-                            <p className="text-lg font-bold text-gray-900 mt-2">{formatMonthYear(formData.cnic_expiry_date)}</p>
+                          <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                            <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>CNIC Expiry</p>
+                            <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formatMonthYear(formData.cnic_expiry_date)}</p>
                           </div>
                         )}
                       </>
                     )}
 
                     {formData.dob && (
-                      <div className="p-4 bg-gray-50 rounded-xl">
-                        <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Date of Birth</p>
-                        <p className="text-lg font-bold text-gray-900 mt-2">{formData.dob}</p>
+                      <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                        <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Date of Birth</p>
+                        <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.dob}</p>
                       </div>
                     )}
 
                     {(formData.emergencyContactName || formData.emergencyContactRelationship || formData.emergencyContact) && (
-                      <div className="p-4 bg-gray-50 rounded-xl">
-                        <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Emergency Contact</p>
+                      <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                        <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Emergency Contact</p>
                         <div className="mt-2 space-y-1">
-                          {formData.emergencyContactName && <p className="text-sm font-medium text-gray-900">Name: {formData.emergencyContactName}</p>}
-                          {formData.emergencyContactRelationship && <p className="text-sm font-medium text-gray-900">Relationship: {formData.emergencyContactRelationship}</p>}
-                          {formData.emergencyContact && <p className="text-sm font-medium text-gray-900">Phone: {formData.emergencyContact}</p>}
+                          {formData.emergencyContactName && <p className={`text-sm font-medium ${ui.strong}`}>Name: {formData.emergencyContactName}</p>}
+                          {formData.emergencyContactRelationship && <p className={`text-sm font-medium ${ui.strong}`}>Relationship: {formData.emergencyContactRelationship}</p>}
+                          {formData.emergencyContact && <p className={`text-sm font-medium ${ui.strong}`}>Phone: {formData.emergencyContact}</p>}
                         </div>
                       </div>
                     )}
 
                     {formData.address && (
-                      <div className="col-span-2 p-4 bg-gray-50 rounded-xl">
-                        <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Address</p>
-                        <p className="text-lg font-bold text-gray-900 mt-2">{formData.address}</p>
+                      <div className={`sm:col-span-2 min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                        <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Address</p>
+                        <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>{formData.address}</p>
                       </div>
                     )}
 
                     {formData.requestPasswordChange && (
-                      <div className="col-span-2 p-4 bg-orange-50 border border-orange-200 rounded-xl flex items-center gap-3">
-                        <AlertCircle className="w-5 h-5 text-orange-600" />
+                      <div className={`sm:col-span-2 p-4 border rounded-xl flex items-center gap-3 ${t.banner}`}>
+                        <AlertCircle className="w-5 h-5" />
                         <div>
-                          <p className="font-semibold text-orange-900">Password change required</p>
-                          <p className="text-sm text-orange-700">Employee must change password on first login</p>
+                          <p className="font-semibold">Password change required</p>
+                          <p className="text-sm">Employee must change password on first login</p>
                         </div>
                       </div>
                     )}
 
                     {/* In Step 4 Review section - Add role display */}
                     {/* {formData.selectedRole && (
-                      <div className="p-4 bg-gray-50 rounded-xl">
-                        <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Assigned Role</p>
-                        <p className="text-lg font-bold text-gray-900 mt-2">
+                      <div className={`min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                        <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Assigned Role</p>
+                        <p className={`text-base sm:text-lg font-bold ${ui.strong} mt-2`}>
                           {roles.find(r => r.id === parseInt(formData.selectedRole))?.name || 'Not assigned'}
                         </p>
                       </div>
                     )} */}
 
                     {formData.dynamicResources.length > 0 && (
-                      <div className="col-span-2 p-4 bg-gray-50 rounded-xl">
-                        <p className="text-xs text-gray-600 font-medium uppercase tracking-wide">Resources Issued</p>
+                      <div className={`sm:col-span-2 min-w-0 break-words p-4 ${ui.soft} rounded-xl`}>
+                        <p className={`text-xs ${ui.muted} font-medium uppercase tracking-wide`}>Resources Issued</p>
                         <div className="mt-3 grid gap-2">
                           {formData.dynamicResources.map((resource) => (
                             <div key={resource.id} className="flex items-center justify-between text-sm">
                               <div>
-                                <div className="font-medium text-gray-800">{resource.name}</div>
-                                {resource.serial && <div className="text-xs text-gray-500">{resource.serial}</div>}
+                                <div className={`font-medium ${ui.strong}`}>{resource.name}</div>
+                                {resource.serial && <div className={`text-xs ${ui.faint}`}>{resource.serial}</div>}
                               </div>
                               <div>
                                 <button
                                   type="button"
                                   disabled
-                                  className="px-3 py-1 bg-gray-100 text-gray-500 rounded text-xs"
+                                  className={`px-3 py-1 rounded text-xs ${ui.off}`}
                                 >
                                   Issued
                                 </button>
@@ -1745,7 +1795,7 @@ const Employee_onboarding_compo = () => {
                           ))}
 
                           {formData.resourcesNote && (
-                            <div className="text-sm text-gray-700 mt-2 pt-2 border-t border-gray-200">Note: {formData.resourcesNote}</div>
+                            <div className={`text-sm ${ui.body} mt-2 pt-2 border-t ${ui.line}`}>Note: {formData.resourcesNote}</div>
                           )}
                         </div>
                       </div>
@@ -1755,13 +1805,13 @@ const Employee_onboarding_compo = () => {
               )}
 
               {/* Navigation Buttons */}
-              <div className="flex justify-between gap-4 mt-14 pt-10 border-t-2 border-gray-200">
+              <div className={`flex flex-col-reverse sm:flex-row sm:justify-between gap-3 sm:gap-4 mt-8 pt-6 sm:mt-14 sm:pt-10 border-t-2 ${ui.line}`}>
                 <button
                   onClick={handlePreviousStep}
                   disabled={onboardingStep === 1}
-                  className={`px-10 py-3 rounded-lg font-semibold transition-all text-base ${onboardingStep === 1
-                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300 hover:shadow-md'
+                  className={`px-6 sm:px-10 py-3 rounded-lg font-semibold transition-all text-base ${onboardingStep === 1
+                    ? `${ui.off} cursor-not-allowed`
+                    : t.iconBtn
                     }`}
                 >
                   ← Previous
@@ -1771,14 +1821,14 @@ const Employee_onboarding_compo = () => {
                   <button
                     onClick={handleSubmit}
                     disabled={isLoading}
-                    className={`flex items-center gap-3 px-10 py-3 rounded-lg font-semibold text-base transition-all ${isLoading
-                      ? 'bg-gray-400 text-white cursor-not-allowed opacity-75'
-                      : 'bg-gradient-to-r from-green-500 to-green-600 text-white hover:shadow-xl hover:scale-105'
+                    className={`flex justify-center items-center gap-3 px-6 sm:px-10 py-3 rounded-lg font-semibold text-base transition-all ${isLoading
+                      ? `${ui.off} cursor-not-allowed`
+                      : `${t.endBtn} hover:scale-105`
                       }`}
                   >
                     {isLoading ? (
                       <>
-                        <div className="w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
+                        <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
                         <span>Processing...</span>
                       </>
                     ) : (
@@ -1791,7 +1841,7 @@ const Employee_onboarding_compo = () => {
                 ) : (
                   <button
                     onClick={handleNextStep}
-                    className="flex items-center gap-2 px-10 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:shadow-xl transition-all font-semibold text-base hover:scale-105"
+                    className={`flex justify-center items-center gap-2 px-6 sm:px-10 py-3 rounded-lg font-semibold text-base hover:scale-105 ${t.endBtn}`}
                   >
                     Next →
                   </button>
@@ -1801,13 +1851,13 @@ const Employee_onboarding_compo = () => {
 
             {/* Recently Onboarded Employees Table */}
             {employees.length > 0 && (
-              <div className="mt-14 mx-6">
-                <h3 className="text-2xl font-bold text-gray-900 mb-6">Recently Onboarded Employees</h3>
-                <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-lg">
+              <div className="mt-8 sm:mt-14 lg:mx-6">
+                <h3 className={`text-xl sm:text-2xl font-bold ${ui.strong} mb-4 sm:mb-6`}>Recently Onboarded Employees</h3>
+                <div className={`${ui.surface} rounded-xl border ${ui.line} overflow-hidden shadow-lg`}>
                   <div className="overflow-x-auto">
-                    <table className="w-full">
+                    <table className="w-full min-w-[900px]">
                       <thead>
-                        <tr className="bg-gradient-to-r from-blue-500 to-blue-600 text-white">
+                        <tr className={`${ui.soft} ${ui.muted}`}>
                           <th className="px-6 py-4 text-left text-sm font-semibold">Employee ID</th>
                           <th className="px-6 py-4 text-left text-sm font-semibold">Name</th>
                           <th className="px-6 py-4 text-left text-sm font-semibold">Email</th>
@@ -1821,15 +1871,14 @@ const Employee_onboarding_compo = () => {
                       </thead>
                       <tbody>
                         {employees.map((emp, index) => (
-                          <tr key={emp.id} className={`border-t border-gray-200 hover:bg-blue-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
-                            }`}>
-                            <td className="px-6 py-4 text-sm font-semibold text-gray-900">{emp.employeeId}</td>
-                            <td className="px-6 py-4 text-sm text-gray-900 font-medium">{emp.name}</td>
-                            <td className="px-6 py-4 text-sm text-gray-600">{emp.email}</td>
-                            <td className="px-6 py-4 text-sm text-gray-600">{emp.department}</td>
-                            <td className="px-6 py-4 text-sm text-gray-600">{emp.sub_department || ''}</td>
-                            <td className="px-6 py-4 text-sm font-semibold text-gray-900">PKR {Number(emp.baseSalary || 0).toLocaleString()}</td>
-                            <td className="px-6 py-4 text-sm font-bold text-green-600">PKR {Number(emp.totalCompensation || emp.baseSalary || 0).toLocaleString()}</td>
+                          <tr key={emp.id} className={`border-t transition-colors ${ui.line} ${ui.hover} ${index % 2 === 0 ? '' : ui.soft}`}>
+                            <td className={`px-6 py-4 text-sm font-semibold ${ui.strong}`}>{emp.employeeId}</td>
+                            <td className={`px-6 py-4 text-sm ${ui.strong} font-medium`}>{emp.name}</td>
+                            <td className={`px-6 py-4 text-sm ${ui.muted}`}>{emp.email}</td>
+                            <td className={`px-6 py-4 text-sm ${ui.muted}`}>{emp.department}</td>
+                            <td className={`px-6 py-4 text-sm ${ui.muted}`}>{emp.sub_department || ''}</td>
+                            <td className={`px-6 py-4 text-sm font-semibold ${ui.strong}`}>PKR {Number(emp.baseSalary || 0).toLocaleString()}</td>
+                            <td className={`px-6 py-4 text-sm font-bold ${ui.okText}`}>PKR {Number(emp.totalCompensation || emp.baseSalary || 0).toLocaleString()}</td>
                             <td className="px-6 py-4 text-sm">
                               {(
                                 (emp.laptop ? 1 : 0) +
@@ -1839,7 +1888,7 @@ const Employee_onboarding_compo = () => {
                                 (emp.monitor ? 1 : 0) +
                                 (emp.other ? 1 : 0)
                               ) > 0 ? (
-                                <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold">
+                                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${ui.chip}`}>
                                   {(
                                     (emp.laptop ? 1 : 0) +
                                     (emp.charger ? 1 : 0) +
@@ -1850,11 +1899,11 @@ const Employee_onboarding_compo = () => {
                                   )} items
                                 </span>
                               ) : (
-                                <span className="text-gray-400">None</span>
+                                <span className={`${ui.faint}`}>None</span>
                               )}
                             </td>
                             <td className="px-6 py-4 text-sm">
-                              <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold">
+                              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${ui.okChip}`}>
                                 {emp.status}
                               </span>
                             </td>

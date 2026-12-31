@@ -124,7 +124,7 @@ const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Se
 
 const pageExt = {
   light: {
-    line: "border-[#DCE7F3]",
+    line: "border-[#DCE7F3]", divide: "divide-[#DCE7F3]",
     soft: "bg-[#F5F9FE]",
     input:
       "bg-white border border-[#CBDAEA] text-[#10243C] placeholder:text-slate-400 outline-none focus:border-[#1670C9] focus:ring-2 focus:ring-[#1670C9]/20",
@@ -149,7 +149,7 @@ const pageExt = {
     dd: "shadow-xl shadow-slate-900/10",
   },
   dark: {
-    line: "border-white/[0.08]",
+    line: "border-white/[0.08]", divide: "divide-white/[0.08]",
     soft: "bg-white/[0.03]",
     input:
       "bg-[#11151D] border border-white/10 text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20",
@@ -215,7 +215,7 @@ const ActiveBadge = ({ active, T }) => (
 );
 
 const IconBtn = ({ onClick, title, className, children }) => (
-  <button onClick={onClick} title={title} aria-label={title} className={`rounded-lg p-2 transition ${className}`}>
+  <button onClick={onClick} title={title} aria-label={title} className={`inline-flex items-center justify-center rounded-lg p-2 transition ${className}`}>
     {children}
   </button>
 );
@@ -738,47 +738,50 @@ const AdminExpense = () => {
         >
           <main className="flex-1 overflow-y-auto">
             <div className="mx-auto space-y-6 px-4 pb-10 pt-4 sm:px-6 md:pt-6 lg:px-8">
-              {/* Action toolbar */}
-              {activeTab !== "payment-types" && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <button
-                    onClick={fetchExpenses}
-                    className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${T.btnGhost}`}
-                  >
-                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-                    <span className="hidden sm:inline">Refresh</span>
-                  </button>
-                  <button
-                    onClick={activeTab === "expenses" ? openAddExpense : openAddCategory}
-                    className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${T.btnPrimary}`}
-                  >
-                    <Plus className="h-4 w-4" />
-                    {activeTab === "expenses" ? "Add Expense" : "Add Category"}
-                  </button>
-                </div>
-              )}
-
+              {/* Tabs + page actions */}
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               {/* Tabs */}
-              <div className="max-w-full overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                <div className={`inline-flex rounded-xl p-1 ${T.seg}`} role="tablist">
+              <div className="min-w-0 max-w-full overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                <div className={`flex w-full rounded-xl p-1 sm:inline-flex sm:w-auto ${T.seg}`} role="tablist">
                   {tabs.map(({ id, label, icon: Icon, count }) => (
                     <button
                       key={id}
                       role="tab"
                       aria-selected={activeTab === id}
                       onClick={() => setActiveTab(id)}
-                      className={`flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition sm:px-4 ${
+                      className={`flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-semibold sm:flex-none sm:gap-2 sm:text-sm transition sm:px-4 ${
                         activeTab === id ? T.segOn : T.segOff
                       }`}
                     >
-                      <Icon className="h-4 w-4" />
+                      <Icon className="hidden h-4 w-4 sm:block" />
                       {label}
                       {count !== undefined && (
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${T.runningChip}`}>{count}</span>
+                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold sm:px-2 sm:text-xs ${T.runningChip}`}>{count}</span>
                       )}
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {activeTab !== "payment-types" && (
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    onClick={fetchExpenses}
+                    aria-label="Refresh"
+                    className={`flex h-11 min-w-[44px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition sm:px-4 ${T.btnGhost}`}
+                  >
+                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                    <span className="hidden sm:inline">Refresh</span>
+                  </button>
+                  <button
+                    onClick={activeTab === "expenses" ? openAddExpense : openAddCategory}
+                    className={`flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition sm:flex-none ${T.btnPrimary}`}
+                  >
+                    <Plus className="h-4 w-4" />
+                    {activeTab === "expenses" ? "Add Expense" : "Add Category"}
+                  </button>
+                </div>
+              )}
               </div>
 
               {error && (
@@ -876,7 +879,7 @@ const AdminExpense = () => {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex w-full items-center gap-2 sm:w-auto">
                         <button onClick={goPrevMonth} aria-label="Previous month" className={`rounded-lg p-2 ${T.btnGhost}`}>
                           <ChevronLeft className="h-4 w-4" />
                         </button>
@@ -887,7 +890,7 @@ const AdminExpense = () => {
                             setSelectedMonth(Number(e.target.value));
                           }}
                           aria-label="Month"
-                          className={`rounded-lg px-3 py-2 text-sm font-semibold ${T.input}`}
+                          className={`min-w-0 flex-1 rounded-lg px-3 py-2 text-sm font-semibold sm:flex-none ${T.input}`}
                         >
                           {MONTH_SHORT.map((m, i) => (
                             <option key={m} value={i}>{m}</option>
@@ -900,7 +903,7 @@ const AdminExpense = () => {
                             setSelectedYear(Number(e.target.value));
                           }}
                           aria-label="Year"
-                          className={`rounded-lg px-3 py-2 text-sm font-semibold ${T.input}`}
+                          className={`min-w-0 flex-1 rounded-lg px-3 py-2 text-sm font-semibold sm:flex-none ${T.input}`}
                         >
                           {yearOptions.map((y) => (
                             <option key={y} value={y}>{y}</option>
@@ -913,9 +916,9 @@ const AdminExpense = () => {
                     </div>
 
                     <div className="space-y-4 p-4 sm:p-5">
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]">
+                      <div className="grid grid-cols-2 gap-3 xl:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]">
                         {/* Search with autocomplete */}
-                        <div ref={searchRef} className="relative">
+                        <div ref={searchRef} className="relative col-span-2 xl:col-span-1">
                           <label className={labelClass} htmlFor="exp-search">Search</label>
                           <Search className={`pointer-events-none absolute bottom-3 left-3.5 h-4 w-4 ${T.muted}`} />
                           <input
@@ -973,7 +976,7 @@ const AdminExpense = () => {
                           )}
                         </div>
 
-                        <div>
+                        <div className="col-span-2 min-w-0 sm:col-span-1">
                           <label className={labelClass} htmlFor="exp-cat">Category</label>
                           <select
                             id="exp-cat"
@@ -990,29 +993,7 @@ const AdminExpense = () => {
                           </select>
                         </div>
 
-                        <div>
-                          <label className={labelClass} htmlFor="exp-from">From</label>
-                          <input
-                            id="exp-from"
-                            type="date"
-                            value={dateRange.from}
-                            onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })}
-                            className={fieldClass}
-                          />
-                        </div>
-
-                        <div>
-                          <label className={labelClass} htmlFor="exp-to">To</label>
-                          <input
-                            id="exp-to"
-                            type="date"
-                            value={dateRange.to}
-                            onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })}
-                            className={fieldClass}
-                          />
-                        </div>
-
-                        <div>
+                        <div className="col-span-2 min-w-0 sm:col-span-1">
                           <label className={labelClass} htmlFor="exp-pay">Payment Type</label>
                           <select
                             id="exp-pay"
@@ -1026,6 +1007,29 @@ const AdminExpense = () => {
                             ))}
                           </select>
                         </div>
+
+                        <div className="min-w-0">
+                          <label className={labelClass} htmlFor="exp-from">From</label>
+                          <input
+                            id="exp-from"
+                            type="date"
+                            value={dateRange.from}
+                            onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })}
+                            className={fieldClass}
+                          />
+                        </div>
+
+                        <div className="min-w-0">
+                          <label className={labelClass} htmlFor="exp-to">To</label>
+                          <input
+                            id="exp-to"
+                            type="date"
+                            value={dateRange.to}
+                            onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })}
+                            className={fieldClass}
+                          />
+                        </div>
+
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1069,7 +1073,7 @@ const AdminExpense = () => {
                   )}
 
                   <section className={`rounded-2xl p-4 sm:p-5 ${T.card}`}>
-                    <div className="relative max-w-md">
+                    <div className="relative">
                       <Search className={`pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${T.muted}`} />
                       <input
                         type="text"
@@ -1082,9 +1086,9 @@ const AdminExpense = () => {
                   </section>
 
                   {/* Phones: cards (2 columns) */}
-                  <div className="grid grid-cols-2 gap-3 md:hidden">
+                  <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 md:hidden">
                     {filteredCats.length === 0 ? (
-                      <div className={`col-span-2 rounded-2xl ${T.card}`}>
+                      <div className={`col-span-full rounded-2xl ${T.card}`}>
                         <Empty
                           T={T}
                           icon={Tag}
@@ -1096,7 +1100,7 @@ const AdminExpense = () => {
                       filteredCats.map((cat) => (
                         <div
                           key={cat.id}
-                          className={`rounded-2xl p-4 ${T.card} ${!cat.is_active ? "opacity-60" : ""}`}
+                          className={`flex flex-col rounded-2xl p-3 ${T.card} ${!cat.is_active ? "opacity-60" : ""}`}
                         >
                           <div className="flex items-center gap-2">
                             <span
@@ -1111,8 +1115,8 @@ const AdminExpense = () => {
                             </div>
                             <ActiveBadge T={T} active={!!cat.is_active} />
                           </div>
-                          {cat.description && <p className={`mt-2 line-clamp-2 text-xs ${T.text}`}>{cat.description}</p>}
-                          <div className={`mt-3 flex items-center justify-end gap-1 border-t pt-3 ${T.line}`}>
+                          <p className={`mb-3 mt-2 line-clamp-2 break-words text-xs ${T.text}`}>{cat.description || "—"}</p>
+                          <div className={`mt-auto grid grid-cols-3 gap-2 border-t pt-2 ${T.line}`}>
                             <IconBtn
                               onClick={() => handleToggleCategoryActive(cat)}
                               title={cat.is_active ? "Deactivate" : "Activate"}
@@ -1141,10 +1145,10 @@ const AdminExpense = () => {
                             <Th>Category</Th>
                             <Th>Description</Th>
                             <Th>Status</Th>
-                            <Th>Actions</Th>
+                            <Th className="!text-right">Actions</Th>
                           </tr>
                         </thead>
-                        <tbody className={`divide-y ${T.line}`}>
+                        <tbody className={`divide-y ${T.divide}`}>
                           {filteredCats.length === 0 ? (
                             <tr>
                               <td colSpan="4">
@@ -1183,7 +1187,7 @@ const AdminExpense = () => {
                                   <ActiveBadge T={T} active={!!cat.is_active} />
                                 </td>
                                 <td className="px-5 py-3.5">
-                                  <div className="flex items-center gap-1">
+                                  <div className="flex items-center justify-end gap-1">
                                     <IconBtn
                                       onClick={() => handleToggleCategoryActive(cat)}
                                       title={cat.is_active ? "Deactivate" : "Activate"}
@@ -1290,7 +1294,7 @@ const ExpenseTable = ({ data, loading, onView, onEdit, onDelete, filteredTotal }
   }
 
   const Actions = ({ expense }) => (
-    <div className="flex items-center gap-1">
+    <div className="flex shrink-0 items-center justify-end gap-1">
       <IconBtn onClick={() => onView(expense)} title="View" className={T.iconBlue}>
         <Eye size={14} />
       </IconBtn>
@@ -1306,15 +1310,15 @@ const ExpenseTable = ({ data, loading, onView, onEdit, onDelete, filteredTotal }
   return (
     <div className="space-y-3">
       {/* Phones: cards in 2-column grid */}
-      <div className="grid grid-cols-2 gap-3 md:hidden">
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:hidden">
         {data.length === 0 ? (
-          <div className={`col-span-2 rounded-2xl ${T.card}`}>
+          <div className={`col-span-full rounded-2xl ${T.card}`}>
             <Empty T={T} icon={Receipt} title="No expense records" text='Click "Add Expense" to get started.' />
           </div>
         ) : (
           data.map((expense) => (
             <div key={expense.id} className={`rounded-2xl p-3 ${T.card}`}>
-              <div className="flex flex-col gap-2">
+              <div className="flex h-full flex-col gap-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-semibold" style={{ color: T.series.month }}>
@@ -1340,7 +1344,7 @@ const ExpenseTable = ({ data, loading, onView, onEdit, onDelete, filteredTotal }
                   {expense.note || <i className={T.faint}>No note</i>}
                 </p>
 
-                <div className={`flex items-center justify-between gap-1 border-t pt-2 ${T.line}`}>
+                <div className={`mt-auto flex items-center justify-between gap-1 border-t pt-2 ${T.line}`}>
                   <span className={`truncate text-[10px] ${T.muted}`}>By {expense.created_by_name || "—"}</span>
                   <Actions expense={expense} />
                 </div>
@@ -1351,7 +1355,7 @@ const ExpenseTable = ({ data, loading, onView, onEdit, onDelete, filteredTotal }
       </div>
 
       {/* Tablet / desktop: table */}
-      <div className={`hidden overflow-hidden rounded-2xl md:block ${T.card}`}>
+      <div className={`hidden overflow-hidden rounded-2xl lg:block ${T.card}`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px]">
             <thead className={T.thead}>
@@ -1362,10 +1366,10 @@ const ExpenseTable = ({ data, loading, onView, onEdit, onDelete, filteredTotal }
                 <Th>Payment Type</Th>
                 <Th>Created By</Th>
                 <Th>Note</Th>
-                <Th>Actions</Th>
+                <Th className="!text-right">Actions</Th>
               </tr>
             </thead>
-            <tbody className={`divide-y ${T.line}`}>
+            <tbody className={`divide-y ${T.divide}`}>
               {data.length === 0 ? (
                 <tr>
                   <td colSpan="7">
@@ -1409,7 +1413,7 @@ const ExpenseTable = ({ data, loading, onView, onEdit, onDelete, filteredTotal }
       </div>
 
       {data.length > 0 && (
-        <div className={`flex items-center justify-between gap-4 rounded-2xl px-5 py-4 ${T.card}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl px-4 py-4 sm:px-5 ${T.card}`}>
           <div>
             <p className={`text-sm font-semibold ${T.text}`}>Total Filtered Amount</p>
             <p className={`text-xs ${T.muted}`}>{data.length} transactions</p>

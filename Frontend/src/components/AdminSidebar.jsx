@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { NotificationBell } from './Notifications';
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { confirmDialog } from '../utils/confirm';
 import { useTheme } from '../utils/theme';
@@ -21,16 +19,8 @@ import {
   Sun,
   Moon,
   X,
-  LogOut,
-  Megaphone
+  Megaphone,
 } from 'lucide-react';
-
-/**
- * Responsive layout (mirrors EmployeeSidebar)
- *  - < 768px   : slide-in drawer (floating menu button, top-left)
- *  - 768-1023  : slim floating icon rail (always collapsed)
- *  - >= 1024   : floating sidebar card, collapsible via isCollapsed / setIsCollapsed
- */
 
 const bpOf = (w) => (w < 768 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop');
 
@@ -71,7 +61,8 @@ const S = {
   },
 };
 
-const ACTIVE = 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg shadow-blue-500/30';
+const ACTIVE =
+  'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg shadow-blue-500/30';
 
 const AdminSidebar = ({
   isCollapsed = false,
@@ -104,13 +95,10 @@ const AdminSidebar = ({
     { id: 'memos', icon: FileText, label: 'Memos', path: '/admin/memos' },
     { id: 'activity', icon: Activity, label: 'Activity', path: '/admin/activity' },
     { id: 'announcements', icon: Megaphone, label: 'Announcements', path: '/announcements' },
-    { id: 'activity', icon: Activity, label: 'Activity', path: '/admin/activity' }
   ];
 
   const displayName = user?.name || user?.username || user?.email || 'Admin';
   const initial = String(displayName).charAt(0).toUpperCase();
-
-  /* ---------------------------- effects ---------------------------- */
 
   useEffect(() => {
     const onResize = () => setBp(bpOf(window.innerWidth));
@@ -118,7 +106,6 @@ const AdminSidebar = ({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // Keep activeItem in sync with the current route
   useEffect(() => {
     menuItems.forEach((item) => {
       if (item.path && location.pathname === item.path) setActiveItem(item.id);
@@ -126,24 +113,20 @@ const AdminSidebar = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, setActiveItem]);
 
-  // Close the drawer on route change
   useEffect(() => {
     setDrawerOpen(false);
   }, [location.pathname]);
 
-  // Close drawer when leaving mobile breakpoint
   useEffect(() => {
     if (!isMobile) setDrawerOpen(false);
   }, [isMobile]);
 
-  // Escape to close drawer
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && setDrawerOpen(false);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Lock page scroll while drawer open
   useEffect(() => {
     if (!drawerOpen) return;
     const prev = document.body.style.overflow;
@@ -153,9 +136,8 @@ const AdminSidebar = ({
     };
   }, [drawerOpen]);
 
-  /* ---------------------------- handlers --------------------------- */
-
-  const isItemActive = (item) => activeItem === item.id || location.pathname === item.path;
+  const isItemActive = (item) =>
+    activeItem === item.id || location.pathname === item.path;
 
   const handleNavigation = (item) => {
     setActiveItem(item.id);
@@ -173,7 +155,8 @@ const AdminSidebar = ({
       return;
 
     try {
-      const token = localStorage.getItem('token') || localStorage.getItem('authToken');
+      const token =
+        localStorage.getItem('token') || localStorage.getItem('authToken');
       await logoutNoCheckout(!!token);
     } catch (err) {
       console.error('Logout failed:', err);
@@ -195,8 +178,6 @@ const AdminSidebar = ({
     if (dx < -60) setDrawerOpen(false);
   };
 
-  /* ----------------------------- pieces ---------------------------- */
-
   const themeControl = (isCollapsedView) =>
     isCollapsedView ? (
       <button
@@ -207,7 +188,11 @@ const AdminSidebar = ({
         {isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
       </button>
     ) : (
-      <div className={`grid grid-cols-2 gap-1 rounded-xl p-1 ${s.seg}`} role="group" aria-label="Theme">
+      <div
+        className={`grid grid-cols-2 gap-1 rounded-xl p-1 ${s.seg}`}
+        role="group"
+        aria-label="Theme"
+      >
         {[
           { id: 'light', label: 'Light', Icon: Sun },
           { id: 'dark', label: 'Dark', Icon: Moon },
@@ -235,7 +220,9 @@ const AdminSidebar = ({
       {/* header */}
       <div
         className={`flex shrink-0 items-center ${
-          isCollapsedView ? 'flex-col gap-2 px-2 pb-3 pt-4' : 'justify-between px-4 pb-3 pt-4'
+          isCollapsedView
+            ? 'flex-col gap-2 px-2 pb-3 pt-4'
+            : 'justify-between px-4 pb-3 pt-4'
         }`}
       >
         <div className="flex items-center gap-2.5">
@@ -243,47 +230,9 @@ const AdminSidebar = ({
             D
           </span>
           {!isCollapsedView && (
-            <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>Digious CRM</span>
-  return (
-    <>
-      {/* Mobile Overlay */}
-      {!isCollapsed && (
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
-          onClick={() => setIsCollapsed(true)}
-        />
-      )}
-
-      {/* Sidebar */}
-      <div className={`
-        fixed lg:static inset-y-0 left-0 z-50
-        bg-blue-50/80 backdrop-blur-md border-r border-blue-200/40
-        transition-all duration-500 ease-in-out
-        flex flex-col pr-2
-        ${isCollapsed ? '-translate-x-full lg:translate-x-0 lg:w-20' : 'translate-x-0 w-64'}
-        shadow-xl shadow-blue-500/10
-      `}>
-        
-        {/* User Profile */}
-        <div className="p-4 border-b border-blue-200/40">
-          {!isCollapsed ? (
-            <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-red-500/30">
-                {String(user?.name || user?.username || user?.email || 'Admin').charAt(0).toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-slate-800 truncate">{user?.name || user?.email || 'Admin'}</p>
-                <p className="text-xs text-slate-500 truncate">Administrator</p>
-              </div>
-              <NotificationBell />
-            </div>
-          ) : (
-            <div className="flex flex-col items-center space-y-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-600 rounded-xl flex items-center justify-center text-white font-semibold text-lg shadow-lg shadow-red-500/30">
-                {String(user?.name || user?.username || user?.email || 'Admin').charAt(0).toUpperCase()}
-              </div>
-              <NotificationBell />
-            </div>
+            <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>
+              Digious CRM
+            </span>
           )}
         </div>
 
@@ -296,13 +245,17 @@ const AdminSidebar = ({
             <X className="h-4 w-4" />
           </button>
         )}
-        {isDesktop && (
+        {isDesktop && !inDrawer && (
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
             title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className={`flex h-8 w-8 items-center justify-center rounded-lg transition ${s.ghost}`}
           >
-            {isCollapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+            {isCollapsed ? (
+              <ChevronsRight className="h-4 w-4" />
+            ) : (
+              <ChevronsLeft className="h-4 w-4" />
+            )}
           </button>
         )}
       </div>
@@ -323,13 +276,9 @@ const AdminSidebar = ({
                 <p className={`truncate text-sm font-semibold ${s.name}`}>{displayName}</p>
                 <p className={`truncate text-xs ${s.sub}`}>Administrator</p>
               </div>
-              <button
-                title="Notifications"
-                className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition ${s.ghost}`}
-              >
-                <Bell className="h-4 w-4" />
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
-              </button>
+              <div className="flex h-8 w-8 items-center justify-center">
+                <NotificationBell />
+              </div>
             </>
           )}
         </div>
@@ -351,7 +300,11 @@ const AdminSidebar = ({
                   isCollapsedView ? 'h-10 justify-center' : 'gap-3 px-3 py-2.5'
                 } ${active ? ACTIVE : s.navOff}`}
               >
-                <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-white' : s.navIconOff}`} />
+                <Icon
+                  className={`h-[18px] w-[18px] shrink-0 ${
+                    active ? 'text-white' : s.navIconOff
+                  }`}
+                />
                 {!isCollapsedView && <span className="truncate">{item.label}</span>}
               </button>
             );
@@ -379,9 +332,6 @@ const AdminSidebar = ({
     </div>
   );
 
-  /* ----------------------------- render ---------------------------- */
-
-  // Phones: floating menu button + drawer
   if (isMobile) {
     return (
       <>
@@ -395,7 +345,10 @@ const AdminSidebar = ({
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`} aria-hidden={!drawerOpen}>
+        <div
+          className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`}
+          aria-hidden={!drawerOpen}
+        >
           <div
             onClick={() => setDrawerOpen(false)}
             className={`absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 ${
@@ -420,7 +373,6 @@ const AdminSidebar = ({
     );
   }
 
-  // Tablet rail + desktop sidebar: floating card
   return (
     <aside
       className={`sticky h-[calc(100dvh)] shrink-0 overflow-hidden border transition-[width] duration-300 ease-in-out ${s.card} ${

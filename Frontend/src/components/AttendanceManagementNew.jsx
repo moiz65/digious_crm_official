@@ -79,6 +79,12 @@ const formatLocalDateKey = (dateValue) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
+// Months are compared as one number, so year changes need no special cases
+const monthIndex = (month, year) => year * 12 + (month - 1);
+const fromMonthIndex = (i) => ({ month: (i % 12) + 1, year: Math.floor(i / 12) });
+const currentMonthIndex = () => monthIndex(new Date().getMonth() + 1, new Date().getFullYear());
+const MONTHS_BACK = 36; // how far back the Monthly tab can go
+
 const downloadCSV = (filename, rows) => {
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const csv = rows.map((r) => r.map(esc).join(",")).join("\n");
@@ -328,8 +334,8 @@ const AttendanceManagement = () => {
   // Date
   const [viewMode, setViewMode] = useState("today");
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [selectedMonth] = useState(new Date().getMonth() + 1);
-  const [selectedYear] = useState(new Date().getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
   // Monthly detail
   const [selectedEmployeeForMonthly, setSelectedEmployeeForMonthly] = useState(null);
@@ -662,7 +668,13 @@ const AttendanceManagement = () => {
     fetchEmployeeMonthlyAttendance(employee, selectedMonth, selectedYear);
   };
 
+  // Used by both the Monthly tab picker and the employee detail picker
   const handleDetailMonthChange = (month, year) => {
+    const latest = currentMonthIndex();
+    const index = Math.min(Math.max(monthIndex(month, year), latest - MONTHS_BACK), latest);
+    ({ month, year } = fromMonthIndex(index));
+    setSelectedMonth(month);
+    setSelectedYear(year);
     setDetailMonth(month);
     setDetailYear(year);
     if (selectedEmployeeForMonthly) {
@@ -823,6 +835,45 @@ const AttendanceManagement = () => {
                 </button>
               ))}
             </div>
+
+            {viewMode === "monthly" && !showMonthlyDetail && (
+              <div className="flex max-w-full items-center gap-2">
+                <button
+                  onClick={() => handleDetailMonthChange(selectedMonth - 1, selectedYear)}
+                  disabled={monthIndex(selectedMonth, selectedYear) <= currentMonthIndex() - MONTHS_BACK}
+                  aria-label="Previous month"
+                  className={heroBtn}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <select
+                  value={monthIndex(selectedMonth, selectedYear)}
+                  onChange={(e) => {
+                    const next = fromMonthIndex(Number(e.target.value));
+                    handleDetailMonthChange(next.month, next.year);
+                  }}
+                  aria-label="Select month"
+                  className={`min-w-0 rounded-2xl px-3.5 py-2.5 text-sm font-semibold ${T.input}`}
+                >
+                  {Array.from({ length: MONTHS_BACK + 1 }, (_, i) => currentMonthIndex() - i).map((i) => {
+                    const { month, year } = fromMonthIndex(i);
+                    return (
+                      <option key={i} value={i}>
+                        {new Date(year, month - 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                      </option>
+                    );
+                  })}
+                </select>
+                <button
+                  onClick={() => handleDetailMonthChange(selectedMonth + 1, selectedYear)}
+                  disabled={monthIndex(selectedMonth, selectedYear) >= currentMonthIndex()}
+                  aria-label="Next month"
+                  className={heroBtn}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
 
             {viewMode === "today" && (
               <div className="flex items-center gap-2">
@@ -1188,14 +1239,11 @@ const MonthlyAttendanceDetail = ({
     return s;
   }, [displayRecords]);
 
-  const goToPreviousMonth = () =>
-    detailMonth === 1
-      ? onMonthChange(12, detailYear - 1)
-      : onMonthChange(detailMonth - 1, detailYear);
-  const goToNextMonth = () =>
-    detailMonth === 12
-      ? onMonthChange(1, detailYear + 1)
-      : onMonthChange(detailMonth + 1, detailYear);
+  const goToPreviousMonth = () => onMonthChange(detailMonth - 1, detailYear);
+  const goToNextMonth = () => onMonthChange(detailMonth + 1, detailYear);
+  const latestMonth = currentMonthIndex();
+  const latestYear = fromMonthIndex(latestMonth).year;
+  const firstYear = fromMonthIndex(latestMonth - MONTHS_BACK).year;
 
   const exportMonth = () =>
     downloadCSV(
@@ -1269,7 +1317,7 @@ const MonthlyAttendanceDetail = ({
               className={`rounded-lg px-3 py-2 text-sm font-medium ${T.input}`}
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>
+                <option key={m} value={m} disabled={monthIndex(m, detailYear) > latestMonth}>
                   {new Date(2024, m - 1).toLocaleDateString("en-US", { month: "long" })}
                 </option>
               ))}
@@ -1280,7 +1328,7 @@ const MonthlyAttendanceDetail = ({
               aria-label="Year"
               className={`rounded-lg px-3 py-2 text-sm font-medium ${T.input}`}
             >
-              {[2023, 2024, 2025, 2026].map((y) => (
+              {Array.from({ length: latestYear - firstYear + 1 }, (_, i) => firstYear + i).map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
@@ -1288,8 +1336,9 @@ const MonthlyAttendanceDetail = ({
             </select>
             <button
               onClick={goToNextMonth}
+              disabled={monthIndex(detailMonth, detailYear) >= latestMonth}
               aria-label="Next month"
-              className={`rounded-lg p-2 ${T.btnGhost}`}
+              className={`rounded-lg p-2 disabled:opacity-50 ${T.btnGhost}`}
             >
               <ChevronRight className="h-4 w-4" />
             </button>

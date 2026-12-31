@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  Eye, EyeOff, Sun, Moon, Loader2, AlertCircle, Check, Circle,
+  Eye, EyeOff, Loader2, AlertCircle, Check, Circle,
   Shield, Users, BarChart3, Briefcase, Code2, Palette
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { endpoints } from '../config/api';
 import DforDigious from '../../src/DforDigious.png';
 
 /* ---------- Theme: same behaviour and storage key as the login page ---------- */
@@ -124,7 +124,6 @@ const Field = ({ name, label, error, hint, children }) => (
     {!error && hint && <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{hint}</p>}
   </div>
 );
-import { endpoints } from '../config/api';
 
 const DEFAULT_ALLOWED_DOMAINS = ['digioussolutions.com', 'digious.com'];
 
@@ -408,83 +407,9 @@ const SignUpPage = () => {
               'email',
               'Work email',
               { type: 'email', autoComplete: 'email', placeholder: 'your.name@digious.com' },
-              'Use your official Digious Solutions email address.'
+              'Use your official company email address.'
             )}
           </>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label htmlFor="firstName" className="block text-sm font-medium text-gray-700">
-                  First Name *
-                </label>
-                <input
-                  id="firstName"
-                  name="firstName"
-                  type="text"
-                  value={formData.firstName}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 ${
-                    errors.firstName 
-                      ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                      : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                  }`}
-                  placeholder="Enter your first name"
-                />
-                {errors.firstName && (
-                  <p className="text-sm text-red-600 animate-shake">{errors.firstName}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="lastName" className="block text-sm font-medium text-gray-700">
-                  Last Name *
-                </label>
-                <input
-                  id="lastName"
-                  name="lastName"
-                  type="text"
-                  value={formData.lastName}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 ${
-                    errors.lastName 
-                      ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                      : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                  }`}
-                  placeholder="Enter your last name"
-                />
-                {errors.lastName && (
-                  <p className="text-sm text-red-600 animate-shake">{errors.lastName}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                Work Email *
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                className={`w-full px-4 py-3 bg-white border-2 rounded-xl shadow-sm focus:outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 ${
-                  errors.email 
-                    ? 'border-red-500 focus:ring-2 focus:ring-red-200' 
-                    : 'border-gray-200 focus:border-[#349dff] focus:ring-2 focus:ring-blue-100'
-                }`}
-                placeholder={`your.name@${allowedDomains[0] || 'digious.com'}`}
-              />
-              {errors.email ? (
-                <p className="text-sm text-red-600 animate-shake">{errors.email}</p>
-              ) : (
-                <p className="text-xs text-gray-500 flex items-center">
-                  <span className="w-2 h-2 bg-green-400 rounded-full mr-2"></span>
-                  Use an allowed company email ({allowedDomains.map((domain) => `@${domain}`).join(', ')})
-                </p>
-              )}
-            </div>
-          </div>
         );
 
       case 2:
@@ -634,7 +559,9 @@ const SignUpPage = () => {
     <div className="min-h-screen grid lg:grid-cols-[0.8fr_1.2fr] bg-white dark:bg-[#0b1220] transition-colors duration-300">
       {/* Brand panel with step list (desktop) */}
       <aside className="hidden lg:flex flex-col justify-between m-3 rounded-3xl p-12 bg-[#0f5fae] dark:bg-[#0d2a4d]">
-        <p className="text-xl font-semibold text-white">Digious Solutions</p>
+        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white p-2">
+          <img src={DforDigious} alt="Digious Solutions" className="max-h-full max-w-full object-contain" />
+        </div>
 
         <ol>
           {steps.map((item, index) => {
@@ -665,24 +592,15 @@ const SignUpPage = () => {
         </ol>
 
         <p className="max-w-sm leading-relaxed text-blue-100">
-          Join the team workspace using your Digious email and employee ID.
+          Join the team workspace using your email and employee ID.
         </p>
       </aside>
 
       {/* Form side */}
       <main className="flex min-h-screen lg:min-h-0 flex-col px-6 py-6 sm:px-10">
-        <div className="flex items-center justify-between">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-white p-1.5 ring-1 ring-slate-200 dark:ring-white/10">
-            <img src={DforDigious} alt="Digious" className="max-h-full max-w-full object-contain" />
-          </div>
-          {/* <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#349dff] transition-colors"
-          >
-            {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-          </button> */}
+        {/* Small screens hide the blue panel, so the logo shows here instead */}
+        <div className="grid h-11 w-11 place-items-center rounded-xl bg-white p-1.5 ring-1 ring-slate-200 dark:ring-white/10 lg:hidden">
+          <img src={DforDigious} alt="Digious Solutions" className="max-h-full max-w-full object-contain" />
         </div>
 
         <div className="flex flex-1 items-center justify-center py-10">
@@ -750,7 +668,7 @@ const SignUpPage = () => {
         </div>
 
         <footer className="text-center text-sm text-slate-500 dark:text-slate-400">
-          © 2026 Digious Solutions. All rights reserved.
+          © {new Date().getFullYear()} Digious Solutions. All rights reserved.
         </footer>
       </main>
     </div>

@@ -449,228 +449,231 @@ const PayrollManagements = () => {
 
   // ── Render ──
   return (
-    <ProtectedModule
-      moduleName="payroll"
-      title="Payroll Management"
-      description="Sensitive salary and payment information. Access requires security verification."
-    >
-      <div className="adv flex h-[100dvh] overflow-hidden" data-theme={theme}>
-        <style>{THEME_CSS}</style>
+    <div className="adv flex h-[100dvh] flex-col overflow-hidden" data-theme={theme}>
+      <style>{THEME_CSS}</style>
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Header — same DashboardHeader component used in SuperAdminDashboard */}
-          <DashboardHeader
-            title="Payroll Management"
-            subtitle={`${periodLabel(selectedYear, selectedMonth)} • ${payrollData.length} employee${payrollData.length === 1 ? "" : "s"}`}
-          />
+      {/* Header — always visible, outside the protection gate */}
+      <DashboardHeader
+        title="Payroll Management"
+        subtitle={`${periodLabel(selectedYear, selectedMonth)} • ${payrollData.length} employee${payrollData.length === 1 ? "" : "s"}`}
+      />
 
-          {/* Action toolbar */}
-          <div className="a-surface a-line flex flex-wrap items-center gap-3 border-b px-4 py-3 lg:px-6">
-            <button
-              onClick={() => setHideAmounts((v) => !v)}
-              className="a-btn"
-              aria-pressed={hideAmounts}
-              title={hideAmounts ? "Show amounts" : "Hide amounts"}
-            >
-              {hideAmounts ? <EyeOff size={15} /> : <Eye size={15} />}
-              <span className="hidden md:inline">{hideAmounts ? "Show amounts" : "Hide amounts"}</span>
-            </button>
-            <button onClick={fetchPayroll} className="a-btn" disabled={loading} aria-label="Refresh">
-              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
-            <button onClick={handleExport} className="a-btn" disabled={loading || !filteredPayroll.length}>
-              <Download size={15} />
-              <span className="hidden sm:inline">Export CSV</span>
-            </button>
-            <button
-              onClick={handleGenerate}
-              disabled={generating || loading || isMonthNotEnded}
-              title={isMonthNotEnded ? "Payroll can be generated only after the month has ended" : "Generate payroll"}
-              className="a-btn a-btn-primary ml-auto"
-            >
-              {generating ? <Loader2 size={15} className="animate-spin" /> : <Banknote size={15} />}
-              {generating ? "Generating…" : "Generate payroll"}
-            </button>
-          </div>
+      {/* Protected content area — sits below header with proper margin */}
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <ProtectedModule
+          moduleName="payroll"
+          title="Payroll Management"
+          description="Sensitive salary and payment information. Access requires security verification."
+        >
+          <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+            {/* Action toolbar */}
+            <div className="a-surface a-line flex flex-wrap items-center gap-3 border-b px-4 py-3 lg:px-6">
+              <button
+                onClick={() => setHideAmounts((v) => !v)}
+                className="a-btn"
+                aria-pressed={hideAmounts}
+                title={hideAmounts ? "Show amounts" : "Hide amounts"}
+              >
+                {hideAmounts ? <EyeOff size={15} /> : <Eye size={15} />}
+                <span className="hidden md:inline">{hideAmounts ? "Show amounts" : "Hide amounts"}</span>
+              </button>
+              <button onClick={fetchPayroll} className="a-btn" disabled={loading} aria-label="Refresh">
+                <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+              <button onClick={handleExport} className="a-btn" disabled={loading || !filteredPayroll.length}>
+                <Download size={15} />
+                <span className="hidden sm:inline">Export CSV</span>
+              </button>
+              <button
+                onClick={handleGenerate}
+                disabled={generating || loading || isMonthNotEnded}
+                title={isMonthNotEnded ? "Payroll can be generated only after the month has ended" : "Generate payroll"}
+                className="a-btn a-btn-primary ml-auto"
+              >
+                {generating ? <Loader2 size={15} className="animate-spin" /> : <Banknote size={15} />}
+                {generating ? "Generating…" : "Generate payroll"}
+              </button>
+            </div>
 
-          <main className="a-track flex-1 overflow-y-auto">
-            <div className="flex flex-col gap-4 p-4 lg:p-6">
-              {isMonthNotEnded && (
-                <div className="a-card tone-warn flex items-start gap-3 p-4 text-sm" style={{ borderColor: "var(--t)" }}>
-                  <Calendar size={18} className="t-text mt-0.5 flex-shrink-0" />
-                  <p className="a-ink">
-                    <span className="font-bold">{periodLabel(selectedYear, selectedMonth)} hasn't ended yet.</span>{" "}
-                    <span className="a-muted">
-                      Payroll can only be generated after the month is complete. Salary for this month is issued around the 5th of the following month.
-                    </span>
-                  </p>
-                </div>
-              )}
-
-              {error && (
-                <div role="alert" className="a-card tone-bad flex items-center gap-3 p-4 text-sm" style={{ borderColor: "var(--t)" }}>
-                  <AlertCircle size={18} className="t-text flex-shrink-0" />
-                  <span className="a-ink">{error}</span>
-                  <button onClick={fetchPayroll} className="a-btn a-btn-sm ml-auto">Retry</button>
-                  <button onClick={() => setError(null)} aria-label="Dismiss" className="a-muted p-1"><X size={16} /></button>
-                </div>
-              )}
-
-              {/* KPI cards */}
-              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Payroll summary">
-                <KpiCard
-                  tone="tone-accent" icon={<Users size={16} />} label="Total net payroll"
-                  value={money(stats.totalPayroll)}
-                  sub={`${stats.totalEmployees} employees · avg ${money(stats.avgSalary)}`}
-                />
-                <KpiCard
-                  tone="tone-ok" icon={<CheckCircle size={16} />} label="Paid"
-                  value={money(stats.byStatus.success.amount)}
-                  sub={`${stats.byStatus.success.count} record${stats.byStatus.success.count === 1 ? "" : "s"}`}
-                />
-                <KpiCard
-                  tone="tone-warn" icon={<Clock size={16} />} label="Pending"
-                  value={money(stats.byStatus.pending.amount + stats.byStatus.processing.amount)}
-                  sub={`${stats.byStatus.pending.count} pending · ${stats.byStatus.processing.count} processing`}
-                />
-                <KpiCard
-                  tone="tone-bad" icon={<MinusCircle size={16} />} label="Total deductions"
-                  value={money(stats.totalDeductions)}
-                  sub={`Absent ${money(stats.absentDed)} · Late ${money(stats.lateDed)} · Adv ${money(stats.advDed)}`}
-                />
-              </section>
-
-              {/* Toolbar */}
-              <section className="a-card p-4">
-                <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={selectedMonth}
-                      onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))}
-                      className="a-input !w-auto"
-                      aria-label="Month"
-                    >
-                      {Array.from({ length: 12 }, (_, i) => (
-                        <option key={i + 1} value={i + 1}>
-                          {new Date(2000, i).toLocaleDateString("en-PK", { month: "long" })}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={selectedYear}
-                      onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
-                      className="a-input !w-auto"
-                      aria-label="Year"
-                    >
-                      {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
-                    </select>
+            <main className="a-track flex-1 overflow-y-auto">
+              <div className="flex flex-col gap-4 p-4 lg:p-6">
+                {isMonthNotEnded && (
+                  <div className="a-card tone-warn flex items-start gap-3 p-4 text-sm" style={{ borderColor: "var(--t)" }}>
+                    <Calendar size={18} className="t-text mt-0.5 flex-shrink-0" />
+                    <p className="a-ink">
+                      <span className="font-bold">{periodLabel(selectedYear, selectedMonth)} hasn't ended yet.</span>{" "}
+                      <span className="a-muted">
+                        Payroll can only be generated after the month is complete. Salary for this month is issued around the 5th of the following month.
+                      </span>
+                    </p>
                   </div>
+                )}
 
-                  <div className="relative flex-1">
-                    <Search className="a-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="Search by name, code or department…"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="a-input with-icon"
-                      aria-label="Search payroll"
-                    />
+                {error && (
+                  <div role="alert" className="a-card tone-bad flex items-center gap-3 p-4 text-sm" style={{ borderColor: "var(--t)" }}>
+                    <AlertCircle size={18} className="t-text flex-shrink-0" />
+                    <span className="a-ink">{error}</span>
+                    <button onClick={fetchPayroll} className="a-btn a-btn-sm ml-auto">Retry</button>
+                    <button onClick={() => setError(null)} aria-label="Dismiss" className="a-muted p-1"><X size={16} /></button>
                   </div>
+                )}
 
-                  {selectedRecords.length > 0 && (
+                {/* KPI cards */}
+                <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Payroll summary">
+                  <KpiCard
+                    tone="tone-accent" icon={<Users size={16} />} label="Total net payroll"
+                    value={money(stats.totalPayroll)}
+                    sub={`${stats.totalEmployees} employees · avg ${money(stats.avgSalary)}`}
+                  />
+                  <KpiCard
+                    tone="tone-ok" icon={<CheckCircle size={16} />} label="Paid"
+                    value={money(stats.byStatus.success.amount)}
+                    sub={`${stats.byStatus.success.count} record${stats.byStatus.success.count === 1 ? "" : "s"}`}
+                  />
+                  <KpiCard
+                    tone="tone-warn" icon={<Clock size={16} />} label="Pending"
+                    value={money(stats.byStatus.pending.amount + stats.byStatus.processing.amount)}
+                    sub={`${stats.byStatus.pending.count} pending · ${stats.byStatus.processing.count} processing`}
+                  />
+                  <KpiCard
+                    tone="tone-bad" icon={<MinusCircle size={16} />} label="Total deductions"
+                    value={money(stats.totalDeductions)}
+                    sub={`Absent ${money(stats.absentDed)} · Late ${money(stats.lateDed)} · Adv ${money(stats.advDed)}`}
+                  />
+                </section>
+
+                {/* Toolbar */}
+                <section className="a-card p-4">
+                  <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
                     <div className="flex items-center gap-2">
-                      <span className="chip tone-accent">{selectedRecords.length} selected</span>
-                      <button onClick={() => setShowBulkActionModal(true)} className="a-btn a-btn-primary a-btn-sm">Bulk actions</button>
-                      <button onClick={() => setSelectedRecords([])} className="a-btn a-btn-sm">Clear</button>
+                      <select
+                        value={selectedMonth}
+                        onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))}
+                        className="a-input !w-auto"
+                        aria-label="Month"
+                      >
+                        {Array.from({ length: 12 }, (_, i) => (
+                          <option key={i + 1} value={i + 1}>
+                            {new Date(2000, i).toLocaleDateString("en-PK", { month: "long" })}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={selectedYear}
+                        onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
+                        className="a-input !w-auto"
+                        aria-label="Year"
+                      >
+                        {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+                      </select>
                     </div>
-                  )}
-                </div>
 
-                <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-                  <button className="pill" aria-pressed={selectedStatus === "All"} onClick={() => setSelectedStatus("All")}>
-                    All <span className="opacity-70">{payrollData.length}</span>
-                  </button>
-                  {STATUS_OPTIONS.map((s) => (
-                    <button
-                      key={s}
-                      className="pill"
-                      aria-pressed={selectedStatus === s}
-                      onClick={() => setSelectedStatus(s)}
-                    >
-                      <span className={`${STATUS_TONE[s]} t-dot h-2 w-2 rounded-full`} />
-                      {STATUS_LABEL(s)} <span className="opacity-70">{stats.byStatus[s].count}</span>
+                    <div className="relative flex-1">
+                      <Search className="a-faint pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search by name, code or department…"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="a-input with-icon"
+                        aria-label="Search payroll"
+                      />
+                    </div>
+
+                    {selectedRecords.length > 0 && (
+                      <div className="flex items-center gap-2">
+                        <span className="chip tone-accent">{selectedRecords.length} selected</span>
+                        <button onClick={() => setShowBulkActionModal(true)} className="a-btn a-btn-primary a-btn-sm">Bulk actions</button>
+                        <button onClick={() => setSelectedRecords([])} className="a-btn a-btn-sm">Clear</button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+                    <button className="pill" aria-pressed={selectedStatus === "All"} onClick={() => setSelectedStatus("All")}>
+                      All <span className="opacity-70">{payrollData.length}</span>
                     </button>
-                  ))}
-                </div>
-              </section>
+                    {STATUS_OPTIONS.map((s) => (
+                      <button
+                        key={s}
+                        className="pill"
+                        aria-pressed={selectedStatus === s}
+                        onClick={() => setSelectedStatus(s)}
+                      >
+                        <span className={`${STATUS_TONE[s]} t-dot h-2 w-2 rounded-full`} />
+                        {STATUS_LABEL(s)} <span className="opacity-70">{stats.byStatus[s].count}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
 
-              <PayrollTable
-                data={pagedPayroll}
-                allFiltered={filteredPayroll}
-                loading={loading}
-                onViewPayslip={handleViewPayslip}
-                onUpdateStatus={handleUpdateStatus}
-                onEditPayroll={setEditingRecord}
-                selectedSet={selectedSet}
-                allSelected={allSelected}
-                someSelected={someSelected}
-                onToggleAll={toggleSelectAll}
-                onToggleOne={toggleSelectOne}
-                page={safePage}
-                totalPages={totalPages}
-                onPage={setPage}
-                hasFilters={Boolean(searchQuery) || selectedStatus !== "All"}
-                canGenerate={!isMonthNotEnded}
-              />
-            </div>
-          </main>
-        </div>
-
-        {livePayslip && (
-          <PaySlipModal
-            payroll={livePayslip}
-            onClose={() => setSelectedEmployee(null)}
-            onUpdateStatus={handleUpdateStatus}
-            onEditPayroll={(r) => { setSelectedEmployee(null); setEditingRecord(r); }}
-          />
-        )}
-        {editingRecord && (
-          <EditPayrollModal
-            record={editingRecord}
-            onClose={() => setEditingRecord(null)}
-            onSave={handleSaveEdit}
-          />
-        )}
-        {showBulkActionModal && (
-          <BulkActionModal
-            onClose={() => !bulkBusy && setShowBulkActionModal(false)}
-            onUpdateStatus={handleBulkUpdate}
-            selectedCount={selectedRecords.length}
-            busy={bulkBusy}
-          />
-        )}
-        {showGenerateConfirm && (
-          <Modal onClose={() => setShowGenerateConfirm(false)} label="Regenerate payroll" maxWidth="max-w-md" z="z-[70]">
-            <div className="p-6">
-              <div className="tone-warn mb-3 flex items-center gap-2">
-                <AlertCircle className="t-text h-5 w-5" />
-                <h3 className="a-ink text-lg font-bold">Regenerate payroll?</h3>
+                <PayrollTable
+                  data={pagedPayroll}
+                  allFiltered={filteredPayroll}
+                  loading={loading}
+                  onViewPayslip={handleViewPayslip}
+                  onUpdateStatus={handleUpdateStatus}
+                  onEditPayroll={setEditingRecord}
+                  selectedSet={selectedSet}
+                  allSelected={allSelected}
+                  someSelected={someSelected}
+                  onToggleAll={toggleSelectAll}
+                  onToggleOne={toggleSelectOne}
+                  page={safePage}
+                  totalPages={totalPages}
+                  onPage={setPage}
+                  hasFilters={Boolean(searchQuery) || selectedStatus !== "All"}
+                  canGenerate={!isMonthNotEnded}
+                />
               </div>
-              <p className="a-muted text-sm">
-                Records already exist for {periodLabel(selectedYear, selectedMonth)}. Regenerating recalculates them
-                from attendance and may overwrite manual bonuses, adjustments or commission edits.
-              </p>
-              <div className="mt-5 flex justify-end gap-2">
-                <button className="a-btn" onClick={() => setShowGenerateConfirm(false)}>Cancel</button>
-                <button className="a-btn a-btn-primary" onClick={runGenerate}>Regenerate</button>
-              </div>
-            </div>
-          </Modal>
-        )}
+            </main>
+          </div>
+        </ProtectedModule>
       </div>
-    </ProtectedModule>
+
+      {livePayslip && (
+        <PaySlipModal
+          payroll={livePayslip}
+          onClose={() => setSelectedEmployee(null)}
+          onUpdateStatus={handleUpdateStatus}
+          onEditPayroll={(r) => { setSelectedEmployee(null); setEditingRecord(r); }}
+        />
+      )}
+      {editingRecord && (
+        <EditPayrollModal
+          record={editingRecord}
+          onClose={() => setEditingRecord(null)}
+          onSave={handleSaveEdit}
+        />
+      )}
+      {showBulkActionModal && (
+        <BulkActionModal
+          onClose={() => !bulkBusy && setShowBulkActionModal(false)}
+          onUpdateStatus={handleBulkUpdate}
+          selectedCount={selectedRecords.length}
+          busy={bulkBusy}
+        />
+      )}
+      {showGenerateConfirm && (
+        <Modal onClose={() => setShowGenerateConfirm(false)} label="Regenerate payroll" maxWidth="max-w-md" z="z-[70]">
+          <div className="p-6">
+            <div className="tone-warn mb-3 flex items-center gap-2">
+              <AlertCircle className="t-text h-5 w-5" />
+              <h3 className="a-ink text-lg font-bold">Regenerate payroll?</h3>
+            </div>
+            <p className="a-muted text-sm">
+              Records already exist for {periodLabel(selectedYear, selectedMonth)}. Regenerating recalculates them
+              from attendance and may overwrite manual bonuses, adjustments or commission edits.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button className="a-btn" onClick={() => setShowGenerateConfirm(false)}>Cancel</button>
+              <button className="a-btn a-btn-primary" onClick={runGenerate}>Regenerate</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
   );
 };
 

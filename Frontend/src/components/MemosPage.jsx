@@ -205,75 +205,74 @@ const MemoForm = ({ memo, onSubmit, onCancel, departments, T }) => {
 
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-6 sm:px-7">
-        {/* Title */}
-        <div>
-          <label className={labelClass}>Title *</label>
-          <input name="title" value={form.title} onChange={handleChange} className={inputClass} placeholder="Memo title" />
-        </div>
-
-        {/* Content */}
-        <div>
-          <label className={labelClass}>Content *</label>
-          <textarea name="content" value={form.content} onChange={handleChange} rows={8} className={inputClass} placeholder="Write your memo here..." />
-        </div>
-
-        {/* Row: Category + Priority */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Title */}
           <div>
-            <label className={labelClass}>Category</label>
-            <select name="category" value={form.category} onChange={handleChange} className={inputClass}>
-              <option value="general">General</option>
-              <option value="policy">Policy</option>
-              <option value="announcement">Announcement</option>
-              <option value="warning">Warning</option>
-              <option value="appreciation">Appreciation</option>
-              <option value="event">Event</option>
-              <option value="other">Other</option>
-            </select>
+            <label className={labelClass}>Title *</label>
+            <input name="title" value={form.title} onChange={handleChange} className={inputClass} placeholder="Memo title" />
           </div>
-          <div>
-            <label className={labelClass}>Priority</label>
-            <select name="priority" value={form.priority} onChange={handleChange} className={inputClass}>
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-              <option value="urgent">Urgent</option>
-            </select>
-          </div>
-        </div>
 
-        {/* Target */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Content */}
           <div>
-            <label className={labelClass}>Target Audience</label>
-            <select name="target_type" value={form.target_type} onChange={handleChange} className={inputClass}>
-              <option value="all">All Employees</option>
-              <option value="department">Specific Department</option>
-            </select>
+            <label className={labelClass}>Content *</label>
+            <textarea name="content" value={form.content} onChange={handleChange} rows={8} className={inputClass} placeholder="Write your memo here..." />
           </div>
-          {form.target_type === 'department' && (
+
+          {/* Row: Category + Priority */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className={labelClass}>Department *</label>
-              <select name="target_department" value={form.target_department} onChange={handleChange} className={inputClass}>
-                <option value="">Select Department</option>
-                {departments.map(d => <option key={d} value={d}>{d}</option>)}
+              <label className={labelClass}>Category</label>
+              <select name="category" value={form.category} onChange={handleChange} className={inputClass}>
+                <option value="general">General</option>
+                <option value="policy">Policy</option>
+                <option value="announcement">Announcement</option>
+                <option value="warning">Warning</option>
+                <option value="appreciation">Appreciation</option>
+                <option value="event">Event</option>
+                <option value="other">Other</option>
               </select>
             </div>
-          )}
-        </div>
-
-        {/* Dates */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className={labelClass}>Effective Date</label>
-            <input type="date" name="effective_date" value={form.effective_date} onChange={handleChange} className={inputClass} />
+            <div>
+              <label className={labelClass}>Priority</label>
+              <select name="priority" value={form.priority} onChange={handleChange} className={inputClass}>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label className={labelClass}>Expiry Date</label>
-            <input type="date" name="expiry_date" value={form.expiry_date} onChange={handleChange} className={inputClass} />
-          </div>
-        </div>
 
+          {/* Target */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className={labelClass}>Target Audience</label>
+              <select name="target_type" value={form.target_type} onChange={handleChange} className={inputClass}>
+                <option value="all">All Employees</option>
+                <option value="department">Specific Department</option>
+              </select>
+            </div>
+            {form.target_type === 'department' && (
+              <div>
+                <label className={labelClass}>Department *</label>
+                <select name="target_department" value={form.target_department} onChange={handleChange} className={inputClass}>
+                  <option value="">Select Department</option>
+                  {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {/* Dates */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className={labelClass}>Effective Date</label>
+              <input type="date" name="effective_date" value={form.effective_date} onChange={handleChange} className={inputClass} />
+            </div>
+            <div>
+              <label className={labelClass}>Expiry Date</label>
+              <input type="date" name="expiry_date" value={form.expiry_date} onChange={handleChange} className={inputClass} />
+            </div>
+          </div>
         </div>
 
         {/* Submit */}
@@ -301,7 +300,7 @@ const MemosPage = () => {
   const { theme, isDark } = useTheme();
   const T = { ...tokens[theme], ...pageExt[theme] };
 
-  const [view, setView] = useState('list');       // list | detail | create | edit
+  const [view, setView] = useState('list'); // list | detail | create | edit
   const [memos, setMemos] = useState([]);
   const [selectedMemo, setSelectedMemo] = useState(null);
   const [editMemo, setEditMemo] = useState(null);
@@ -463,27 +462,6 @@ const MemosPage = () => {
   ];
   // Shared column template for the list header and rows
   const columns = 'md:grid md:grid-cols-[minmax(0,1fr)_8rem_9rem_6.5rem] md:items-center md:gap-4';
-  return (
-    <div className="w-full ">
-          {/* ── Detail View ─────────────── */}
-          {view === 'detail' && selectedMemo && (
-            <MemoDetailView
-              memo={selectedMemo}
-              onBack={() => { setSelectedMemo(null); setView('list'); }}
-              isHR={isHR}
-              onEdit={openEdit}
-              onDelete={handleDelete}
-            />
-          )}
-
-          {/* ── Create Form ─────────────── */}
-          {view === 'create' && isHR && (
-            <MemoForm
-              onSubmit={handleCreate}
-              onCancel={() => setView('list')}
-              departments={departments}
-            />
-          )}
 
   return (
     <div className={`w-full space-y-5 p-4 sm:p-6 ${T.text}`}>

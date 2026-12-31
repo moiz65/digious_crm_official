@@ -43,7 +43,7 @@ const ProtectedModule = ({
   
   return (
     <>
-      <div className="bg-green-50 border border-green-200 rounded-xl p-3 mb-4 flex items-center justify-between">
+      <div className="bg-green-50 border border-green-200 rounded-xl p-3  m-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Shield className="h-4 w-4 text-green-600" />
           <span className="text-sm text-green-700 font-medium">

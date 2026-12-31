@@ -623,12 +623,14 @@ const AdvancedSalesManagement = () => {
 
   const segPct = (v) => (stats.total > 0 ? Math.min(100, Math.max(0, (v / stats.total) * 100)) : 0);
   const paidPctClamped = segPct(stats.paid);
+  const completedPct = stats.count ? Math.round((stats.completed / stats.count) * 100) : 0;
   const summary = [
-    ["Sales", stats.count, hasSelection ? "selected" : "in this view", ShoppingBag],
-    ["Remaining", formatCurrency(stats.remaining), "still to collect", Clock],
-    ["Completed", stats.completed, `${stats.count ? Math.round((stats.completed / stats.count) * 100) : 0}% of sales`, CheckCircle],
-    ["Refunded", formatCurrency(stats.refundedAmount), `${stats.refundedCount} sale${stats.refundedCount === 1 ? "" : "s"}`, RotateCcw],
+    ["Sales", stats.count, hasSelection ? "selected" : "in this view", ShoppingBag, "var(--accent)"],
+    ["Remaining", formatCurrency(stats.remaining), "still to collect", Clock, "var(--s-amber)"],
+    ["Completed", stats.completed, `${completedPct}% of sales`, CheckCircle, "var(--s-green)"],
+    ["Refunded", formatCurrency(stats.refundedAmount), `${stats.refundedCount} sale${stats.refundedCount === 1 ? "" : "s"}`, RotateCcw, "var(--s-purple)"],
   ];
+  const RING = 2 * Math.PI * 42;
 
   return (
     <ProtectedModule
@@ -666,8 +668,8 @@ const AdvancedSalesManagement = () => {
           )}
 
           {/* Summary band */}
-          <section className="a-card overflow-hidden" aria-label="Summary">
-            <div className="a-line flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+          <section aria-label="Summary">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <BarChart3 size={16} className="a-accent" />
                 <h2 className="a-ink text-sm font-bold">Overview</h2>
@@ -679,29 +681,48 @@ const AdvancedSalesManagement = () => {
                 </span>
               )}
             </div>
-            <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,2fr)]">
-              <div className="a-line border-b p-5 lg:border-b-0 lg:border-r">
-                <p className="a-muted text-xs font-semibold uppercase tracking-wider">Paid amount</p>
-                <div className="mt-1 flex items-baseline gap-3">
-                  <span className="a-ink text-3xl font-extrabold tracking-tight">{formatCurrency(stats.paid)}</span>
-                  <span className="text-sm font-bold" style={{ color: "var(--s-green)" }}>{stats.paidPct.toFixed(0)}%</span>
-                </div>
-                <div className="a-seg mt-4" role="img"
+
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)]">
+              {/* Collection ring */}
+              <div className="a-card flex flex-col items-center gap-6 p-6 sm:flex-row">
+                <div className="relative h-36 w-36 shrink-0" role="img"
                   aria-label={`${stats.paidPct.toFixed(0)} percent of ${formatCurrency(stats.total)} collected`}>
-                  <div style={{ width: `${paidPctClamped}%`, background: "var(--s-green)" }} />
-                  <div style={{ width: `${100 - paidPctClamped}%`, background: "var(--s-amber)" }} />
+                  <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
+                    <circle cx="50" cy="50" r="42" fill="none" strokeWidth="10" style={{ stroke: "var(--surface2)" }} />
+                    <circle cx="50" cy="50" r="42" fill="none" strokeWidth="10" strokeLinecap="round"
+                      strokeDasharray={RING} strokeDashoffset={RING * (1 - paidPctClamped / 100)}
+                      opacity={paidPctClamped > 0 ? 1 : 0}
+                      style={{ stroke: "var(--s-green)", transition: "stroke-dashoffset .6s ease" }} />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="a-ink text-2xl font-extrabold">{stats.paidPct.toFixed(0)}%</span>
+                    <span className="a-muted text-[11px] font-semibold">collected</span>
+                  </div>
                 </div>
-                <p className="a-muted mt-3 text-xs">
-                  of {formatCurrency(stats.total)} total (excludes cancelled and refunded)
-                </p>
+                <div className="w-full min-w-0 flex-1">
+                  <p className="a-muted text-xs font-semibold uppercase tracking-wider">Paid amount</p>
+                  <p className="a-ink mt-1 break-words text-3xl font-extrabold tracking-tight">{formatCurrency(stats.paid)}</p>
+                  <div className="a-line mt-4 flex items-center justify-between gap-3 border-t pt-3 text-sm">
+                    <span className="a-muted">Total</span>
+                    <span className="a-ink font-bold">{formatCurrency(stats.total)}</span>
+                  </div>
+                  <p className="a-faint mt-1 text-xs">Excludes cancelled and refunded</p>
+                </div>
               </div>
-              <dl className="a-divide grid grid-cols-2 sm:grid-cols-4 sm:divide-x">
-                {summary.map(([label, value, hint, Icon]) => (
-                  <div key={label} className="a-line min-w-0 border-b p-5 sm:border-b-0">
-                    <dt className="a-muted flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
-                      <Icon size={13} /> {label}
+
+              {/* Stat tiles */}
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {summary.map(([label, value, hint, Icon, color]) => (
+                  <div key={label} className="a-card relative min-w-0 overflow-hidden p-5">
+                    <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
+                    <dt className="flex items-center justify-between gap-3">
+                      <span className="a-muted text-xs font-semibold uppercase tracking-wider">{label}</span>
+                      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center" style={{ color }}>
+                        <span className="absolute inset-0 rounded-xl opacity-15" style={{ background: color }} />
+                        <Icon size={17} className="relative" />
+                      </span>
                     </dt>
-                    <dd className="a-ink mt-2 break-words text-xl font-extrabold">{value}</dd>
+                    <dd className="a-ink mt-2 break-words text-2xl font-extrabold tracking-tight">{value}</dd>
                     <dd className="a-faint mt-1 text-xs">{hint}</dd>
                   </div>
                 ))}

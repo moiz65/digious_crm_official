@@ -1,5 +1,6 @@
-import BirthdayCard from "../../components/BirthdayCard";
+// Frontend/src/pages/HR/HRDashboard.jsx
 import React, { useState, useEffect, useCallback } from "react";
+import BirthdayCard from "../../components/BirthdayCard";
 import HrSidebar from "../../components/HrSidebar";
 import { config, endpoints } from "../../config/api";
 import {
@@ -91,36 +92,11 @@ const HRDashboard = () => {
   const [activeItem, setActiveItem] = useState("dashboard");
   const [activeBreaks, setActiveBreaks] = useState([]);
   const [stats, setStats] = useState([
-    {
-      label: "Total Present",
-      value: "0",
-      icon: CheckCircle,
-      color: "from-blue-500 to-cyan-600",
-    },
-    {
-      label: "Total Absent",
-      value: "0",
-      icon: XCircle,
-      color: "from-red-500 to-pink-600",
-    },
-    {
-      label: "Total Late",
-      value: "0",
-      icon: Clock,
-      color: "from-orange-500 to-red-600",
-    },
-    {
-      label: "Total ML",
-      value: "0",
-      icon: Brain,
-      color: "from-purple-500 to-indigo-600",
-    },
-    {
-      label: "Avg Attendance",
-      value: "0%",
-      icon: TrendingUp,
-      color: "from-green-500 to-emerald-600",
-    },
+    { label: "Total Present", value: "0", icon: CheckCircle, color: "from-blue-500 to-cyan-600" },
+    { label: "Total Absent", value: "0", icon: XCircle, color: "from-red-500 to-pink-600" },
+    { label: "Total Late", value: "0", icon: Clock, color: "from-orange-500 to-red-600" },
+    { label: "Total ML", value: "0", icon: Brain, color: "from-purple-500 to-indigo-600" },
+    { label: "Avg Attendance", value: "0%", icon: TrendingUp, color: "from-green-500 to-emerald-600" },
   ]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -148,7 +124,6 @@ const HRDashboard = () => {
       setError(null);
       const today = getPakistanDateString();
 
-      // Fetch all attendance records for today's metrics
       const [attendanceRes, employeesRes] = await Promise.all([
         fetch(`${API_URL}/attendance/all?limit=10000`, {
           method: "GET",
@@ -178,17 +153,14 @@ const HRDashboard = () => {
 
       setAllAttendanceData(allAttendance);
 
-      // Get today's attendance records
-      const todayAttendance = allAttendance.filter((record) => {
-        return record.attendance_date === today;
-      });
+      const todayAttendance = allAttendance.filter(
+        (record) => record.attendance_date === today,
+      );
 
-      // Get unique employee IDs who checked in today
       const checkedInEmployeeIds = new Set(
         todayAttendance.map((r) => r.employee_id),
       );
 
-      // Calculate dynamic absent: Total employees - employees who checked in
       const totalEmployees = allEmployees.length;
       const dynamicAbsent = totalEmployees - checkedInEmployeeIds.size;
 
@@ -206,36 +178,11 @@ const HRDashboard = () => {
           : 0;
 
       setStats([
-        {
-          label: "Total Present",
-          value: presentOntime.toString(),
-          icon: CheckCircle,
-          color: "from-blue-500 to-cyan-600",
-        },
-        {
-          label: "Total Absent",
-          value: dynamicAbsent.toString(),
-          icon: XCircle,
-          color: "from-red-500 to-pink-600",
-        },
-        {
-          label: "Total Late",
-          value: totalLate.toString(),
-          icon: Clock,
-          color: "from-orange-500 to-red-600",
-        },
-        {
-          label: "Total ML",
-          value: totalML.toString(),
-          icon: Brain,
-          color: "from-purple-500 to-indigo-600",
-        },
-        {
-          label: "Avg Attendance",
-          value: `${avgAttendance}%`,
-          icon: TrendingUp,
-          color: "from-green-500 to-emerald-600",
-        },
+        { label: "Total Present", value: presentOntime.toString(), icon: CheckCircle, color: "from-blue-500 to-cyan-600" },
+        { label: "Total Absent", value: dynamicAbsent.toString(), icon: XCircle, color: "from-red-500 to-pink-600" },
+        { label: "Total Late", value: totalLate.toString(), icon: Clock, color: "from-orange-500 to-red-600" },
+        { label: "Total ML", value: totalML.toString(), icon: Brain, color: "from-purple-500 to-indigo-600" },
+        { label: "Avg Attendance", value: `${avgAttendance}%`, icon: TrendingUp, color: "from-green-500 to-emerald-600" },
       ]);
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
@@ -272,7 +219,6 @@ const HRDashboard = () => {
       const token = localStorage.getItem("token");
       const headers = { Authorization: `Bearer ${token}` };
 
-      // Fetch all active employees first
       const employeesRes = await fetch(
         `${process.env.REACT_APP_API_URL || "http://localhost:5000"}/api/v1/employees?limit=1000`,
         { headers },
@@ -282,14 +228,11 @@ const HRDashboard = () => {
         (e) => e.status === "Active",
       );
 
-      // Create a map for quick employee lookup
       const employeeMap = new Map();
       activeEmployees.forEach((emp) => {
         employeeMap.set(emp.employee_id, emp);
       });
 
-      // Fetch breaks for all employees (if you have a bulk endpoint)
-      // Or loop through each employee
       const breakPromises = activeEmployees.map(async (employee) => {
         try {
           const breakRes = await fetch(
@@ -334,12 +277,9 @@ const HRDashboard = () => {
 
   useEffect(() => {
     fetchActiveBreaks();
-
-    // Auto refresh every 30 seconds
     const interval = setInterval(() => {
       fetchActiveBreaks();
     }, 30000);
-
     return () => clearInterval(interval);
   }, [fetchActiveBreaks]);
 
@@ -349,58 +289,35 @@ const HRDashboard = () => {
       setChartLoading(true);
       setError(null);
 
-      console.log("=== Fetching Monthly Attendance ===");
-      console.log(`Selected: ${selectedYear}-${selectedMonth + 1}`);
-      console.log(`Selected Employee: ${selectedEmployee}`);
-
       let attendanceRecords = [];
       let totalEmployeesCount = employees.length;
 
       if (selectedEmployee === "all") {
-        // Fetch all employees attendance
-        console.log("Fetching all employees attendance...");
         const response = await fetch(`${API_URL}/attendance/all?limit=10000`, {
           method: "GET",
           headers: getAuthHeaders(),
         });
         const data = await response.json();
         attendanceRecords = data.data || [];
-        console.log(`Fetched ${attendanceRecords.length} total records`);
       } else {
-        // Fetch specific employee's monthly attendance using dedicated API
-        console.log(`Fetching attendance for employee: ${selectedEmployee}`);
         const response = await fetch(
           endpoints.attendance.monthly(
             selectedEmployee,
             selectedYear,
             selectedMonth + 1,
           ),
-          {
-            method: "GET",
-            headers: getAuthHeaders(),
-          },
+          { method: "GET", headers: getAuthHeaders() },
         );
         const data = await response.json();
-
-        if (data.success && data.data) {
-          attendanceRecords = data.data;
-          console.log(
-            `Fetched ${attendanceRecords.length} records for employee ${selectedEmployee}`,
-          );
-          console.log("Sample record:", attendanceRecords[0]);
-        } else {
-          attendanceRecords = [];
-        }
+        attendanceRecords = data.success && data.data ? data.data : [];
       }
 
-      // Get days in month
       const daysInMonth = new Date(
         selectedYear,
         selectedMonth + 1,
         0,
       ).getDate();
 
-      // Create a map of date -> attendance data
       const attendanceMap = new Map();
 
       attendanceRecords.forEach((record) => {
@@ -418,13 +335,11 @@ const HRDashboard = () => {
         else if (status === "ML") statusData.ml++;
       });
 
-      // Build daily stats for ALL days in the month
       const dailyStats = [];
 
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-        // Get attendance data for this date
         const dayData = attendanceMap.get(dateStr) || {
           present: 0,
           absent: 0,
@@ -438,38 +353,24 @@ const HRDashboard = () => {
         let ml = dayData.ml;
 
         if (selectedEmployee === "all") {
-          // For all employees: Calculate dynamic absent based on total employees
           const totalCheckedIn = present + late + ml;
           absent = totalEmployeesCount - totalCheckedIn;
-        } else {
-          // For specific employee: Data already comes from backend with absent records
-          // No need to recalculate
-          absent = dayData.absent;
         }
 
-        // Apply status filter
         if (selectedStatus !== "all") {
           if (selectedStatus === "Present") {
-            late = 0;
-            ml = 0;
-            absent = 0;
+            late = 0; ml = 0; absent = 0;
           } else if (selectedStatus === "Absent") {
-            present = 0;
-            late = 0;
-            ml = 0;
+            present = 0; late = 0; ml = 0;
           } else if (selectedStatus === "Late") {
-            present = 0;
-            ml = 0;
-            absent = 0;
+            present = 0; ml = 0; absent = 0;
           } else if (selectedStatus === "ML") {
-            present = 0;
-            late = 0;
-            absent = 0;
+            present = 0; late = 0; absent = 0;
           }
         }
 
         dailyStats.push({
-          day: day,
+          day,
           date: dateStr,
           present,
           absent,
@@ -479,7 +380,6 @@ const HRDashboard = () => {
         });
       }
 
-      console.log(`Generated ${dailyStats.length} days for chart`);
       setMonthlyData(dailyStats);
     } catch (error) {
       console.error("Error fetching monthly attendance:", error);
@@ -540,13 +440,7 @@ const HRDashboard = () => {
   const exportToCSV = () => {
     const headers = ["Date", "Day", "Present", "Absent", "Late", "ML", "Total"];
     const csvData = monthlyData.map((d) => [
-      d.date,
-      d.day,
-      d.present,
-      d.absent,
-      d.late,
-      d.ml,
-      d.total,
+      d.date, d.day, d.present, d.absent, d.late, d.ml, d.total,
     ]);
     const csvContent = [headers, ...csvData]
       .map((row) => row.join(","))
@@ -558,17 +452,6 @@ const HRDashboard = () => {
     a.download = `attendance_${selectedYear}_${selectedMonth + 1}.csv`;
     a.click();
     window.URL.revokeObjectURL(url);
-  };
-
-  // Get available months from data
-  const getAvailableMonths = () => {
-    const months = new Set();
-    allAttendanceData.forEach((record) => {
-      if (record.attendance_date) {
-        months.add(record.attendance_date.substring(0, 7));
-      }
-    });
-    return Array.from(months).sort();
   };
 
   // ─── Derived values for display ────────────────────────────
@@ -600,6 +483,8 @@ const HRDashboard = () => {
         <div className="flex-1 overflow-y-auto px-4 py-6 md:px-8">
           <PagePreloader loading={loading} message="Loading dashboard data...">
             <div className="w-full space-y-6">
+              {/* <BirthdayCard /> */}
+
               {/* ── Today: hero with attendance rate ── */}
               <section className={`relative overflow-hidden rounded-2xl p-6 md:p-8 ${T.hero.wrap}`}>
                 <div className={`pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full ${T.hero.glowA}`} />
@@ -618,63 +503,6 @@ const HRDashboard = () => {
                       <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
                       Refresh
                     </button>
-            <div className="w-full">
-              <BirthdayCard />
-
-              {/* Stats Grid */}
-              <div className="mb-12 w-full">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-xs font-bold text-gray-500 uppercase tracking-widest">
-                    Today Metrics ({getPakistanDateString()})
-                  </h2>
-                  <button
-                    onClick={() => fetchDashboardData()}
-                    disabled={loading}
-                    className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50"
-                  >
-                    <RefreshCw
-                      className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
-                    />
-                    Refresh
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 md:gap-8 w-full">
-                  {stats.map((stat, index) => {
-                    const Icon = stat.icon;
-                    return (
-                      <div
-                        key={index}
-                        className="bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 rounded-2xl p-6 hover:shadow-lg transition-shadow duration-300 group"
-                      >
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <p className="text-gray-500 text-xs font-semibold uppercase tracking-wide">
-                              {stat.label}
-                            </p>
-                            <p className="text-4xl font-bold text-gray-900 mt-3 group-hover:text-blue-600 transition">
-                              {loading ? "..." : stat.value}
-                            </p>
-                          </div>
-                          <div
-                            className={`p-4 rounded-2xl bg-gradient-to-br ${stat.color} shadow-lg shadow-opacity-30 group-hover:scale-110 transition-transform duration-300`}
-                          >
-                            <Icon className="w-7 h-7 text-white" />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Welcome Section */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-8 w-full">
-                <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-10">
-                  <div className="mb-6">
-                    <h2 className="text-3xl font-bold text-gray-900 mb-3">
-                      Welcome to HR Portal
-                    </h2>
-                    <div className="w-12 h-1 bg-gradient-to-r from-blue-500 to-cyan-600 rounded-full"></div>
                   </div>
 
                   <div className="flex items-center gap-4">
@@ -909,6 +737,7 @@ const HRDashboard = () => {
                   </ul>
                 </aside>
               </div>
+              <BirthdayCard />
             </div>
           </PagePreloader>
         </div>

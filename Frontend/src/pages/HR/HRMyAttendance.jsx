@@ -277,18 +277,14 @@ const HRMyAttendance = () => {
 
   const handleCheckOut = async () => {
     try {
-      const data = await (await authFetch(endpoints.attendance.checkOut, "POST", { employee_id: getEmployeeId() })).json();
+      const data = await (await authFetch(endpoints.attendance.checkOut, "POST", {
+        employee_id: getEmployeeId(),
+      })).json();
       if (data.success) {
         toast.success("Checked out successfully");
         setIsCheckedIn(false);
-        await refreshAfterPunch();
-      } else toast.error(data.message || "Check-out failed");
-    } catch (e) {
-      console.error("Check-out error:", e);
         emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_OUT);
-        await fetchTodayAttendance();
-        await fetchPendingCheckout();
-        await fetchMonthlyAttendance();
+        await refreshAfterPunch();
       } else {
         console.error("[ERROR] Check-out failed:", data.message);
         toast.error(data.message || "Check-out failed");
@@ -306,33 +302,14 @@ const HRMyAttendance = () => {
         break_type: breakType,
         reason: `${breakType.charAt(0).toUpperCase() + breakType.slice(1)} break`,
       })).json();
-      if (data.success) fetchActiveBreaks();
-      else toast.error(data.message || "Failed to start break");
-    } catch (e) {
-      console.error("Start break error:", e);
-      const token = localStorage.getItem("token");
-      const response = await fetch(endpoints.attendance.breakStart, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          employee_id: getEmployeeId(),
-          break_type: breakType,
-          reason: `${breakType.charAt(0).toUpperCase() + breakType.slice(1)} break`,
-        }),
-      });
-
-      const data = await response.json();
       if (data.success) {
         emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_STARTED);
         fetchActiveBreaks();
       } else {
         toast.error(data.message || "Failed to start break");
       }
-    } catch (error) {
-      console.error("Start break error:", error);
+    } catch (e) {
+      console.error("Start break error:", e);
       toast.error("Failed to start break");
     }
   };

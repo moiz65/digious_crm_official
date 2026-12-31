@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  DashboardHeader,
-} from "../components/DashboardComponents";
+import { useNavigate } from "react-router-dom";
+import { DashboardHeader } from "../components/DashboardComponents";
 import PagePreloader from "../components/PagePreloader";
 import { useTheme, tokens } from "../utils/theme";
 import toast from "react-hot-toast";
@@ -16,7 +15,6 @@ import {
   Eye,
   EyeOff,
   CheckCircle,
-  Target,
   TrendingUp,
   Trophy,
 } from "lucide-react";
@@ -58,6 +56,13 @@ const pageExt = {
   },
 };
 
+// Where each KPI tile goes. Match these to the routes in App.js.
+const TILE_PATHS = {
+  activeEmployees: "/admin/desktop-monitor",
+  monthlySales: "/admin/sales",
+  monthlyExpenses: "/admin/expenses",
+};
+
 const getInitials = (name) =>
   name
     ?.split(" ")
@@ -94,13 +99,10 @@ const getDuration = (startTime) => {
   const diff = Math.floor((Date.now() - start) / 60000);
   return diff < 60 ? `${diff}m` : `${Math.floor(diff / 60)}h ${diff % 60}m`;
 };
-import { useLocation, useNavigate } from "react-router-dom";
-import { endpoints } from "../config/api";
-import toast from "react-hot-toast";
-import BirthdayCard from "./BirthdayCard";
 
 export function SuperAdminDashboard() {
   const { theme, isDark } = useTheme();
+  const navigate = useNavigate();
   const T = { ...tokens[theme], ...pageExt[theme] };
 
   const [loading, setLoading] = useState(true);
@@ -325,10 +327,6 @@ export function SuperAdminDashboard() {
     dashboardData.salesTarget > 0
       ? (dashboardData.monthlySalesRevenue / dashboardData.salesTarget) * 100
       : 0;
-  const expensePct =
-    dashboardData.expenseTarget > 0
-      ? (dashboardData.monthlyExpenses / dashboardData.expenseTarget) * 100
-      : 0;
 
   const salesTeam = employees
     .filter((e) => e.department === "Sales" && e.status === "active")
@@ -420,8 +418,6 @@ export function SuperAdminDashboard() {
   /* ---------------------------- render -------------------------- */
 
   return (
-    // NOTE: add your Super Admin sidebar next to the content wrapper below if you use one,
-    // exactly like <HrSidebar /> in the HR dashboard.
     <div className={`flex h-screen ${T.page}`}>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardHeader
@@ -480,53 +476,6 @@ export function SuperAdminDashboard() {
                       </svg>
                       <span className="absolute inset-0 flex items-center justify-center text-2xl font-bold tabular-nums">
                         {ratePercent}%
-      <div className="w-full px-8 py-6">
-        <div className="mb-8">
-          <div className="rounded-3xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 p-6 text-white shadow-xl border border-indigo-500/30">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div className="flex items-start gap-4">
-                <div className="p-3 bg-white/15 rounded-2xl backdrop-blur-sm">
-                  <Sparkles className="h-7 w-7 text-white" />
-                </div>
-                <div>
-                  <p className="text-xs uppercase tracking-[0.25em] text-indigo-100/80">Welcome</p>
-                  <h2 className="text-3xl font-bold mt-1">{greeting}</h2>
-                  <p className="text-indigo-100 mt-1 text-sm">
-                    Welcome to the Super Admin dashboard. Your organization overview is ready.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-sm font-medium border border-white/10">
-                <ShieldCheck className="h-4 w-4 text-emerald-300" />
-                Super Admin Access
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* KPI Cards Row */}
-        <div className="relative">
-          {/* Toggle Button for Values */}
-          {/* Cards Grid */}
-          <BirthdayCard />
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-            {/* Active Employees Card */}
-            <div className="group bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden">
-              <div className="p-5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-3 bg-blue-50 rounded-xl group-hover:bg-blue-100 transition">
-                      <Users className="h-6 w-6 text-blue-600" />
-                    </div>
-                    <div>
-                      <h3 className="text-slate-600 font-medium">
-                        Active Employees
-                      </h3>
-                      <span className="text-xl font-bold text-slate-800">
-                        {visibleValues.activeEmployees
-                          ? dashboardData.totalActiveEmployees
-                          : "*****"}
                       </span>
                     </div>
                     <p className={`max-w-[7rem] text-sm font-semibold ${T.hero.sub}`}>Attendance today</p>
@@ -539,8 +488,23 @@ export function SuperAdminDashboard() {
                 {tiles.map((tile) => {
                   const Icon = tile.icon;
                   const visible = visibleValues[tile.key];
+                  const path = TILE_PATHS[tile.key];
                   return (
-                    <div key={tile.key} className={`rounded-2xl p-4 sm:p-5 ${T.card}`}>
+                    <div
+                      key={tile.key}
+                      className={`relative rounded-2xl p-4 sm:p-5 ${T.card} ${
+                        path ? "transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md" : ""
+                      }`}
+                    >
+                      {/* Covers the whole card so a click anywhere opens the page */}
+                      {path && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(path)}
+                          aria-label={`Open ${tile.label}`}
+                          className="absolute inset-0 cursor-pointer rounded-2xl"
+                        />
+                      )}
                       <div className="flex items-start justify-between gap-2">
                         <span className="rounded-xl p-3" style={{ color: tile.color, background: `${tile.color}1F` }}>
                           <Icon className="h-6 w-6" />
@@ -548,7 +512,7 @@ export function SuperAdminDashboard() {
                         <button
                           onClick={() => toggleValue(tile.key)}
                           aria-label={visible ? "Hide value" : "Show value"}
-                          className={`rounded-lg p-1.5 transition hover:opacity-70 ${T.muted}`}
+                          className={`relative z-10 rounded-lg p-1.5 transition hover:opacity-70 ${T.muted}`}
                         >
                           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
@@ -569,32 +533,71 @@ export function SuperAdminDashboard() {
                 {/* ── Main column ── */}
                 <div className="min-w-0 space-y-6">
                   {/* Monthly targets */}
-                  <section className={`rounded-2xl ${T.card}`}>
-                    <div className={`flex flex-wrap items-center justify-between gap-3 border-b p-5 ${T.line}`}>
-                      <h2 className={`text-lg ${T.title}`}>Monthly Targets</h2>
-                      <span className={`text-sm ${T.muted}`}>{monthLabel}</span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
-                      <Meter
-                        icon={TrendingUp}
-                        label="Sales vs target"
-                        color={T.series.sales}
-                        pct={salesPct}
-                        current={dashboardData.monthlySalesRevenue}
-                        totalValue={dashboardData.salesTarget}
-                        format={(v) => formatMoney(v)}
-                      />
-                      <Meter
-                        icon={Target}
-                        label="Expenses vs budget"
-                        color={T.series.expenses}
-                        pct={expensePct}
-                        current={dashboardData.monthlyExpenses}
-                        totalValue={dashboardData.expenseTarget}
-                        format={(v) => formatMoney(v, "Rs ")}
-                      />
-                    </div>
-                  </section>
+                  <section className={`overflow-hidden rounded-2xl ${T.card}`}>
+  <div className={`flex flex-wrap items-center justify-between gap-3 border-b p-5 ${T.line}`}>
+    <h2 className={`text-lg ${T.title}`}>Monthly Targets</h2>
+    <span className={`rounded-full bg-slate-500/10 px-3 py-1 text-xs font-semibold ${T.muted}`}>
+      {monthLabel}
+    </span>
+  </div>
+
+  {(() => {
+    const color = T.series.sales;
+    const current = Number(dashboardData.monthlySalesRevenue) || 0;
+    const target = Number(dashboardData.salesTarget) || 0;
+    const percent = target > 0 ? Math.round(Number(salesPct) || 0) : 0;
+    const barWidth = Math.min(Math.max(percent, 0), 100);
+    const achieved = target > 0 && current >= target;
+
+    return (
+      <div className="space-y-5 p-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="relative flex h-12 w-12 flex-shrink-0 items-center justify-center">
+              <span className="absolute inset-0 rounded-2xl opacity-15" style={{ backgroundColor: color }} />
+              <TrendingUp className="relative h-6 w-6" style={{ color }} />
+            </div>
+            <div>
+              <p className={`text-sm font-medium ${T.muted}`}>Sales vs target</p>
+              <p className={`text-3xl tabular-nums ${T.title}`}>{formatMoney(current)}</p>
+            </div>
+          </div>
+
+          <div className="text-right">
+            <p className={`text-3xl tabular-nums ${T.title}`}>{target > 0 ? `${percent}%` : '—'}</p>
+            <p className={`text-xs ${T.muted}`}>{target > 0 ? 'complete' : 'Target not set'}</p>
+          </div>
+        </div>
+
+        <div className="h-3 overflow-hidden rounded-full bg-slate-500/15">
+          <div
+            className="h-full rounded-full transition-all duration-700 ease-out"
+            style={{ width: `${barWidth}%`, backgroundColor: color }}
+          />
+        </div>
+
+        {target > 0 && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {[
+              ['Achieved', current],
+              ['Target', target],
+              [achieved ? 'Above target' : 'Remaining', Math.abs(target - current)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl bg-slate-500/5 px-4 py-3">
+                <p className={`text-xs font-medium ${T.muted}`}>{label}</p>
+                <p className={`mt-1 text-base tabular-nums ${T.title}`}>{formatMoney(value)}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {achieved && (
+          <p className={`text-sm font-semibold ${T.title}`}>This month's target has been achieved 🎉</p>
+        )}
+      </div>
+    );
+  })()}
+</section>
 
                   {/* Sales performance */}
                   <section className={`rounded-2xl ${T.card}`}>
