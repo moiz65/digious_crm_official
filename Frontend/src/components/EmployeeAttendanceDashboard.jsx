@@ -1,18 +1,32 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import AttendanceCorrectionModal from "./AttendanceCorrectionModal";
 import { endpoints } from "../config/api";
 import { getBreakElapsedSeconds } from "../utils/breakTimer";
 import { useTheme, tokens } from "../utils/theme";
 import { calculateProductivityMinutes } from "../utils/productivity";
-import { emitDesktopMonitorEvent, DESKTOP_MONITOR_EVENTS } from "../utils/desktopMonitoringEvents";
+import {
+  emitDesktopMonitorEvent,
+  DESKTOP_MONITOR_EVENTS,
+} from "../utils/desktopMonitoringEvents";
 import EmployeeSidebar from "./EmployeeSidebar";
 import { DashboardHeader, RoleBasedNav } from "./DashboardComponents";
 import { useAuth } from "../context/AuthContext";
 import {
-  LogIn, LogOut, User, Activity, AlertTriangle, Utensils,
-  Cigarette, Hourglass, Flame, CalendarDays, Coffee,
-  ArrowUpRight, Sun, Moon,
+  LogIn,
+  LogOut,
+  User,
+  Activity,
+  AlertTriangle,
+  Utensils,
+  Cigarette,
+  Hourglass,
+  Flame,
+  CalendarDays,
+  Coffee,
+  ArrowUpRight,
+  Sun,
+  Moon,
 } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line,
@@ -28,6 +42,17 @@ const getPakistanDate = () => {
   const now = new Date();
   const pk = now.toLocaleString("en-US", { timeZone: "Asia/Karachi" });
   return new Date(pk);
+};
+
+/* ------------------------------------------------------------------ */
+/* helpers                                                            */
+/* ------------------------------------------------------------------ */
+
+const getPakistanDate = () => {
+  // Pakistan Standard Time (UTC+5)
+  const now = new Date();
+  const pkt = new Date(now.getTime() + (5 * 60 + now.getTimezoneOffset()) * 60000);
+  return pkt;
 };
 
 const productivitySeries = [
@@ -82,10 +107,17 @@ const BREAK_TYPES = [
 ];
 
 /* ------------------------------------------------------------------ */
-/* small presentational pieces                                        */
+/* presentational pieces                                              */
 /* ------------------------------------------------------------------ */
 
-const Ring = ({ size = 140, stroke = 12, progress = 0, color = "#3b82f6", track = "rgba(0,0,0,0.08)", children }) => {
+const Ring = ({
+  size = 140,
+  stroke = 12,
+  progress = 0,
+  color = "#3b82f6",
+  track = "rgba(0,0,0,0.08)",
+  children,
+}) => {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const pct = Math.max(0, Math.min(1, progress));
@@ -94,9 +126,14 @@ const Ring = ({ size = 140, stroke = 12, progress = 0, color = "#3b82f6", track 
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
         <circle
-          cx={size / 2} cy={size / 2} r={r}
-          fill="none" stroke={color} strokeWidth={stroke}
-          strokeLinecap="round" strokeDasharray={c}
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
           strokeDashoffset={c * (1 - pct)}
           style={{ transition: "stroke-dashoffset 0.8s ease" }}
         />
@@ -124,18 +161,51 @@ const SectionTitle = ({ t, icon: Icon, children, right }) => (
   </div>
 );
 
-const MiniStat = ({ t, label, value, sub, tone = "blue", icon: Icon }) => (
-  <Card t={t} className="min-w-0 p-4 sm:p-5">
-    <div className="flex items-start justify-between gap-2">
-      <p className={`text-[10px] font-semibold uppercase tracking-[0.14em] sm:text-[11px] ${t.faint}`}>{label}</p>
-      {Icon && <Icon className={`h-4 w-4 shrink-0 ${t.faint}`} />}
+// Solid card colours, same in light and dark mode (white text on top)
+const CARD_COLORS = {
+  amber: "bg-gradient-to-br from-[#047d75] to-blue-800",
+  blue: "bg-gradient-to-br from-[#047d75] to-blue-800",
+  rose: "bg-gradient-to-br from-[#047d75] to-blue-800",
+  emerald: "bg-gradient-to-br from-[#047d75] to-blue-800",
+};
+
+// Colour of each break button (keys of CARD_COLORS)
+const BREAK_TONES = { Smoke: "rose", Dinner: "amber", Washroom: "blue", Prayer: "emerald" };
+
+// Light mode: white stat cards, blue break buttons. Dark mode keeps CARD_COLORS.
+const LIGHT_BREAK_COLOR = "bg-gradient-to-br from-[#1a7ad6] to-[#115fac]";
+
+const MiniStat = ({ label, value, sub, tone, icon: Icon }) => {
+  const { isDark } = useTheme();
+  const t = isDark ? tokens.dark : tokens.light;
+
+  return (
+    <div
+      className={`min-w-0 rounded-3xl p-4 sm:p-5 ${
+        isDark ? `text-white shadow-md ${CARD_COLORS[tone]}` : `border ${t.card}`
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className={`text-[10px] font-semibold uppercase tracking-[0.14em] sm:text-[11px] ${isDark ? "" : t.muted}`}>
+          {label}
+        </p>
+        {Icon && (
+          <span
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white ${
+              isDark ? "bg-white/15" : LIGHT_BREAK_COLOR
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+          </span>
+        )}
+      </div>
+      <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl ${isDark ? "" : t.title}`}>
+        {value}
+      </p>
+      {sub && <p className={`mt-1 break-words text-[11px] sm:text-xs ${isDark ? "" : t.muted}`}>{sub}</p>}
     </div>
-    <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:mt-3 sm:text-3xl ${t.tones[tone]}`}>
-      {value}
-    </p>
-    {sub && <p className={`mt-1 break-words text-[11px] sm:text-xs ${t.muted}`}>{sub}</p>}
-  </Card>
-);
+  );
+};
 
 /* ------------------------------------------------------------------ */
 /* main component                                                     */
@@ -223,7 +293,7 @@ const EmployeeAttendanceDashboard = () => {
       fetchTodayAttendance(false);
     }, 30000);
     return () => clearInterval(attendanceRefresh);
-  }, []);
+  }, [employeeId]);
 
   useEffect(() => {
     let active = true;
@@ -283,7 +353,7 @@ const EmployeeAttendanceDashboard = () => {
   }, [activeBreaks]);
 
   const isInOverlapWindow = () => {
-    const now = new Date();
+    const now = getPakistanDate();
     const total = now.getHours() * 60 + now.getMinutes();
     return total >= 9 * 60 && total < 21 * 60;
   };
@@ -292,10 +362,13 @@ const EmployeeAttendanceDashboard = () => {
 
   const fetchPendingCheckout = async () => {
     try {
-      const employeeId = getEmployeeId();
-      if (!employeeId) { setPendingCheckout(null); return; }
+      const id = getEmployeeId();
+      if (!id) {
+        setPendingCheckout(null);
+        return;
+      }
       const response = await fetch(
-        `${endpoints.attendance.base}/pending-checkout?employee_id=${employeeId}`,
+        `${endpoints.attendance.base}/pending-checkout?employee_id=${id}`,
         { method: "GET", headers: authHeaders() },
       );
       if (response.ok) {
@@ -321,21 +394,24 @@ const EmployeeAttendanceDashboard = () => {
       if (!employeeId) { if (showLoading) setLoading(false); return; }
       if (showLoading) setLoading(true);
 
-      const response = await fetch(endpoints.attendance.today(employeeId), {
+      const response = await fetch(endpoints.attendance.today(id), {
         headers: authHeaders(),
       });
       const data = await response.json();
       if (data.success && data.data) {
         const todayRecord = data.data;
         setAttendanceData(todayRecord);
-        setMonthlyAttendance((records) => records.map((record) => (
-          String(record.attendance_date).slice(0, 10)
-            === String(todayRecord.attendance_date).slice(0, 10)
-            ? { ...record, ...todayRecord }
-            : record
-        )));
+        setMonthlyAttendance((records) =>
+          records.map((record) =>
+            String(record.attendance_date).slice(0, 10) ===
+            String(todayRecord.attendance_date).slice(0, 10)
+              ? { ...record, ...todayRecord }
+              : record,
+          ),
+        );
         setIsCheckedIn(
-          data.isCheckedIn || (todayRecord.check_in_time && !todayRecord.check_out_time),
+          data.isCheckedIn ||
+            (todayRecord.check_in_time && !todayRecord.check_out_time),
         );
       }
     } catch (error) {
@@ -347,12 +423,12 @@ const EmployeeAttendanceDashboard = () => {
 
   const fetchMonthlyAttendance = async () => {
     try {
-      const employeeId = getEmployeeId();
-      if (!employeeId) return;
-      const currentMonth = new Date().getMonth() + 1;
-      const currentYear = new Date().getFullYear();
+      const id = getEmployeeId();
+      if (!id) return;
+      const currentMonth = getPakistanDate().getMonth() + 1;
+      const currentYear = getPakistanDate().getFullYear();
       const response = await fetch(
-        endpoints.attendance.monthly(employeeId, currentYear, currentMonth),
+        endpoints.attendance.monthly(id, currentYear, currentMonth),
         { headers: authHeaders() },
       );
       const data = await response.json();
@@ -364,9 +440,9 @@ const EmployeeAttendanceDashboard = () => {
 
   const fetchActiveBreaks = async () => {
     try {
-      const employeeId = getEmployeeId();
-      if (!employeeId) return;
-      const response = await fetch(endpoints.attendance.ongoingBreaks(employeeId), {
+      const id = getEmployeeId();
+      if (!id) return;
+      const response = await fetch(endpoints.attendance.ongoingBreaks(id), {
         headers: authHeaders(),
       });
       const data = await response.json();
@@ -383,17 +459,29 @@ const EmployeeAttendanceDashboard = () => {
 
   const fetchLeaveBalance = async () => {
     try {
-      const employeeId = getEmployeeId();
-      if (!employeeId) return;
-      const response = await fetch(endpoints.leaves.employeeBalance(employeeId), {
+      const id = getEmployeeId();
+      if (!id) return;
+      const response = await fetch(endpoints.leaves.employeeBalance(id), {
         headers: authHeaders(),
       });
       const data = await response.json();
       if (data.success) {
         setLeaveSummary({
-          casual: { used: data.casual.used, total: data.casual.total, remaining: data.casual.remaining },
-          sick: { used: data.sick.used, total: data.sick.total, remaining: data.sick.remaining },
-          annual: { used: data.annual.used, total: data.annual.total, remaining: data.annual.remaining },
+          casual: {
+            used: data.casual.used,
+            total: data.casual.total,
+            remaining: data.casual.remaining,
+          },
+          sick: {
+            used: data.sick.used,
+            total: data.sick.total,
+            remaining: data.sick.remaining,
+          },
+          annual: {
+            used: data.annual.used,
+            total: data.annual.total,
+            remaining: data.annual.remaining,
+          },
         });
       }
     } catch (error) {
@@ -459,7 +547,17 @@ const EmployeeAttendanceDashboard = () => {
     }
   };
 
+  // Set while a start request is running, so two quick taps can't open two breaks
+  const startingBreak = useRef(false);
+
   const handleBreakStart = async (breakType) => {
+    // Only one break can be open at a time
+    if (activeBreaks.length > 0) {
+      toast.error(`End your ${activeBreaks[0].break_type} break first`);
+      return;
+    }
+    if (startingBreak.current) return;
+    startingBreak.current = true;
     try {
       const response = await fetch(endpoints.attendance.breakStart, {
         method: "POST",
@@ -473,19 +571,22 @@ const EmployeeAttendanceDashboard = () => {
       const data = await response.json();
       if (data.success) {
         emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_STARTED);
-        fetchActiveBreaks();
+        // Stay locked until the new break is on screen
+        await fetchActiveBreaks();
       } else {
         toast.error(data.message || "Failed to start break");
       }
     } catch (error) {
       console.error("Start break error:", error);
       toast.error("Failed to start break");
+    } finally {
+      startingBreak.current = false;
     }
   };
 
   const handleBreakEnd = async (breakId) => {
     try {
-      const employeeId = getEmployeeId();
+      const id = getEmployeeId();
       const breakRecord = activeBreaks.find((b) => b.id === breakId);
       if (!breakRecord) {
         toast.error("Break record not found");
@@ -499,7 +600,12 @@ const EmployeeAttendanceDashboard = () => {
       const totalDinner =
         breakRecord.break_type === "Dinner" ? priorDinner + duration : duration;
 
-      const maxDuration = breakRecord.break_type === "Dinner" ? 45 : breakRecord.break_type === "Smoke" ? 5 : 10;
+      const maxDuration =
+        breakRecord.break_type === "Dinner"
+          ? 45
+          : breakRecord.break_type === "Smoke"
+            ? 5
+            : 10;
       const maxSeconds = maxDuration * 60;
 
       const effectiveSeconds =
@@ -511,7 +617,7 @@ const EmployeeAttendanceDashboard = () => {
         method: "PATCH",
         headers: authHeaders(),
         body: JSON.stringify({
-          employee_id: employeeId,
+          employee_id: id,
           break_type: breakRecord.break_type,
           break_duration_minutes: totalDinner,
         }),
@@ -522,17 +628,17 @@ const EmployeeAttendanceDashboard = () => {
         if (overSeconds > 0) {
           toast.error(
             `Break ended! ${formatRemainingTime(overSeconds)} OVER time. Marked as inactivity.`,
-            { duration: 5000 }
+            { duration: 5000 },
           );
         } else if (breakRecord.break_type === "Dinner" && remainingSeconds > 0) {
           toast.success(
             `Dinner ended! ${Math.floor(remainingSeconds / 60)}m remaining for later.`,
-            { duration: 5000 }
+            { duration: 5000 },
           );
         } else {
           toast.success(
             `Break ended! ${formatRemainingTime(remainingSeconds)} remaining.`,
-            { duration: 5000 }
+            { duration: 5000 },
           );
         }
         emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_ENDED);
@@ -560,7 +666,7 @@ const EmployeeAttendanceDashboard = () => {
       const [outH, outM] = attendanceData.check_out_time.split(":").map(Number);
       outTotal = outH * 60 + outM;
     } else {
-      const now = new Date();
+      const now = getPakistanDate();
       outTotal = now.getHours() * 60 + now.getMinutes();
     }
 
@@ -594,7 +700,7 @@ const EmployeeAttendanceDashboard = () => {
   const calcLiveNetMinutes = (record) => {
     const [hh, mm] = record.check_in_time.split(":").map(Number);
     const inTotal = hh * 60 + mm;
-    const now = new Date();
+    const now = getPakistanDate();
     const cur = now.getHours() * 60 + now.getMinutes();
     let gross;
     if (inTotal >= 21 * 60) gross = 24 * 60 - inTotal + cur;
@@ -603,13 +709,17 @@ const EmployeeAttendanceDashboard = () => {
   };
 
   const buildChartRows = (rows, labelOpts, filler) => {
-    const today = new Date();
+    const today = getPakistanDate();
     const map = { ...filler };
     rows.forEach((record) => {
       const d = parseAttendanceDate(record.attendance_date);
       const key = d.toLocaleDateString("en-US", labelOpts);
       let raw = record.net_working_time_minutes || 0;
-      if (d.toDateString() === today.toDateString() && record.check_in_time && !record.check_out_time) {
+      if (
+        d.toDateString() === today.toDateString() &&
+        record.check_in_time &&
+        !record.check_out_time
+      ) {
         raw = calcLiveNetMinutes(record);
       }
       map[key] = {
@@ -622,10 +732,10 @@ const EmployeeAttendanceDashboard = () => {
   };
 
   const getWeeklyData = () => {
-    const today = new Date();
+    const today = getPakistanDate();
     const dow = today.getDay();
     const diff = today.getDate() - dow + (dow === 0 ? -6 : 1);
-    const start = new Date(new Date().setDate(diff));
+    const start = new Date(getPakistanDate().setDate(diff));
     start.setHours(0, 0, 0, 0);
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
@@ -636,7 +746,11 @@ const EmployeeAttendanceDashboard = () => {
     for (let i = 0; i < 7; i++) {
       const d = new Date(start);
       d.setDate(d.getDate() + i);
-      filler[d.toLocaleDateString("en-US", opts)] = { hours: 0, status: "Absent", raw_minutes: 0 };
+      filler[d.toLocaleDateString("en-US", opts)] = {
+        hours: 0,
+        status: "Absent",
+        raw_minutes: 0,
+      };
     }
     const rows = monthlyAttendance.filter((r) => {
       const d = parseAttendanceDate(r.attendance_date);
@@ -646,12 +760,16 @@ const EmployeeAttendanceDashboard = () => {
   };
 
   const getMonthlyChartData = () => {
-    const today = new Date();
+    const today = getPakistanDate();
     const opts = { month: "short", day: "numeric" };
     const filler = {};
     for (let i = 1; i <= today.getDate(); i++) {
       const d = new Date(today.getFullYear(), today.getMonth(), i);
-      filler[d.toLocaleDateString("en-US", opts)] = { hours: 0, status: "Absent", raw_minutes: 0 };
+      filler[d.toLocaleDateString("en-US", opts)] = {
+        hours: 0,
+        status: "Absent",
+        raw_minutes: 0,
+      };
     }
     const rows = monthlyAttendance.filter((r) => {
       const d = parseAttendanceDate(r.attendance_date);
@@ -671,25 +789,29 @@ const EmployeeAttendanceDashboard = () => {
     }, {});
     const COLORS = { Present: "#10b981", Late: "#f59e0b", Absent: "#ef4444", Leave: "#8b5cf6" };
     return Object.entries(counts).map(([name, value]) => ({
-      name, value, color: COLORS[name] || "#64748b",
+      name,
+      value,
+      color: COLORS[name] || "#64748b",
     }));
   };
 
   const getProductivityChartData = () => {
     const today = getPakistanDate();
     const [selectedYear, selectedMonth] = productivityMonth.split("-").map(Number);
-    const dailyHours = new Map(
-      getMonthlyChartData().map((record) => [record.date, record.total || 0]),
-    );
 
     return productivityAttendance
       .filter((record) => {
         const recordDate = parseAttendanceDate(record.attendance_date);
-        const inSelectedMonth = recordDate.getFullYear() === selectedYear
-          && recordDate.getMonth() === selectedMonth - 1;
-        const isCurrentMonth = selectedYear === today.getFullYear()
-          && selectedMonth === today.getMonth() + 1;
-        return inSelectedMonth && (!isCurrentMonth || recordDate.getDate() <= today.getDate());
+        const inSelectedMonth =
+          recordDate.getFullYear() === selectedYear &&
+          recordDate.getMonth() === selectedMonth - 1;
+        const isCurrentMonth =
+          selectedYear === today.getFullYear() &&
+          selectedMonth === today.getMonth() + 1;
+        return (
+          inSelectedMonth &&
+          (!isCurrentMonth || recordDate.getDate() <= today.getDate())
+        );
       })
       .map((record) => {
         const recordDate = parseAttendanceDate(record.attendance_date);
@@ -700,23 +822,21 @@ const EmployeeAttendanceDashboard = () => {
         const totalBreakMinutes = Number(record.total_break_duration_minutes) || 0;
         const breakInactivityMinutes = Number(record.break_inactivity_minutes) || 0;
         const desktopIdleMinutes = Number(record.desktop_idle_minutes) || 0;
-        const isCurrentSession = recordDate.toDateString() === today.toDateString()
-          && record.check_in_time
-          && !record.check_out_time;
+        const isCurrentSession =
+          recordDate.toDateString() === today.toDateString() &&
+          record.check_in_time &&
+          !record.check_out_time;
         const grossMinutes = isCurrentSession
-          ? (dailyHours.get(date) || 0) + totalBreakMinutes
-          : Number(record.gross_working_time_minutes)
-            || (Number(record.net_working_time_minutes) + totalBreakMinutes + breakInactivityMinutes)
-            || 0;
-        const {
-          workingMinutes,
-          productiveMinutes,
-          unproductiveMinutes,
-        } = calculateProductivityMinutes({
-          grossMinutes,
-          breakMinutes: totalBreakMinutes,
-          idleMinutes: desktopIdleMinutes,
-        });
+          ? calcLiveNetMinutes(record) + totalBreakMinutes
+          : Number(record.gross_working_time_minutes) ||
+            Number(record.net_working_time_minutes) + totalBreakMinutes + breakInactivityMinutes ||
+            0;
+        const { workingMinutes, productiveMinutes, unproductiveMinutes } =
+          calculateProductivityMinutes({
+            grossMinutes,
+            breakMinutes: totalBreakMinutes,
+            idleMinutes: desktopIdleMinutes,
+          });
 
         return {
           date,
@@ -731,15 +851,20 @@ const EmployeeAttendanceDashboard = () => {
 
   const workedMinutes = getWorkingMinutes();
   const shiftProgress = workedMinutes / SHIFT_TARGET_MINUTES;
-  const checkedInNow = isCheckedIn || (attendanceData?.check_in_time && !attendanceData?.check_out_time);
+  const checkedInNow =
+    isCheckedIn || (attendanceData?.check_in_time && !attendanceData?.check_out_time);
   const checkedOut = !!attendanceData?.check_out_time;
   const hasBreakActive = activeBreaks.length > 0;
   const statusDistribution = getStatusDistribution();
-  const chartData = chartView === "monthly" ? getMonthlyChartData() : getWeeklyData();
+  const chartData =
+    chartView === "monthly" ? getMonthlyChartData() : getWeeklyData();
 
   const tzTime = currentTime.toLocaleTimeString("en-US", { hour12: false });
   const tzDate = currentTime.toLocaleDateString("en-US", {
-    weekday: "long", month: "long", day: "numeric",
+    timeZone: "Asia/Karachi",
+    weekday: "long",
+    month: "long",
+    day: "numeric",
   });
 
   const leaveRows = [
@@ -775,7 +900,9 @@ const EmployeeAttendanceDashboard = () => {
       {...props}
       payload={props.payload?.map((entry) => ({
         ...entry,
-        color: productivitySeries.find((series) => series.key === entry.dataKey)?.color || entry.color,
+        color:
+          productivitySeries.find((series) => series.key === entry.dataKey)?.color ||
+          entry.color,
       }))}
     />
   );
@@ -818,20 +945,31 @@ const EmployeeAttendanceDashboard = () => {
         <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
           <div className="mx-auto space-y-4 sm:space-y-6">
             {pendingCheckout && isOverlapWindow && (
-              <div className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${t.banner}`}>
+              <div
+                className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${t.banner}`}
+              >
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                You have an unfinished shift from a previous day. Check out of it before starting a new one.
+                You have an unfinished shift from a previous day. Check out of it
+                before starting a new one.
               </div>
             )}
 
             {/* ============ HERO ============ */}
-            <section className={`relative overflow-hidden rounded-3xl p-5 sm:rounded-[2rem] sm:p-8 md:p-10 ${h.wrap}`}>
-              <div className={`pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full blur-3xl ${h.glowA}`} />
-              <div className={`pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full blur-3xl ${h.glowB}`} />
+            <section
+              className={`relative overflow-hidden rounded-3xl p-5 sm:rounded-[2rem] sm:p-8 md:p-10 ${h.wrap}`}
+            >
+              <div
+                className={`pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full blur-3xl ${h.glowA}`}
+              />
+              <div
+                className={`pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full blur-3xl ${h.glowB}`}
+              />
 
               <div className="relative grid items-center gap-8 sm:gap-10 lg:grid-cols-[1.3fr_1fr]">
                 <div>
-                  <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${h.pill}`}>
+                  <div
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${h.pill}`}
+                  >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
                         checkedInNow
@@ -847,13 +985,17 @@ const EmployeeAttendanceDashboard = () => {
                     )}
                   </div>
 
-                  <p className={`mt-5 text-xs sm:mt-6 sm:text-sm ${h.sub}`}>{tzDate} · Pakistan time</p>
+                  <p className={`mt-5 text-xs sm:mt-6 sm:text-sm ${h.sub}`}>
+                    {tzDate} · Pakistan time
+                  </p>
                   <p className="mt-1 font-mono text-5xl font-light tracking-tight tabular-nums sm:text-6xl md:text-7xl">
                     {tzTime}
                   </p>
 
                   {loading ? (
-                    <div className={`mt-8 h-14 w-72 max-w-full animate-pulse rounded-2xl ${h.skeleton}`} />
+                    <div
+                      className={`mt-8 h-14 w-72 max-w-full animate-pulse rounded-2xl ${h.skeleton}`}
+                    />
                   ) : (
                     <div className="mt-6 flex flex-wrap gap-3 sm:mt-8">
                       <button
@@ -889,23 +1031,37 @@ const EmployeeAttendanceDashboard = () => {
                     color={h.ringColor}
                     track={h.ringTrack}
                   >
-                    <span className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${h.sub}`}>
+                    <span
+                      className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${h.sub}`}
+                    >
                       Worked
                     </span>
-                    <span className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">{getWorkingHours()}</span>
+                    <span className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">
+                      {getWorkingHours()}
+                    </span>
                     <span className={`mt-1 text-[11px] ${h.subFaint}`}>of 9h shift</span>
                   </Ring>
                   <div className="hidden space-y-4 xl:block">
                     <div>
-                      <p className={`text-[10px] uppercase tracking-[0.16em] ${h.subFaint}`}>Progress</p>
+                      <p
+                        className={`text-[10px] uppercase tracking-[0.16em] ${h.subFaint}`}
+                      >
+                        Progress
+                      </p>
                       <p className="text-xl font-semibold tabular-nums">
                         {Math.min(100, Math.round(shiftProgress * 100))}%
                       </p>
                     </div>
                     <div>
-                      <p className={`text-[10px] uppercase tracking-[0.16em] ${h.subFaint}`}>Remaining</p>
+                      <p
+                        className={`text-[10px] uppercase tracking-[0.16em] ${h.subFaint}`}
+                      >
+                        Remaining
+                      </p>
                       <p className="text-xl font-semibold tabular-nums">
-                        {formatTimeDisplay(Math.max(0, SHIFT_TARGET_MINUTES - workedMinutes))}
+                        {formatTimeDisplay(
+                          Math.max(0, SHIFT_TARGET_MINUTES - workedMinutes),
+                        )}
                       </p>
                     </div>
                   </div>
@@ -915,29 +1071,40 @@ const EmployeeAttendanceDashboard = () => {
 
             {/* ============ KPI STRIP ============ */}
             <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              <MiniStat t={t} label="Late by" value={getLateText()} sub="Against shift start" tone="amber" icon={Hourglass} />
               <MiniStat
-                t={t}
+                label="Late by"
+                value={getLateText()}
+                sub="Against shift start"
+                tone="amber"
+                icon={Hourglass}
+              />
+              <MiniStat
                 label="Breaks today"
                 value={attendanceData?.total_breaks_taken || 0}
-                sub={`${formatTimeDisplay(attendanceData?.total_break_duration_minutes || 0)} total`}
+                sub={`${formatTimeDisplay(
+                  attendanceData?.total_break_duration_minutes || 0,
+                )} total`}
                 tone="blue"
                 icon={Coffee}
               />
               <MiniStat
-                t={t}
                 label="Inactivity"
-                value={formatTimeDisplay(attendanceData?.total_inactivity_minutes || 0)}
+                value={formatTimeDisplay(
+                  attendanceData?.total_inactivity_minutes || 0,
+                )}
                 sub={
                   inactivityParts.length > 0
-                    ? inactivityParts.map(([n, v]) => `${n} ${formatTimeDisplay(v)}`).join(" · ")
+                    ? inactivityParts
+                        .map(([n, v]) => `${n} ${formatTimeDisplay(v)}`)
+                        .join(" · ")
                     : "Nothing flagged"
                 }
-                tone={attendanceData?.total_inactivity_minutes > 0 ? "rose" : "emerald"}
+                tone={
+                  attendanceData?.total_inactivity_minutes > 0 ? "rose" : "emerald"
+                }
                 icon={Flame}
               />
               <MiniStat
-                t={t}
                 label="Active breaks"
                 value={activeBreaks.length}
                 sub={hasBreakActive ? "Timer running" : "All clear"}
@@ -954,7 +1121,9 @@ const EmployeeAttendanceDashboard = () => {
                   icon={Coffee}
                   right={
                     hasBreakActive && (
-                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${t.runningChip}`}>
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${t.runningChip}`}
+                      >
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
                         {activeBreaks.length} running
                       </span>
@@ -967,7 +1136,9 @@ const EmployeeAttendanceDashboard = () => {
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
                   {BREAK_TYPES.map((bt) => {
                     const Icon = bt.icon;
-                    const activeBreak = activeBreaks.find((b) => b.break_type === bt.type);
+                    const activeBreak = activeBreaks.find(
+                      (b) => b.break_type === bt.type,
+                    );
                     const isActive = !!activeBreak;
 
                     let isLimitReached = false;
@@ -979,13 +1150,17 @@ const EmployeeAttendanceDashboard = () => {
                       const elapsed =
                         breakTimers[activeBreak.id] ??
                         getBreakElapsedSeconds(activeBreak);
-                      remaining = Math.max(0, bt.duration * 60 - elapsed);
+                      const used =
+                        bt.type === "Dinner"
+                          ? (attendanceData?.dinner_break_duration_minutes || 0) * 60 + elapsed
+                          : elapsed;
+                      remaining = Math.max(0, bt.duration * 60 - used);
                       const over = remaining === 0;
 
                       note = over ? "Time exceeded" : formatRemainingTime(remaining);
                       subNote = over
-                        ? `+${formatElapsedTime(elapsed - bt.duration * 60)} over`
-                        : `${formatElapsedTime(elapsed)} / ${bt.duration}m`;
+                        ? `+${formatElapsedTime(used - bt.duration * 60)} over`
+                        : `${formatElapsedTime(used)} / ${bt.duration}m`;
                     } else if (bt.type === "Smoke") {
                       const cnt = attendanceData?.smoke_break_count || 0;
                       isLimitReached = cnt >= 9;
@@ -1017,7 +1192,7 @@ const EmployeeAttendanceDashboard = () => {
 
                     const disabled =
                       !isCheckedIn ||
-                      isActive ||
+                      hasBreakActive ||
                       !!attendanceData?.check_out_time ||
                       isLimitReached;
 
@@ -1026,16 +1201,22 @@ const EmployeeAttendanceDashboard = () => {
                         key={bt.type}
                         onClick={() => handleBreakStart(bt.type)}
                         disabled={disabled}
-                        className={`relative flex min-h-[96px] flex-col items-start justify-between rounded-2xl border p-3.5 text-left transition sm:min-h-[112px] sm:p-4 ${
-                          disabled ? t.tileOff : t.tile
+                        className={`relative flex min-h-[96px] flex-col items-start justify-between rounded-2xl p-3.5 text-left transition sm:min-h-[112px] sm:p-4 ${
+                          isDark ? CARD_COLORS[BREAK_TONES[bt.type]] : LIGHT_BREAK_COLOR
+                        } text-white ${
+                          !disabled
+                            ? "hover:-translate-y-0.5 hover:shadow-md"
+                            : `cursor-not-allowed ${isActive ? "" : isDark ? "opacity-60" : "opacity-75"}`
                         }`}
                       >
                         <div className="flex w-full items-start justify-between">
-                          <Icon className={`h-5 w-5 ${disabled ? t.tileIconOff : t.tileIcon}`} />
+                          <Icon
+                            className="h-5 w-5"
+                          />
                           {isActive && (
                             <span
                               className={`h-2 w-2 animate-pulse rounded-full ${
-                                remaining === 0 ? "bg-rose-500" : "bg-amber-500"
+                                remaining === 0 ? "bg-rose-200 ring-2 ring-white" : "bg-white"
                               }`}
                             />
                           )}
@@ -1044,20 +1225,14 @@ const EmployeeAttendanceDashboard = () => {
 
                         <div className="mt-auto w-full">
                           <span
-                            className={`block text-sm font-semibold tabular-nums leading-tight ${
-                              isActive
-                                ? remaining === 0
-                                  ? "text-rose-400"
-                                  : "text-cyan-400"
-                                : isLimitReached
-                                  ? "text-rose-400"
-                                  : t.tileNote
-                            }`}
+                            className="block text-sm font-semibold tabular-nums leading-tight"
                           >
                             {note}
                           </span>
                           {subNote && (
-                            <span className={`mt-0.5 block text-[10px] tabular-nums ${t.faint}`}>
+                            <span
+                              className="mt-0.5 block text-[10px] tabular-nums"
+                            >
                               {subNote}
                             </span>
                           )}
@@ -1071,15 +1246,28 @@ const EmployeeAttendanceDashboard = () => {
                   <div className="mt-5 space-y-3">
                     {activeBreaks.map((b) => {
                       const elapsed = breakTimers[b.id] || 0;
-                      const maxDuration = b.break_type === "Dinner" ? 45 : b.break_type === "Smoke" ? 5 : 10;
+                      const maxDuration =
+                        b.break_type === "Dinner"
+                          ? 45
+                          : b.break_type === "Smoke"
+                            ? 5
+                            : 10;
                       const maxSeconds = maxDuration * 60;
 
                       const priorDinner = attendanceData?.dinner_break_duration_minutes || 0;
                       const effectiveElapsed =
-                        b.break_type === "Dinner" ? priorDinner * 60 + elapsed : elapsed;
+                        b.break_type === "Dinner"
+                          ? priorDinner * 60 + elapsed
+                          : elapsed;
 
-                      const remainingSeconds = Math.max(0, maxSeconds - effectiveElapsed);
-                      const overSeconds = Math.max(0, effectiveElapsed - maxSeconds);
+                      const remainingSeconds = Math.max(
+                        0,
+                        maxSeconds - effectiveElapsed,
+                      );
+                      const overSeconds = Math.max(
+                        0,
+                        effectiveElapsed - maxSeconds,
+                      );
                       const progress = Math.min(1, effectiveElapsed / maxSeconds);
                       const over = remainingSeconds === 0;
 
@@ -1116,16 +1304,20 @@ const EmployeeAttendanceDashboard = () => {
                           </Ring>
 
                           <div className="min-w-0 flex-1">
-                            <p className={`text-sm font-semibold ${t.title}`}>{b.break_type} break</p>
+                            <p className={`text-sm font-semibold ${t.title}`}>
+                              {b.break_type} break
+                            </p>
                             {over ? (
                               <p className="mt-0.5 flex items-center gap-1 text-xs text-rose-500">
                                 <AlertTriangle className="h-3 w-3" />
-                                Exceeded by {formatElapsedTime(overSeconds)}. Extra time is logged as inactivity.
+                                Exceeded by {formatElapsedTime(overSeconds)}. Extra
+                                time is logged as inactivity.
                               </p>
                             ) : (
                               <p className={`mt-0.5 text-xs ${t.muted}`}>
-                                {formatRemainingTime(remainingSeconds)} left ·{" "}
-                                {formatElapsedTime(effectiveElapsed)} of {maxDuration}m used
+                                {formatRemainingTime(remainingSeconds)} ·{" "}
+                                {formatElapsedTime(effectiveElapsed)} of{" "}
+                                {maxDuration}m used
                               </p>
                             )}
                           </div>
@@ -1144,8 +1336,8 @@ const EmployeeAttendanceDashboard = () => {
                 {attendanceData?.dinner_inactivity_minutes > 0 && (
                   <p className="mt-4 flex items-center gap-1.5 text-xs text-rose-500">
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    {formatTimeDisplay(attendanceData.dinner_inactivity_minutes)} of dinner overrun was marked as
-                    inactivity.
+                    {formatTimeDisplay(attendanceData.dinner_inactivity_minutes)} of
+                    dinner overrun was marked as inactivity.
                   </p>
                 )}
               </Card>
@@ -1156,23 +1348,35 @@ const EmployeeAttendanceDashboard = () => {
                 </SectionTitle>
                 <div className="space-y-5">
                   {leaveRows.map(({ key, label, color }) => {
-                    const { used, total } = leaveSummary[key];
+                    const { used, total, remaining } = leaveSummary[key];
                     const pct = total ? (used / total) * 100 : 0;
                     return (
                       <div key={key}>
                         <div className="flex items-baseline justify-between">
-                          <span className={`text-sm font-medium ${t.text}`}>{label}</span>
+                          <span className={`text-sm font-medium ${t.text}`}>
+                            {label}
+                          </span>
                           <span className={`text-sm tabular-nums ${t.faint}`}>
-                            <span className={`text-lg font-semibold ${t.title}`}>{used}</span> / {total}
+                            <span className={`text-lg font-semibold ${t.title}`}>
+                              {used}
+                            </span>{" "}
+                            / {total}
                           </span>
                         </div>
-                        <div className={`mt-2 h-2 overflow-hidden rounded-full ${t.track}`}>
+                        <div
+                          className={`mt-2 h-2 overflow-hidden rounded-full ${t.track}`}
+                        >
                           <div
                             className="h-full rounded-full transition-all duration-700"
-                            style={{ width: `${Math.min(100, pct)}%`, background: color }}
+                            style={{
+                              width: `${Math.min(100, pct)}%`,
+                              background: color,
+                            }}
                           />
                         </div>
-                        <p className={`mt-1 text-[11px] ${t.faint}`}>{Math.max(0, total - used)} remaining</p>
+                        <p className={`mt-1 text-[11px] ${t.faint}`}>
+                          {remaining ?? Math.max(0, total - used)} remaining
+                        </p>
                       </div>
                     );
                   })}
@@ -1206,15 +1410,28 @@ const EmployeeAttendanceDashboard = () => {
                 </SectionTitle>
                 <ResponsiveContainer width="100%" height={isSmall ? 220 : 280}>
                   {chartView === "monthly" ? (
-                    <AreaChart data={chartData} margin={{ left: -16, right: 8, top: 8 }}>
+                    <AreaChart
+                      data={chartData}
+                      margin={{ left: -16, right: 8, top: 8 }}
+                    >
                       <defs>
                         <linearGradient id="hoursFill" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor={c.areaTop} stopOpacity={0.4} />
                           <stop offset="100%" stopColor={c.areaTop} stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="2 4" stroke={c.grid} vertical={false} />
-                      <XAxis dataKey="date" tick={axisTick} axisLine={false} tickLine={false} minTickGap={isSmall ? 24 : 12} />
+                      <CartesianGrid
+                        strokeDasharray="2 4"
+                        stroke={c.grid}
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="date"
+                        tick={axisTick}
+                        axisLine={false}
+                        tickLine={false}
+                        minTickGap={isSmall ? 24 : 12}
+                      />
                       <YAxis tick={axisTick} axisLine={false} tickLine={false} />
                       <Tooltip
                         formatter={(v) => [`${v}h`, "Worked"]}
@@ -1222,11 +1439,24 @@ const EmployeeAttendanceDashboard = () => {
                         labelStyle={{ color: c.tipText }}
                         itemStyle={{ color: c.tipText }}
                       />
-                      <Area type="monotone" dataKey="hours" stroke={c.area} strokeWidth={2} fill="url(#hoursFill)" />
+                      <Area
+                        type="monotone"
+                        dataKey="hours"
+                        stroke={c.area}
+                        strokeWidth={2}
+                        fill="url(#hoursFill)"
+                      />
                     </AreaChart>
                   ) : (
-                    <BarChart data={chartData} margin={{ left: -16, right: 8, top: 8 }}>
-                      <CartesianGrid strokeDasharray="2 4" stroke={c.grid} vertical={false} />
+                    <BarChart
+                      data={chartData}
+                      margin={{ left: -16, right: 8, top: 8 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="2 4"
+                        stroke={c.grid}
+                        vertical={false}
+                      />
                       <XAxis
                         dataKey="date"
                         tick={{ ...axisTick, fontSize: isSmall ? 9 : 11 }}
@@ -1253,7 +1483,9 @@ const EmployeeAttendanceDashboard = () => {
                   This month
                 </SectionTitle>
                 {statusDistribution.length === 0 ? (
-                  <div className={`flex h-[240px] items-center justify-center text-sm ${t.faint}`}>
+                  <div
+                    className={`flex h-[240px] items-center justify-center text-sm ${t.faint}`}
+                  >
                     No attendance recorded yet
                   </div>
                 ) : (
@@ -1281,12 +1513,20 @@ const EmployeeAttendanceDashboard = () => {
                     </ResponsiveContainer>
                     <ul className="mt-2 space-y-2">
                       {statusDistribution.map((e) => (
-                        <li key={e.name} className="flex items-center justify-between text-sm">
+                        <li
+                          key={e.name}
+                          className="flex items-center justify-between text-sm"
+                        >
                           <span className={`flex items-center gap-2 ${t.muted}`}>
-                            <span className="h-2.5 w-2.5 rounded-full" style={{ background: e.color }} />
+                            <span
+                              className="h-2.5 w-2.5 rounded-full"
+                              style={{ background: e.color }}
+                            />
                             {e.name}
                           </span>
-                          <span className={`font-semibold tabular-nums ${t.title}`}>{e.value}</span>
+                          <span className={`font-semibold tabular-nums ${t.title}`}>
+                            {e.value}
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -1573,7 +1813,7 @@ const EmployeeAttendanceDashboard = () => {
                     </p>
                   </div>
                 </div>
-              </div>
+              </Card>
             </div>
           </div>
         </main>

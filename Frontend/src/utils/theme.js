@@ -48,47 +48,99 @@ const injectFonts = () => {
     :focus-visible { outline: 2px solid rgb(22 112 201 / 0.7); outline-offset: 2px; }
     .dark :focus-visible { outline-color: rgb(56 189 248 / 0.7); }
 
-    /* ---- Dark mode safety net (scoped to main content) ---- */
-    .dark main h1,
-    .dark main h2,
-    .dark main h3,
-    .dark main h4 {
-      color: #f8fafc !important;
-    }
+    /* ---- Dark mode safety net (scoped to main content) ----
+       Only remaps hard-coded light colors. Elements with their own
+       dark: class are left alone.                                  */
+    :where(.dark main) :where(h1, h2, h3, h4) { color: #f8fafc; }
 
-    .dark main p,
-    .dark main li,
-    .dark main label {
-      color: #cbd5e1 !important;
-    }
+    .dark main .text-gray-900:not([class*="dark:text-"]),
+    .dark main .text-slate-900:not([class*="dark:text-"]),
+    .dark main .text-black:not([class*="dark:text-"]),
+    .dark main .text-\\[\\#10243C\\]:not([class*="dark:text-"]),
+    .dark main .text-\\[\\#111827\\]:not([class*="dark:text-"]) { color: #f8fafc !important; }
 
-    .dark main .text-gray-900, .dark main .text-slate-900, .dark main .text-black,
-    .dark main .text-\[\#10243C\], .dark main .text-\[\#111827\] {
-      color: #f8fafc !important;
-    }
+    .dark main .text-gray-800:not([class*="dark:text-"]),
+    .dark main .text-slate-800:not([class*="dark:text-"]),
+    .dark main .text-\\[\\#1f2937\\]:not([class*="dark:text-"]) { color: #e2e8f0 !important; }
 
-    .dark main .text-gray-800, .dark main .text-slate-800,
-    .dark main .text-\[\#1f2937\] {
-      color: #e2e8f0 !important;
-    }
+    .dark main .text-gray-700:not([class*="dark:text-"]),
+    .dark main .text-slate-700:not([class*="dark:text-"]),
+    .dark main .text-\\[\\#334155\\]:not([class*="dark:text-"]),
+    .dark main .text-\\[\\#374151\\]:not([class*="dark:text-"]),
+    .dark main .text-\\[\\#334960\\]:not([class*="dark:text-"]) { color: #cbd5e1 !important; }
 
-    .dark main .text-gray-700, .dark main .text-slate-700,
-    .dark main .text-\[\#334155\], .dark main .text-\[\#374151\] {
-      color: #cbd5e1 !important;
-    }
+    .dark main .text-gray-600:not([class*="dark:text-"]),
+    .dark main .text-gray-500:not([class*="dark:text-"]),
+    .dark main .text-gray-400:not([class*="dark:text-"]),
+    .dark main .text-slate-600:not([class*="dark:text-"]),
+    .dark main .text-slate-500:not([class*="dark:text-"]),
+    .dark main .text-slate-400:not([class*="dark:text-"]),
+    .dark main .text-\\[\\#4A6078\\]:not([class*="dark:text-"]),
+    .dark main .text-\\[\\#5D718A\\]:not([class*="dark:text-"]) { color: #94a3b8 !important; }
 
-    .dark main .text-gray-600, .dark main .text-slate-600,
-    .dark main .text-gray-500, .dark main .text-slate-500 {
-      color: #94a3b8 !important;
-    }
+    .dark main .bg-white:not([class*="dark:bg-"]) { background-color: #11151D !important; }
 
-    .dark main .text-gray-400, .dark main .text-slate-400 {
-      color: #94a3b8 !important;
-    }
+    .dark main .bg-gray-50:not([class*="dark:bg-"]),
+    .dark main .bg-gray-100:not([class*="dark:bg-"]),
+    .dark main .bg-slate-50:not([class*="dark:bg-"]),
+    .dark main .bg-slate-100:not([class*="dark:bg-"]) { background-color: #0A0D13 !important; }
 
-    .dark main .bg-white { background-color: #11151D !important; }
-    .dark main .bg-gray-50, .dark main .bg-gray-100 { background-color: #0A0D13 !important; }
-    .dark main .border-gray-200, .dark main .border-gray-100 { border-color: rgba(255,255,255,0.08) !important; }
+    .dark main .border-gray-100:not([class*="dark:border-"]),
+    .dark main .border-gray-200:not([class*="dark:border-"]),
+    .dark main .border-slate-100:not([class*="dark:border-"]),
+    .dark main .border-slate-200:not([class*="dark:border-"]) { border-color: rgba(255,255,255,0.08) !important; }
+
+    .dark main .bg-red-50:not([class*="dark:bg-"]),
+    .dark main .bg-rose-50:not([class*="dark:bg-"]) { background-color: rgba(251,113,133,0.10) !important; }
+
+    .dark main .border-red-200:not([class*="dark:border-"]),
+    .dark main .border-rose-200:not([class*="dark:border-"]) { border-color: rgba(251,113,133,0.25) !important; }
+
+    .dark main .text-red-600:not([class*="dark:text-"]),
+    .dark main .text-red-700:not([class*="dark:text-"]),
+    .dark main .text-red-800:not([class*="dark:text-"]),
+    .dark main .text-rose-600:not([class*="dark:text-"]),
+    .dark main .text-rose-700:not([class*="dark:text-"]),
+    .dark main .text-rose-800:not([class*="dark:text-"]) { color: #fda4af !important; }
+
+    .dark main .bg-green-50:not([class*="dark:bg-"]),
+    .dark main .bg-emerald-50:not([class*="dark:bg-"]) { background-color: rgba(52,211,153,0.10) !important; }
+
+    .dark main .border-green-200:not([class*="dark:border-"]),
+    .dark main .border-emerald-200:not([class*="dark:border-"]) { border-color: rgba(52,211,153,0.25) !important; }
+
+    .dark main .text-green-600:not([class*="dark:text-"]),
+    .dark main .text-green-700:not([class*="dark:text-"]),
+    .dark main .text-green-800:not([class*="dark:text-"]),
+    .dark main .text-emerald-600:not([class*="dark:text-"]),
+    .dark main .text-emerald-700:not([class*="dark:text-"]),
+    .dark main .text-emerald-800:not([class*="dark:text-"]) { color: #6ee7b7 !important; }
+
+    .dark main .bg-amber-50:not([class*="dark:bg-"]),
+    .dark main .bg-yellow-50:not([class*="dark:bg-"]) { background-color: rgba(251,191,36,0.10) !important; }
+
+    .dark main .border-amber-200:not([class*="dark:border-"]),
+    .dark main .border-yellow-200:not([class*="dark:border-"]) { border-color: rgba(251,191,36,0.25) !important; }
+
+    .dark main .text-amber-600:not([class*="dark:text-"]),
+    .dark main .text-amber-700:not([class*="dark:text-"]),
+    .dark main .text-amber-800:not([class*="dark:text-"]),
+    .dark main .text-yellow-600:not([class*="dark:text-"]),
+    .dark main .text-yellow-700:not([class*="dark:text-"]),
+    .dark main .text-yellow-800:not([class*="dark:text-"]) { color: #fcd34d !important; }
+
+    .dark main .bg-blue-50:not([class*="dark:bg-"]),
+    .dark main .bg-sky-50:not([class*="dark:bg-"]) { background-color: rgba(56,189,248,0.10) !important; }
+
+    .dark main .border-blue-200:not([class*="dark:border-"]),
+    .dark main .border-sky-200:not([class*="dark:border-"]) { border-color: rgba(56,189,248,0.25) !important; }
+
+    .dark main .text-blue-600:not([class*="dark:text-"]),
+    .dark main .text-blue-700:not([class*="dark:text-"]),
+    .dark main .text-blue-800:not([class*="dark:text-"]),
+    .dark main .text-sky-600:not([class*="dark:text-"]),
+    .dark main .text-sky-700:not([class*="dark:text-"]),
+    .dark main .text-sky-800:not([class*="dark:text-"]) { color: #7dd3fc !important; }
   `;
   head.append(pre1, pre2, css, style);
 };
@@ -119,6 +171,24 @@ const apply = (t) => {
   document.documentElement.style.colorScheme = t;
 };
 apply(current);
+
+/* Keep the page in step with the toggle, even if other code adds or removes "dark" */
+const enforce = () => {
+  const root = document.documentElement;
+  if (root.classList.contains("dark") !== (current === "dark")) apply(current);
+  if (current === "light" && document.body?.classList.contains("dark")) {
+    document.body.classList.remove("dark");
+  }
+};
+
+if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
+  window.__themeObserver?.disconnect(); // avoids two observers after a hot reload
+  window.__themeObserver = new MutationObserver(enforce);
+  [document.documentElement, document.body].forEach((el) => {
+    if (el) window.__themeObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
+  });
+  enforce();
+}
 
 const subscribe = (cb) => {
   listeners.add(cb);
@@ -154,7 +224,7 @@ export const tokens = {
     title: "text-[#10243C] font-semibold tracking-tight",
     text: "text-[#334960]",
     muted: "text-[#4A6078]",
-    faint: "text-[#5D718A]",
+    faint: "text-[#55697F]",
 
     track: "bg-[#E3EDF8]",
     ringTrack: "rgba(22,112,201,0.12)",
@@ -166,10 +236,10 @@ export const tokens = {
     segOff: "text-[#4A6078] hover:text-[#10243C]",
 
     tile: "border border-[#E0EAF5] bg-white text-[#10243C] shadow-[0_1px_2px_rgba(22,112,201,0.05)] hover:-translate-y-0.5 hover:border-[#8AC8FF] hover:bg-[#F7FBFF] hover:shadow-md hover:shadow-[#349dff]/10 transition-all duration-200",
-    tileOff: "cursor-not-allowed border border-[#E8EEF5] bg-[#EEF3F9] text-[#8A9AAD]",
+    tileOff: "cursor-not-allowed border border-[#E8EEF5] bg-[#EEF3F9] text-[#5D718A]",
     tileIcon: "text-[#1670C9]",
     tileIconOff: "text-[#AEBCCD]",
-    tileNote: "text-[#5D718A]",
+    tileNote: "text-[#55697F]",
 
     breakOk: "bg-[#FFF8EB] border border-[#F8DFA8]",
     breakOver: "bg-[#FFF1F3] border border-[#FBCBD3]",
@@ -219,7 +289,7 @@ export const tokens = {
     title: "text-slate-50 font-semibold tracking-tight",
     text: "text-slate-300",
     muted: "text-slate-400",
-    faint: "text-slate-500",
+    faint: "text-slate-400",
 
     track: "bg-white/[0.07]",
     ringTrack: "rgba(148,163,184,0.18)",
@@ -231,10 +301,10 @@ export const tokens = {
     segOff: "text-slate-400 hover:text-slate-100",
 
     tile: "border border-white/[0.08] bg-white/[0.03] text-slate-100 hover:-translate-y-0.5 hover:border-sky-400/50 hover:bg-white/[0.06] transition-all duration-200",
-    tileOff: "cursor-not-allowed border border-white/5 bg-transparent text-slate-600",
+    tileOff: "cursor-not-allowed border border-white/5 bg-transparent text-slate-500",
     tileIcon: "text-sky-400",
     tileIconOff: "text-slate-700",
-    tileNote: "text-slate-500",
+    tileNote: "text-slate-400",
 
     breakOk: "bg-amber-400/10 border border-amber-400/20",
     breakOver: "bg-rose-400/10 border border-rose-400/20",
@@ -268,11 +338,11 @@ export const tokens = {
       pill: "border border-white/10 bg-white/5 text-slate-200",
       pillSub: "text-slate-400",
       sub: "text-slate-400",
-      subFaint: "text-slate-500",
+      subFaint: "text-slate-400",
       ringColor: "#38bdf8",
       ringTrack: "rgba(255,255,255,0.08)",
-      checkIn: "bg-sky-400 text-slate-950 hover:bg-sky-300 disabled:bg-white/10 disabled:text-slate-500",
-      checkOut: "border border-white/15 bg-white/5 text-white hover:bg-white/10 disabled:border-white/5 disabled:text-slate-600 disabled:hover:bg-white/5",
+      checkIn: "bg-sky-400 text-slate-950 hover:bg-sky-300 disabled:bg-white/10 disabled:text-slate-400",
+      checkOut: "border border-white/15 bg-white/5 text-white hover:bg-white/10 disabled:border-white/5 disabled:text-slate-500 disabled:hover:bg-white/5",
       skeleton: "bg-white/10 animate-pulse",
     },
   },

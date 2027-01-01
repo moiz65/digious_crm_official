@@ -1,5 +1,5 @@
-import { NotificationBell } from './Notifications';
 import React, { useState, useEffect, useRef } from 'react';
+import { NotificationBell } from './Notifications';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { confirmDialog } from '../utils/confirm';
@@ -9,6 +9,7 @@ import {
   FileText,
   Settings,
   LogOut,
+  ChevronDown,
   ChevronRight,
   ChevronDown,
   ChevronsLeft,
@@ -38,6 +39,7 @@ import {
   Fingerprint,
   Palmtree,
   Network,
+  Shield,
 } from 'lucide-react';
 
 /**
@@ -115,7 +117,7 @@ const Sidebar = ({
     typeof window === 'undefined' ? 'desktop' : bpOf(window.innerWidth),
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [expandedItems, setExpandedItems] = useState({}); // nothing open by default
+  const [expandedItems, setExpandedItems] = useState({});
   const touchStartX = useRef(null);
 
   const isMobile = bp === 'mobile';
@@ -125,6 +127,7 @@ const Sidebar = ({
   const menuItems = [
     // Overview
     { id: 'dashboard', group: 'Overview', icon: BarChart3, label: 'Dashboard', path: '/dashboard' },
+    { id: 'announcements', group: 'Business', icon: Megaphone, label: 'Announcements', path: '/announcements' },
 
     // Business
     // Announcements
@@ -394,7 +397,11 @@ const Sidebar = ({
             title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className={`flex h-8 w-8 items-center justify-center rounded-lg transition ${s.ghost}`}
           >
-            {isCollapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+            {isCollapsed ? (
+              <ChevronsRight className="h-4 w-4" />
+            ) : (
+              <ChevronsLeft className="h-4 w-4" />
+            )}
           </button>
         )}
       </div>
@@ -413,7 +420,12 @@ const Sidebar = ({
             <>
               <div className="min-w-0 flex-1">
                 <p className={`truncate text-sm font-semibold ${s.name}`}>{displayName}</p>
-                <p className={`truncate text-xs ${s.sub}`}>{user?.designation || 'Administrator'}</p>
+                <p className={`truncate text-xs ${s.sub}`}>
+                  {user?.designation || 'Administrator'}
+                </p>
+              </div>
+              <div className="flex h-8 w-8 items-center justify-center">
+                <NotificationBell />
               </div>
               <NotificationBell />
             </>
@@ -428,7 +440,9 @@ const Sidebar = ({
             {isCollapsedView ? (
               gi > 0 && <div className={`mx-2 mb-2 border-t ${s.divider}`} />
             ) : (
-              <p className={`mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] ${s.heading}`}>
+              <p
+                className={`mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] ${s.heading}`}
+              >
                 {group.name}
               </p>
             )}
@@ -450,7 +464,11 @@ const Sidebar = ({
                         isCollapsedView ? 'h-10 justify-center' : 'gap-3 px-3 py-2.5'
                       } ${active ? ACTIVE : s.navOff}`}
                     >
-                      <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-white' : s.navIconOff}`} />
+                      <Icon
+                        className={`h-[18px] w-[18px] shrink-0 ${
+                          active ? 'text-white' : s.navIconOff
+                        }`}
+                      />
                       {!isCollapsedView && (
                         <>
                           <span className="flex-1 truncate text-left">{item.label}</span>
@@ -466,7 +484,11 @@ const Sidebar = ({
 
                     {/* Submenu (expanded view only) */}
                     {item.hasSubmenu && !isCollapsedView && isExpanded && (
-                      <div className={`mt-1 space-y-1 pl-3 ${isDark ? 'border-l border-slate-800' : 'border-l border-blue-100'}`}>
+                      <div
+                        className={`mt-1 space-y-1 pl-3 ${
+                          isDark ? 'border-l border-slate-800' : 'border-l border-blue-100'
+                        }`}
+                      >
                         {item.submenu.map((sub) => {
                           const SubIcon = sub.icon;
                           const subActive = isSubItemActive(sub);
@@ -479,7 +501,11 @@ const Sidebar = ({
                                 subActive ? ACTIVE_SUB : s.subOff
                               }`}
                             >
-                              <SubIcon className={`h-4 w-4 shrink-0 ${subActive ? 'text-white' : s.subIconOff}`} />
+                              <SubIcon
+                                className={`h-4 w-4 shrink-0 ${
+                                  subActive ? 'text-white' : s.subIconOff
+                                }`}
+                              />
                               <span className="truncate text-left">{sub.label}</span>
                             </button>
                           );
@@ -530,7 +556,10 @@ const Sidebar = ({
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`} aria-hidden={!drawerOpen}>
+        <div
+          className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`}
+          aria-hidden={!drawerOpen}
+        >
           <div
             onClick={() => setDrawerOpen(false)}
             className={`absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 ${

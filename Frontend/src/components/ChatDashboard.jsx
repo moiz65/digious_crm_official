@@ -12,12 +12,14 @@ const ChatDashboard = () => {
     const { theme, isDark, toggle } = useTheme();
     const t = tokens[theme];
     const [isOpen, setIsOpen] = useState(false);
-    
+
     // Opened from a chat notification.
     useEffect(() => {
         const open = ({ detail }) => {
             setIsOpen(true);
-            const conversation = conversations.find((c) => c.other_user?.id === detail);
+            const conversation = (conversations || []).find(
+                (c) => c.other_user?.id === detail
+            );
             if (conversation) selectChat(conversation);
         };
         window.addEventListener('open-chat', open);
@@ -73,14 +75,14 @@ const ChatDashboard = () => {
                 </div>
 
                 <div className="relative flex items-center gap-1">
-                    <button
+                    {/* <button
                         onClick={toggle}
                         aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
                         title={isDark ? 'Light mode' : 'Dark mode'}
                         className="p-1.5 hover:bg-white/20 rounded-full transition-colors"
                     >
                         {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                    </button>
+                    </button> */}
                     <button
                         onClick={() => setIsOpen(false)}
                         aria-label="Minimize"

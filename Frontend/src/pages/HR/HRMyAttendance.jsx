@@ -277,7 +277,9 @@ const HRMyAttendance = () => {
 
   const handleCheckOut = async () => {
     try {
-      const data = await (await authFetch(endpoints.attendance.checkOut, "POST", { employee_id: getEmployeeId() })).json();
+      const data = await (await authFetch(endpoints.attendance.checkOut, "POST", {
+        employee_id: getEmployeeId(),
+      })).json();
       if (data.success) {
         toast.success("Checked out successfully");
         setIsCheckedIn(false);

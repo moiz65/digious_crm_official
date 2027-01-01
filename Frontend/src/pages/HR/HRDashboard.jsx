@@ -1,5 +1,6 @@
-import BirthdayCard from "../../components/BirthdayCard";
+// Frontend/src/pages/HR/HRDashboard.jsx
 import React, { useState, useEffect, useCallback } from "react";
+import BirthdayCard from "../../components/BirthdayCard";
 import HrSidebar from "../../components/HrSidebar";
 import { config, endpoints } from "../../config/api";
 import { DashboardHeader, RoleBasedNav } from "../../components/DashboardComponents";
@@ -269,10 +270,6 @@ const HRDashboard = () => {
       setChartLoading(true);
       setError(null);
 
-      console.log("=== Fetching Monthly Attendance ===");
-      console.log(`Selected: ${selectedYear}-${selectedMonth + 1}`);
-      console.log(`Selected Employee: ${selectedEmployee}`);
-
       let attendanceRecords = [];
       let totalEmployeesCount = employees.length;
 
@@ -284,7 +281,6 @@ const HRDashboard = () => {
         });
         const data = await response.json();
         attendanceRecords = data.data || [];
-        console.log(`Fetched ${attendanceRecords.length} total records`);
       } else {
         console.log(`Fetching attendance for employee: ${selectedEmployee}`);
         const response = await fetch(
@@ -344,26 +340,18 @@ const HRDashboard = () => {
 
         if (selectedStatus !== "all") {
           if (selectedStatus === "Present") {
-            late = 0;
-            ml = 0;
-            absent = 0;
+            late = 0; ml = 0; absent = 0;
           } else if (selectedStatus === "Absent") {
-            present = 0;
-            late = 0;
-            ml = 0;
+            present = 0; late = 0; ml = 0;
           } else if (selectedStatus === "Late") {
-            present = 0;
-            ml = 0;
-            absent = 0;
+            present = 0; ml = 0; absent = 0;
           } else if (selectedStatus === "ML") {
-            present = 0;
-            late = 0;
-            absent = 0;
+            present = 0; late = 0; absent = 0;
           }
         }
 
         dailyStats.push({
-          day: day,
+          day,
           date: dateStr,
           present,
           absent,
@@ -373,7 +361,6 @@ const HRDashboard = () => {
         });
       }
 
-      console.log(`Generated ${dailyStats.length} days for chart`);
       setMonthlyData(dailyStats);
     } catch (error) {
       console.error("Error fetching monthly attendance:", error);
@@ -473,6 +460,8 @@ const HRDashboard = () => {
         <div className="flex-1 overflow-y-auto px-4 py-6 md:px-8">
           <PagePreloader loading={loading} message="Loading dashboard data...">
             <div className="w-full space-y-6">
+              {/* <BirthdayCard /> */}
+
               {/* ── Today: hero with attendance rate ── */}
               <section className={`relative overflow-hidden rounded-2xl p-6 md:p-8 ${T.hero.wrap}`}>
                 <div className={`pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full ${T.hero.glowA}`} />
@@ -727,6 +716,7 @@ const HRDashboard = () => {
                   </ul>
                 </aside>
               </div>
+              <BirthdayCard />
             </div>
           </PagePreloader>
         </div>

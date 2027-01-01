@@ -712,7 +712,6 @@ const EmployeeProfile = () => {
 
   return (
     <div className={`min-h-screen ${T.page}`}>
-      {/* Header — same DashboardHeader used in SuperAdminDashboard */}
       <DashboardHeader
         title="Employee Profiles"
         subtitle={`Manage your teams, salaries and assigned resources${lastUpdated ? ` • Updated ${lastUpdated.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""}`}
@@ -1865,7 +1864,6 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
               </div>
             )}
 
-            {/* Target source */}
             <section className={`rounded-2xl border p-5 ${T.line} ${T.soft}`}>
               <div className="mb-4 flex items-center justify-between">
                 <h3 className={`flex items-center gap-2 font-semibold ${T.title}`}>
@@ -1916,7 +1914,6 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
               </div>
             </section>
 
-            {/* Overview */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className={`rounded-xl border p-4 text-center ${T.line}`}>
                 <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">Monthly Target</p>
@@ -1953,7 +1950,6 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
               </div>
             )}
 
-            {/* History */}
             <section className={`border-t pt-4 ${T.line}`}>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className={`flex items-center gap-2 font-semibold ${T.title}`}>
@@ -2042,7 +2038,6 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
               )}
             </section>
 
-            {/* Save */}
             <section className={`border-t pt-4 ${T.line}`}>
               {targetMode === "tier" ? (
                 <div className={`rounded-xl border p-4 text-center ${T.infoBox}`}>
@@ -2158,7 +2153,6 @@ const ProfileDetailModal = ({ T, employee, onClose, onEdit }) => {
       }
     >
       <div className="space-y-6 p-5 sm:p-6">
-        {/* Header */}
         <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
           <Avatar src={employee.photo} name={employee.name} size="h-24 w-24" text="text-2xl" className="ring-4 ring-blue-500/20" />
           <div className="min-w-0">
@@ -2291,7 +2285,6 @@ const ProfileDetailModal = ({ T, employee, onClose, onEdit }) => {
           </div>
         </div>
 
-        {/* Sales target (sales only) */}
         {isSales && (
           <section className={`rounded-2xl border p-4 sm:p-5 ${T.line}`}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

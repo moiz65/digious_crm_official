@@ -1,14 +1,26 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Save, RefreshCw, Palmtree } from "lucide-react";
+import { Save, RefreshCw, Palmtree, CalendarDays, Users } from "lucide-react";
 import { endpoints } from "../config/api";
-import CardHeader from "./CardHeader";
+import { useTheme, tokens } from "../utils/theme";
 
 const emptyPolicy = {
   casual_total: 8,
   sick_total: 8,
   annual_total: 12,
 };
+
+const policyFields = [
+  ["casual_total", "Casual"],
+  ["sick_total", "Sick"],
+  ["annual_total", "Annual"],
+];
+
+const leaveColumns = [
+  ["Casual", "casual_leaves_total", "casual_leaves_used"],
+  ["Sick", "sick_leaves_total", "sick_leaves_used"],
+  ["Annual", "annual_leaves_total", "annual_leaves_used"],
+];
 
 const getToken = () =>
   localStorage.getItem("token") || localStorage.getItem("authToken") || "";
@@ -18,7 +30,24 @@ const authHeaders = (json) => ({
   Authorization: `Bearer ${getToken()}`,
 });
 
+function SectionTitle({ t, icon: Icon, title, description }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${t.track}`}>
+        <Icon className={`h-4 w-4 ${t.tileIcon}`} />
+      </span>
+      <div>
+        <h3 className={`text-sm ${t.title}`}>{title}</h3>
+        <p className={`text-xs ${t.faint}`}>{description}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function LeavePolicySettingsPanel() {
+  const { isDark } = useTheme();
+  const t = isDark ? tokens.dark : tokens.light;
+
   const [policy, setPolicy] = useState(emptyPolicy);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -130,28 +159,48 @@ export default function LeavePolicySettingsPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-16 text-slate-500">
-        <RefreshCw className="h-5 w-5 animate-spin mr-2" />
+      <div className={`flex items-center justify-center rounded-2xl p-16 ${t.card} ${t.muted}`}>
+        <RefreshCw className="mr-2 h-5 w-5 animate-spin" />
         Loading leave policy…
       </div>
     );
   }
 
+  const inputClass = `rounded-xl border text-sm tabular-nums outline-none transition focus:ring-2 disabled:opacity-60 ${
+    isDark
+      ? "border-white/10 bg-white/[0.04] text-slate-100 focus:border-sky-400 focus:ring-sky-400/20"
+      : "border-[#D6E3F1] bg-white text-[#10243C] focus:border-[#349DFF] focus:ring-[#349DFF]/20"
+  }`;
+  const divider = isDark ? "border-white/[0.08]" : "border-[#DCE7F3]";
+
   return (
-    <div className="w-full space-y-8">
-      <form
-        onSubmit={savePolicy}
-        className="ui-card space-y-6"
-      >
-        <CardHeader icon={Palmtree} title="Default totals" description="Days per year given to a new employee" />
-        
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {[
-            ["casual_total", "Casual"],
-            ["sick_total", "Sick"],
-            ["annual_total", "Annual"],
-          ].map(([key, label]) => (
-            <label key={key} className="block text-sm font-medium text-slate-700">
+    <div className="w-full space-y-5">
+      {/* Header banner */}
+      <div className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 ${t.hero.wrap}`}>
+        <div className={`pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full ${t.hero.glowA}`} />
+        <div className={`pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full ${t.hero.glowB}`} />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${t.hero.pill}`}>
+              <Palmtree className="h-6 w-6" />
+            </span>
+            <div>
+              <h2 className="text-lg font-semibold !text-white">Leave policy</h2>
+              <p className={`text-sm ${t.hero.sub}`}>Set default totals and adjust each employee</p>
+            </div>
+          </div>
+          <span className={`rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums ${t.hero.pill}`}>
+            {rows.length} {rows.length === 1 ? "employee" : "employees"}
+          </span>
+        </div>
+      </div>
+
+      {/* Default totals */}
+      <form onSubmit={savePolicy} className={`space-y-5 rounded-2xl p-5 sm:p-6 ${t.card}`}>
+        <SectionTitle t={t} icon={CalendarDays} title="Default totals" description="Days per year given to a new employee" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {policyFields.map(([key, label]) => (
+            <label key={key} className={`block text-sm font-medium ${t.text}`}>
               {label}
               <input
                 type="number"
@@ -159,17 +208,19 @@ export default function LeavePolicySettingsPanel() {
                 min={0}
                 max={365}
                 value={policy[key]}
+                disabled={savingPolicy}
                 onChange={(e) => updatePolicy(key, e.target.value)}
-                className="ui-input"
+                className={`mt-1.5 w-full px-3.5 py-2.5 ${inputClass}`}
               />
             </label>
           ))}
         </div>
-        <div className="ui-card-footer">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={loadAll}
-            className="text-sm text-slate-500 hover:text-slate-800 flex items-center gap-1"
+            disabled={savingPolicy || savingId !== null}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-60 ${t.iconBtn}`}
           >
             <RefreshCw className="h-4 w-4" />
             Reload
@@ -177,7 +228,7 @@ export default function LeavePolicySettingsPanel() {
           <button
             type="submit"
             disabled={savingPolicy}
-            className="ui-btn-primary"
+            className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-60 ${t.endBtn}`}
           >
             <Save className="h-4 w-4" />
             {savingPolicy ? "Saving…" : "Save defaults"}
@@ -185,69 +236,66 @@ export default function LeavePolicySettingsPanel() {
         </div>
       </form>
 
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <div className="px-6">
-          <div className="ui-card-header !mt-0 !mb-0">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Employee allotments</h2>
-              <p className="text-xs text-slate-500">Totals cannot be lower than days already used.</p>
-            </div>
-          </div>
+      {/* Employee allotments */}
+      <div className={`overflow-hidden rounded-2xl ${t.card}`}>
+        <div className="p-5 sm:px-6">
+          <SectionTitle t={t} icon={Users} title="Employee Allotments" description="Totals cannot be lower than days already used" />
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="bg-slate-50 text-slate-600">
+            <thead className={`${t.track} ${t.muted}`}>
               <tr>
-                <th className="text-left font-medium px-4 py-3">Employee</th>
-                <th className="text-left font-medium px-4 py-3">Casual</th>
-                <th className="text-left font-medium px-4 py-3">Sick</th>
-                <th className="text-left font-medium px-4 py-3">Annual</th>
-                <th className="px-4 py-3" />
+                <th className="px-5 py-3 text-left font-semibold sm:px-6">Employee</th>
+                {leaveColumns.map(([label]) => (
+                  <th key={label} className="px-4 py-3 text-left font-semibold">{label}</th>
+                ))}
+                <th className="px-5 py-3 sm:px-6">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={5} className={`px-4 py-10 text-center ${t.faint}`}>
                     No leave records yet
                   </td>
                 </tr>
               ) : (
                 rows.map((row) => (
-                  <tr key={row.employee_id} className="border-t border-slate-100 hover:bg-blue-50/40">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-800">{row.name || "—"}</div>
-                      <div className="text-xs text-slate-400">
+                  <tr
+                    key={row.employee_id}
+                    className={`border-t ${divider} ${isDark ? "hover:bg-white/[0.03]" : "hover:bg-[#F7FBFF]"}`}
+                  >
+                    <td className="px-5 py-3 sm:px-6">
+                      <div className={`font-semibold ${t.text}`}>{row.name || "—"}</div>
+                      <div className={`text-xs ${t.faint}`}>
                         {row.employee_code || row.email || `#${row.employee_id}`}
                       </div>
                     </td>
-                    {[
-                      ["casual_leaves_total", "casual_leaves_used"],
-                      ["sick_leaves_total", "sick_leaves_used"],
-                      ["annual_leaves_total", "annual_leaves_used"],
-                    ].map(([totalKey, usedKey]) => (
+                    {leaveColumns.map(([label, totalKey, usedKey]) => (
                       <td key={totalKey} className="px-4 py-3">
                         <input
                           type="number"
                           min={0}
                           max={365}
+                          aria-label={`${label} total for ${row.name || "employee"}`}
                           value={row[totalKey] ?? 0}
-                          onChange={(e) =>
-                            updateRow(row.employee_id, totalKey, e.target.value)
-                          }
-                          className="w-20 rounded-lg border border-slate-200 px-2 py-1"
+                          disabled={savingId === row.employee_id}
+                          onChange={(e) => updateRow(row.employee_id, totalKey, e.target.value)}
+                          className={`w-20 px-2.5 py-1.5 ${inputClass}`}
                         />
-                        <div className="text-xs text-slate-400 mt-1">
+                        <div className={`mt-1 text-xs tabular-nums ${t.faint}`}>
                           used {row[usedKey] ?? 0}
                         </div>
                       </td>
                     ))}
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-5 py-3 text-right sm:px-6">
                       <button
                         type="button"
                         onClick={() => saveRow(row)}
-                        disabled={savingId === row.employee_id}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#349dff] text-white text-xs font-semibold hover:bg-[#1e87e6] disabled:opacity-60"
+                        disabled={savingId !== null}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 ${t.endBtn}`}
                       >
                         <Save className="h-3.5 w-3.5" />
                         {savingId === row.employee_id ? "Saving…" : "Save"}

@@ -105,9 +105,27 @@ const HrSidebar = ({
   const collapsed = bp === 'tablet' || (isDesktop && isCollapsed);
 
   const menuItems = [
-    { id: 'dashboard', group: 'Workspace', icon: LayoutDashboard, label: 'Dashboard', path: '/hr/dashboard' },
-    { id: 'employees', group: 'Workspace', icon: Users, label: 'Employees', path: '/hr/employee-management' },
-    { id: 'desktop-monitor', group: 'Workspace', icon: BarChart3, label: 'Desktop Monitor', path: '/hr/desktop-monitor' },
+    {
+      id: 'dashboard',
+      group: 'Workspace',
+      icon: LayoutDashboard,
+      label: 'Dashboard',
+      path: '/hr/dashboard',
+    },
+    {
+      id: 'employees',
+      group: 'Workspace',
+      icon: Users,
+      label: 'Employees',
+      path: '/hr/employee-management',
+    },
+    {
+      id: 'desktop-monitor',
+      group: 'Workspace',
+      icon: BarChart3,
+      label: 'Desktop Monitor',
+      path: '/hr/desktop-monitor',
+    },
     {
       id: 'attendance',
       group: 'Workspace',
@@ -116,7 +134,12 @@ const HrSidebar = ({
       hasSubmenu: true,
       submenu: [
         { id: 'my-attendance', label: 'My Attendance', path: '/hr/my-attendance', icon: User },
-        { id: 'attendance-corrections', label: 'Corrections', path: '/hr/attendance-corrections', icon: FileText },
+        {
+          id: 'attendance-corrections',
+          label: 'Corrections',
+          path: '/hr/attendance-corrections',
+          icon: FileText,
+        },
       ],
     },
     { id: 'applicationmemos', group: 'Workspace', icon: Calendar, label: 'Applications', path: '/hr/applications-memos' },
@@ -151,7 +174,9 @@ const HrSidebar = ({
         item.submenu.forEach((sub) => {
           if (sub.path && currentPath === sub.path) {
             setActiveItem(sub.id);
-            setExpandedItems((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: true }));
+            setExpandedItems((prev) =>
+              prev[item.id] ? prev : { ...prev, [item.id]: true },
+            );
           }
         });
       }
@@ -190,7 +215,8 @@ const HrSidebar = ({
 
   const isItemActive = (item) => {
     if (activeItem === item.id || location.pathname === item.path) return true;
-    if (item.submenu) return item.submenu.some((sub) => sub.id === activeItem || location.pathname === sub.path);
+    if (item.submenu)
+      return item.submenu.some((sub) => sub.id === activeItem || location.pathname === sub.path);
     return false;
   };
 
@@ -205,7 +231,7 @@ const HrSidebar = ({
     if (item.hasSubmenu && !isSubmenuItem) {
       toggleSubmenu(item.id);
       if (collapsed) {
-        // On rail, clicking parent just navigates to first child (or nothing) — keep it simple: expand only
+        // On rail, clicking parent just toggles (no expansion) — keep it simple
         return;
       }
       // Desktop/mobile expanded: toggle only, don't navigate
@@ -261,7 +287,11 @@ const HrSidebar = ({
         {isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
       </button>
     ) : (
-      <div className={`grid grid-cols-2 gap-1 rounded-xl p-1 ${s.seg}`} role="group" aria-label="Theme">
+      <div
+        className={`grid grid-cols-2 gap-1 rounded-xl p-1 ${s.seg}`}
+        role="group"
+        aria-label="Theme"
+      >
         {[
           { id: 'light', label: 'Light', Icon: Sun },
           { id: 'dark', label: 'Dark', Icon: Moon },
@@ -316,7 +346,11 @@ const HrSidebar = ({
             title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className={`flex h-8 w-8 items-center justify-center rounded-lg transition ${s.ghost}`}
           >
-            {isCollapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+            {isCollapsed ? (
+              <ChevronsRight className="h-4 w-4" />
+            ) : (
+              <ChevronsLeft className="h-4 w-4" />
+            )}
           </button>
         )}
       </div>
@@ -356,7 +390,9 @@ const HrSidebar = ({
             {isCollapsedView ? (
               gi > 0 && <div className={`mx-2 mb-2 border-t ${s.divider}`} />
             ) : (
-              <p className={`mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] ${s.heading}`}>
+              <p
+                className={`mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] ${s.heading}`}
+              >
                 {group.name}
               </p>
             )}
@@ -378,7 +414,11 @@ const HrSidebar = ({
                         isCollapsedView ? 'h-10 justify-center' : 'gap-3 px-3 py-2.5'
                       } ${active ? ACTIVE : s.navOff}`}
                     >
-                      <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-white' : s.navIconOff}`} />
+                      <Icon
+                        className={`h-[18px] w-[18px] shrink-0 ${
+                          active ? 'text-white' : s.navIconOff
+                        }`}
+                      />
                       {!isCollapsedView && (
                         <>
                           <span className="flex-1 truncate text-left">{item.label}</span>
@@ -394,7 +434,11 @@ const HrSidebar = ({
 
                     {/* Submenu (only when expanded view) */}
                     {item.hasSubmenu && !isCollapsedView && isExpanded && (
-                      <div className={`mt-1 space-y-1 pl-3 ${isDark ? 'border-l border-slate-800' : 'border-l border-blue-100'}`}>
+                      <div
+                        className={`mt-1 space-y-1 pl-3 ${
+                          isDark ? 'border-l border-slate-800' : 'border-l border-blue-100'
+                        }`}
+                      >
                         {item.submenu.map((sub) => {
                           const SubIcon = sub.icon;
                           const subActive = isSubItemActive(sub);
@@ -407,7 +451,11 @@ const HrSidebar = ({
                                 subActive ? ACTIVE_SUB : s.subOff
                               }`}
                             >
-                              <SubIcon className={`h-4 w-4 shrink-0 ${subActive ? 'text-white' : s.subIconOff}`} />
+                              <SubIcon
+                                className={`h-4 w-4 shrink-0 ${
+                                  subActive ? 'text-white' : s.subIconOff
+                                }`}
+                              />
                               <span className="truncate text-left">{sub.label}</span>
                             </button>
                           );
@@ -458,7 +506,10 @@ const HrSidebar = ({
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`} aria-hidden={!drawerOpen}>
+        <div
+          className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`}
+          aria-hidden={!drawerOpen}
+        >
           <div
             onClick={() => setDrawerOpen(false)}
             className={`absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 ${

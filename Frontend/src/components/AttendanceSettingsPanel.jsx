@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Save, RefreshCw, Clock } from "lucide-react";
 import { endpoints } from "../config/api";
-import CardHeader from "./CardHeader";
+import { tokens, useTheme } from "../utils/theme";
 
 const WEEKDAY_OPTIONS = [
   { value: 0, label: "Sunday" },
@@ -13,6 +13,14 @@ const WEEKDAY_OPTIONS = [
   { value: 5, label: "Friday" },
   { value: 6, label: "Saturday" },
 ];
+
+// Form controls have no token in theme.js, so they are built from its palette.
+const INPUT_STYLES = {
+  light:
+    "border-[#D6E3F1] bg-white text-[#10243C] placeholder:text-[#5D718A] focus:border-[#1670C9] focus:ring-[#1670C9]/20",
+  dark:
+    "border-white/10 bg-white/[0.04] text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:ring-sky-400/20",
+};
 
 const emptyForm = {
   shift_start: "21:00",
@@ -25,84 +33,204 @@ const emptyForm = {
   weekly_off_days: [0, 6],
 };
 
+const TIME_KEYS = [
+  "shift_start",
+  "shift_end",
+  "half_day_start",
+  "half_day_end",
+  "day_window_start",
+];
+
+const normalizeDays = (days) =>
+  [...new Set(days.map(Number))].sort((a, b) => a - b);
+
+// Uses ?? and not ||, so a saved value of 0 (no late grace) is kept.
+const toForm = (data) => {
+  const next = {};
+  Object.keys(emptyForm).forEach((key) => {
+    next[key] = data?.[key] ?? emptyForm[key];
+  });
+  // Time inputs use HH:MM; the database may return HH:MM:SS.
+  TIME_KEYS.forEach((key) => {
+    next[key] = String(next[key]).slice(0, 5);
+  });
+  next.weekly_off_days = normalizeDays(next.weekly_off_days);
+  return next;
+};
+
+const toMinutes = (time) => {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+};
+
+const formatDuration = (total) => {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+};
+
+const validate = (form) => {
+  if (form.shift_start === form.shift_end) {
+    return "Shift start and end cannot be the same time";
+  }
+  if (form.half_day_start === form.half_day_end) {
+    return "Half-day window start and end cannot be the same time";
+  }
+  if (!form.weekly_off_days.length) return "Select at least one weekly off day";
+  if (form.weekly_off_days.length === WEEKDAY_OPTIONS.length) {
+    return "Leave at least one working day";
+  }
+  return null;
+};
+
 const getToken = () =>
   localStorage.getItem("token") || localStorage.getItem("authToken") || "";
 
+// Gives a readable error when the server answers with HTML (502, proxy page, etc.).
+const request = async (options, fallbackMessage) => {
+  const res = await fetch(endpoints.settings.attendance, {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${getToken()}` },
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body?.success) {
+    throw new Error(body?.message || `${fallbackMessage} (HTTP ${res.status})`);
+  }
+  return body.data;
+};
+
+function Field({ label, hint, id, className = "", as = "input", children, ...props }) {
+  const { theme } = useTheme();
+  const t = tokens[theme];
+  const Control = as;
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <label htmlFor={id} className={`mb-1.5 block text-sm font-medium ${t.text}`}>
+        {label}
+      </label>
+      <Control
+        id={id}
+        name={id}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className={`block min-h-11 w-full min-w-0 rounded-xl border px-3 py-2 text-base outline-none transition-colors focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm ${INPUT_STYLES[theme]}`}
+        {...props}
+      >
+        {children}
+      </Control>
+      {hint && (
+        <p id={`${id}-hint`} className={`mt-1.5 text-xs ${t.faint}`}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Section({ title, children, className = "" }) {
+  const { theme } = useTheme();
+  const t = tokens[theme];
+  return (
+    <section className={`min-w-0 rounded-2xl p-4 sm:p-5 ${t.card} ${className}`}>
+      <h3 className={`mb-4 text-sm ${t.title}`}>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
 export default function AttendanceSettingsPanel() {
+  const { theme } = useTheme();
+  const t = tokens[theme];
   const [form, setForm] = useState(emptyForm);
+  const [saved, setSaved] = useState(null); // null until the first successful load
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const loadSettings = async () => {
+  const isDirty =
+    saved !== null &&
+    Object.keys(emptyForm).some((key) => String(form[key]) !== String(saved[key]));
+
+  const loadSettings = useCallback(async (signal) => {
     setLoading(true);
     try {
-      const res = await fetch(endpoints.settings.attendance, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to load settings");
-      }
-      setForm({
-        ...emptyForm,
-        ...data.data,
-        weekly_off_days: data.data.weekly_off_days || [0, 6],
-      });
+      const next = toForm(await request({ signal }, "Failed to load attendance settings"));
+      setForm(next);
+      setSaved(next);
     } catch (error) {
+      if (error.name === "AbortError") return;
       console.error(error);
       toast.error(error.message || "Failed to load attendance settings");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadSettings();
   }, []);
 
-  const updateField = (key, value) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  };
+  useEffect(() => {
+    const controller = new AbortController();
+    loadSettings(controller.signal);
+    return () => controller.abort();
+  }, [loadSettings]);
+
+  // Warn before closing or refreshing the tab with unsaved changes.
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
+
+  const bind = (key) => ({
+    id: key,
+    value: form[key],
+    required: true,
+    onChange: (event) => {
+      const { value } = event.target;
+      setForm((prev) => ({ ...prev, [key]: value }));
+    },
+  });
 
   const toggleOffDay = (day) => {
-    setForm((prev) => {
-      const set = new Set(prev.weekly_off_days || []);
-      if (set.has(day)) set.delete(day);
-      else set.add(day);
-      return { ...prev, weekly_off_days: Array.from(set).sort() };
-    });
+    setForm((prev) => ({
+      ...prev,
+      weekly_off_days: prev.weekly_off_days.includes(day)
+        ? prev.weekly_off_days.filter((value) => value !== day)
+        : normalizeDays([...prev.weekly_off_days, day]),
+    }));
+  };
+
+  const handleReload = () => {
+    if (isDirty && !window.confirm("Discard your unsaved changes?")) return;
+    loadSettings();
   };
 
   const handleSave = async (event) => {
     event.preventDefault();
-    if (!form.weekly_off_days?.length) {
-      toast.error("Select at least one weekly off day");
+    const problem = validate(form);
+    if (problem) {
+      toast.error(problem);
       return;
     }
+    const payload = {
+      ...form,
+      late_grace_minutes: Number(form.late_grace_minutes),
+      expected_working_minutes: Number(form.expected_working_minutes),
+    };
     setSaving(true);
     try {
-      const res = await fetch(endpoints.settings.attendance, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${getToken()}`,
+      const data = await request(
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
         },
-        body: JSON.stringify({
-          ...form,
-          late_grace_minutes: Number(form.late_grace_minutes),
-          expected_working_minutes: Number(form.expected_working_minutes),
-          weekly_off_days: form.weekly_off_days,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to save");
-      }
-      setForm({
-        ...emptyForm,
-        ...data.data,
-        weekly_off_days: data.data.weekly_off_days || [],
-      });
+        "Failed to save attendance settings"
+      );
+      // If the API returns no body data, keep what was sent.
+      const next = toForm(data || payload);
+      setForm(next);
+      setSaved(next);
       toast.success("Attendance rules saved — live for new check-ins");
     } catch (error) {
       console.error(error);
@@ -112,144 +240,121 @@ export default function AttendanceSettingsPanel() {
     }
   };
 
-  if (loading) {
+  if (saved === null) {
     return (
-      <div className="flex items-center justify-center p-16 text-slate-500">
-        <RefreshCw className="h-5 w-5 animate-spin mr-2" />
-        Loading attendance rules…
+      <div
+        role="status"
+        className={`flex flex-col items-center justify-center gap-3 rounded-2xl p-8 text-center sm:p-16 ${t.card} ${t.muted}`}
+      >
+        {loading ? (
+          <>
+            <RefreshCw className="h-5 w-5 animate-spin" />
+            Loading attendance rules…
+          </>
+        ) : (
+          <>
+            <p>Attendance rules could not be loaded.</p>
+            <button type="button" className={`min-h-11 rounded-xl px-5 text-sm font-semibold ${t.endBtn}`} onClick={() => loadSettings()}>
+              Try again
+            </button>
+          </>
+        )}
       </div>
     );
   }
 
+  const busy = loading || saving;
+
   return (
-    <div className="w-full">
-      <form
-        onSubmit={handleSave}
-        className="ui-card space-y-6"
-      >
-        <CardHeader icon={Clock} title="Shift and timing" description="Used to mark present, late and half day" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <label className="block text-sm font-medium text-slate-700">
-            Shift start
-            <input
-              type="time"
-              required
-              value={form.shift_start}
-              onChange={(e) => updateField("shift_start", e.target.value)}
-              className="ui-input"
-            />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Shift end
-            <input
-              type="time"
-              required
-              value={form.shift_end}
-              onChange={(e) => updateField("shift_end", e.target.value)}
-              className="ui-input"
-            />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Late grace (minutes)
-            <input
-              type="number"
-              min={0}
-              max={180}
-              required
-              value={form.late_grace_minutes}
-              onChange={(e) => updateField("late_grace_minutes", e.target.value)}
-              className="ui-input"
-            />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Full day (minutes)
-            <input
-              type="number"
-              min={60}
-              max={960}
-              required
-              value={form.expected_working_minutes}
-              onChange={(e) =>
-                updateField("expected_working_minutes", e.target.value)
-              }
-              className="ui-input"
-            />
-            <span className="text-xs text-slate-400">
-              {(Number(form.expected_working_minutes) / 60).toFixed(1)} hours —
-              overtime after this
-            </span>
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Half-day window start
-            <input
-              type="time"
-              required
-              value={form.half_day_start}
-              onChange={(e) => updateField("half_day_start", e.target.value)}
-              className="ui-input"
-            />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Half-day window end
-            <input
-              type="time"
-              required
-              value={form.half_day_end}
-              onChange={(e) => updateField("half_day_end", e.target.value)}
-              className="ui-input"
-            />
-          </label>
-          <label className="block text-sm font-medium text-slate-700 sm:col-span-2">
-            Day / early check-in allowed from
-            <input
-              type="time"
-              required
-              value={form.day_window_start}
-              onChange={(e) => updateField("day_window_start", e.target.value)}
-              className="ui-input"
-            />
-            <span className="text-xs text-slate-400">
-              Times between half-day end and this are rejected (invalid gap)
-            </span>
-          </label>
-        </div>
-
-        <div>
-          <p className="text-sm font-medium text-slate-700 mb-2">Weekly off days</p>
-          <div className="flex flex-wrap gap-2">
-            {WEEKDAY_OPTIONS.map((day) => {
-              const active = (form.weekly_off_days || []).includes(day.value);
-              return (
-                <button
-                  key={day.value}
-                  type="button"
-                  onClick={() => toggleOffDay(day.value)}
-                  className={`px-3 py-1.5 rounded-lg text-sm border transition ${
-                    active
-                      ? "bg-[#349dff] text-white border-[#349dff]"
-                      : "bg-white text-slate-600 border-slate-200 hover:border-[#349dff]"
-                  }`}
-                >
-                  {day.label}
-                </button>
-              );
-            })}
+    <div className="w-full min-w-0">
+      <form onSubmit={handleSave} className="space-y-4" aria-busy={busy}>
+        <header className={`flex items-center gap-3 rounded-2xl p-4 sm:p-5 ${t.card}`}>
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${t.track}`}>
+            <Clock className={`h-5 w-5 ${t.tileIcon}`} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className={`text-lg ${t.title}`}>Shift and timing</h2>
+            <p className={`text-sm ${t.muted}`}>Used to mark present, late and half day</p>
           </div>
-        </div>
+        </header>
 
-        <div className="ui-card-footer">
+        <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
+          <Section title="Shift">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Shift start" type="time" {...bind("shift_start")} />
+              <Field
+                label="Shift end"
+                type="time"
+                hint={
+                  form.shift_start && form.shift_end
+                    ? `Shift length: ${formatDuration((toMinutes(form.shift_end) - toMinutes(form.shift_start) + 1440) % 1440)}`
+                    : undefined
+                }
+                {...bind("shift_end")}
+              />
+              <Field label="Late grace (minutes)" type="number" inputMode="numeric" min={0} max={180} {...bind("late_grace_minutes")} />
+              <Field
+                label="Full day (minutes)"
+                type="number"
+                inputMode="numeric"
+                min={60}
+                max={960}
+                hint={`${formatDuration(Number(form.expected_working_minutes) || 0)}, overtime after this`}
+                {...bind("expected_working_minutes")}
+              />
+            </div>
+          </Section>
+
+          <Section title="Check-in windows">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Half-day window start" type="time" {...bind("half_day_start")} />
+              <Field label="Half-day window end" type="time" {...bind("half_day_end")} />
+              <Field
+                label="Day / early check-in allowed from"
+                type="time"
+                className="sm:col-span-2"
+                hint="Times between half-day end and this are rejected (invalid gap)"
+                {...bind("day_window_start")}
+              />
+            </div>
+          </Section>
+
+          <Section title="Weekly off days" className="xl:col-span-2">
+            <div role="group" aria-label="Weekly off days" className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              {WEEKDAY_OPTIONS.map((day) => {
+                const active = form.weekly_off_days.includes(day.value);
+                return (
+                  <button
+                    key={day.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleOffDay(day.value)}
+                    className={`min-h-11 rounded-xl px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${
+                      active ? `border border-transparent ${t.endBtn}` : t.iconBtn
+                    }`}
+                  >
+                    {day.label}
+                  </button>
+                );
+              })}
+            </div>
+          </Section>
+        </fieldset>
+
+        <div className={`flex flex-col-reverse gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between ${t.card}`}>
           <button
             type="button"
-            onClick={loadSettings}
-            className="text-sm text-slate-500 hover:text-slate-800 flex items-center gap-1"
+            onClick={handleReload}
+            disabled={busy}
+            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${t.iconBtn}`}
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Reload
           </button>
           <button
             type="submit"
-            disabled={saving}
-            className="ui-btn-primary"
+            disabled={busy}
+            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${t.endBtn}`}
           >
             <Save className="h-4 w-4" />
             {saving ? "Saving…" : "Save rules"}

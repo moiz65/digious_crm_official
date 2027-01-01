@@ -8,10 +8,29 @@ import { useChat } from '../context/ChatContext';
 import { config, getAuthHeaders } from '../config/api';
 import { showDesktopNotification } from '../utils/desktopNotifications';
 import { notificationLink } from '../utils/notificationLinks';
+import { useTheme, tokens } from '../utils/theme';
 
 const URL = `${config.FULL_API_URL}/notifications`;
 const EMPTY = { items: [], unread: 0 };
 const NotificationContext = createContext(null);
+
+// Notification-only colours that theme.js has no token for. Same palette as the tokens.
+const extras = {
+  light: {
+    divider: 'border-[#DCE7F3]',
+    list: 'divide-[#DCE7F3]',
+    read: 'hover:bg-[#F7FBFF]',
+    unread: 'bg-[#EAF4FF] hover:bg-[#E3EDF8]',
+    badge: 'bg-[#D11F45] text-white',
+  },
+  dark: {
+    divider: 'border-white/[0.08]',
+    list: 'divide-white/[0.08]',
+    read: 'hover:bg-white/[0.06]',
+    unread: 'bg-sky-400/10 hover:bg-sky-400/[0.16]',
+    badge: 'bg-rose-400 text-slate-950',
+  },
+};
 
 export const NotificationProvider = ({ children }) => {
   const { isAuthenticated, token, role } = useAuth();
@@ -83,6 +102,9 @@ export const NotificationProvider = ({ children }) => {
 
 const BellButton = ({ context }) => {
   const { items, unread, open, markRead } = context;
+  const { theme } = useTheme();
+  const t = tokens[theme];
+  const x = extras[theme];
   // Panel position while open. It is portalled because the sidebar clips and transforms its children.
   const [position, setPosition] = useState(null);
   const ref = useRef(null);
@@ -116,27 +138,27 @@ const BellButton = ({ context }) => {
         onClick={toggle}
         aria-label={`Notifications, ${unread} unread`}
         aria-expanded={isOpen}
-        className="relative p-2 rounded-lg bg-white/70 border border-blue-200/40 shadow-sm text-slate-600 hover:bg-white hover:text-blue-600"
+        className={`relative p-2 rounded-lg shadow-sm ${t.iconBtn}`}
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold">
+          <span className={`absolute -top-1 -right-1 min-w-5 h-5 px-1 flex items-center justify-center rounded-full text-xs font-bold tabular-nums ${x.badge}`}>
             {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
       {isOpen && createPortal(
-        <div ref={panelRef} style={position} className="ui-card fixed z-[60] overflow-hidden bg-white text-left shadow-xl">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-            <h2 className="font-semibold text-gray-900">Notifications</h2>
+        <div ref={panelRef} style={position} className={`fixed z-[60] overflow-hidden rounded-xl text-left !shadow-xl ${t.card}`}>
+          <div className={`flex items-center justify-between px-4 py-3 border-b ${x.divider}`}>
+            <h2 className={t.title}>Notifications</h2>
             {unread > 0 && (
-              <button type="button" onClick={() => markRead('read-all')} className="text-xs font-medium text-blue-600 hover:underline">
+              <button type="button" onClick={() => markRead('read-all')} className={`text-xs font-medium hover:underline ${t.tones.blue}`}>
                 Mark all as read
               </button>
             )}
           </div>
-          <ul className="max-h-96 overflow-y-auto divide-y divide-gray-100">
-            {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-gray-500">No notifications yet</li>}
+          <ul className={`max-h-96 overflow-y-auto divide-y ${x.list}`}>
+            {items.length === 0 && <li className={`px-4 py-8 text-center text-sm ${t.muted}`}>No notifications yet</li>}
             {items.map((item) => (
               <li key={item.id}>
                 <button
@@ -145,11 +167,11 @@ const BellButton = ({ context }) => {
                     setPosition(null);
                     open(item);
                   }}
-                  className={`w-full text-left px-4 py-3 hover:bg-gray-50 ${item.is_read ? '' : 'bg-blue-50'}`}
+                  className={`w-full text-left px-4 py-3 transition-colors ${item.is_read ? x.read : x.unread}`}
                 >
-                  <p className="text-sm font-semibold text-gray-900">{item.title}</p>
-                  <p className="text-sm text-gray-600 break-words line-clamp-2">{item.body}</p>
-                  <p className="mt-1 text-xs text-gray-400">{new Date(item.created_at).toLocaleString()}</p>
+                  <p className={`text-sm ${t.title}`}>{item.title}</p>
+                  <p className={`text-sm break-words line-clamp-2 ${t.text}`}>{item.body}</p>
+                  <p className={`mt-1 text-xs ${t.faint}`}>{new Date(item.created_at).toLocaleString()}</p>
                 </button>
               </li>
             ))}

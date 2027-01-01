@@ -6,6 +6,10 @@ import { prepareLoginDeviceInfo, collectAdditionalDeviceInfoBackground } from '.
 import { endpoints } from '../config/api';
 import DforDigious from '../../src/DforDigious.png';
 
+/* ---------- Fixed time zone for the workday clock ---------- */
+// Change this if your office is in a different time zone.
+const TIME_ZONE = 'Asia/Karachi';
+
 /* ---------- Theme: follows the system until the user picks one ---------- */
 const getInitialTheme = () => {
   try {
@@ -39,7 +43,7 @@ const useTheme = () => {
   return [theme, toggleTheme];
 };
 
-/* ---------- Left panel: live clock ---------- */
+/* ---------- Left panel: live clock (fixed time zone) ---------- */
 const WorkdayClock = () => {
   const [now, setNow] = useState(() => new Date());
 
@@ -48,13 +52,38 @@ const WorkdayClock = () => {
     return () => clearInterval(timer);
   }, []);
 
-  const hour = now.getHours();
-  const greeting =
-    hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 17 ? 'Good afternoon' : 'Good evening';
+  // Get the hour in the fixed time zone
+  const hourPart = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE,
+    hour: 'numeric',
+    hour12: false,
+  }).format(now);
+  const hour = Number(hourPart);
 
-  const time = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+    const greeting =
+  hour >= 5 && hour < 12 ? 'Good Morning'
+  : hour >= 12 && hour < 17 ? 'Good Afternoon'
+  : hour >= 17 && hour < 21 ? 'Good Evening'
+  : 'Good Night';
+
+  // Time in the fixed time zone, e.g. "09:42 PM"
+  const time = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(now);
+
   const [digits, period] = time.split(/\s/);
-  const date = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+  // Date in the fixed time zone, e.g. "Friday, January 9"
+  const date = new Intl.DateTimeFormat('en-US', {
+    timeZone: TIME_ZONE,
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  }).format(now);
 
   return (
     <div>
@@ -245,7 +274,13 @@ const LoginPage = () => {
           <circle cx="300" cy="300" r="260" strokeOpacity="0.22" strokeWidth="14" strokeDasharray="2 25.23" />
         </svg>
 
-        <p className="relative text-xl font-semibold text-white">Digious Solutions</p>
+        {/* Logo (replaces the "Digious Solutions" text) */}
+        <div className="relative flex items-center gap-3">
+          <div className="grid h-12 w-12 place-items-center rounded-xl bg-white p-1.5 ring-1 ring-white/20 shadow-sm">
+            <img src={DforDigious} alt="Digious Solutions" className="max-h-full max-w-full object-contain" />
+          </div>
+          <span className="text-xl font-semibold text-white">Digious Solutions</span>
+        </div>
 
         <div className="relative">
           <WorkdayClock />
@@ -271,22 +306,17 @@ const LoginPage = () => {
 
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-sm">
-            {/* The white tile keeps the logo readable in both themes */}
-            <div className="mb-8 grid h-14 w-14 place-items-center rounded-2xl bg-white p-2 ring-1 ring-slate-200 dark:ring-white/10 shadow-sm">
-              <img src={DforDigious} alt="Digious" className="max-h-full max-w-full object-contain" />
-            </div>
-
             <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
               Welcome back
             </h1>
             <p className="mt-2 text-slate-600 dark:text-slate-400">
-              Sign in to the Digious employee portal.
+              Sign in to portal.
             </p>
 
             <form className="mt-8 space-y-5" onSubmit={handleSubmit} noValidate>
               <div>
                 <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                  Digious email address
+                  Email Address
                 </label>
                 <input
                   id="email"
@@ -298,7 +328,7 @@ const LoginPage = () => {
                   aria-invalid={!!errors.email}
                   aria-describedby={errors.email ? 'email-error' : undefined}
                   className={inputClass(errors.email)}
-                  placeholder="Enter your Digious email"
+                  placeholder="Enter your email"
                 />
                 {errors.email && (
                   <p id="email-error" className="mt-1.5 text-sm text-red-600 dark:text-red-400">{errors.email}</p>
@@ -329,7 +359,7 @@ const LoginPage = () => {
                     aria-invalid={!!errors.password}
                     aria-describedby={errors.password ? 'password-error' : undefined}
                     className={`${inputClass(errors.password)} pr-12`}
-                    placeholder="Enter your Digious password"
+                    placeholder="Enter your password"
                   />
                   <button
                     type="button"
@@ -375,7 +405,7 @@ const LoginPage = () => {
                     Signing in...
                   </>
                 ) : (
-                  'Sign in to dashboard'
+                  'Sign in '
                 )}
               </button>
             </form>
@@ -383,7 +413,7 @@ const LoginPage = () => {
         </div>
 
         <footer className="text-center text-sm text-slate-500 dark:text-slate-400">
-          <p>© 2026 Digious Solutions. All rights reserved.</p>
+          {/* <p>© 2026 Digious Solutions. All rights reserved.</p> */}
           <p className="mt-1 text-xs">Secure employee portal v2.1.0</p>
         </footer>
       </main>

@@ -11,13 +11,10 @@ import {
   Monitor, RefreshCw, Search, Sun, Moon, Clock, Image as ImageIcon,
   AlertCircle, X, ChevronLeft, ChevronRight, Users, Eye,
 } from "lucide-react";
-import { getCurrentAttendanceDate } from "../utils/timezone";
-import PageLayout from "../components/PageLayout";
 
 const API_URL = `${config.FULL_API_URL}/desktop-monitor`;
 const POLL_MS = 3000;
 
-// ─── Shared theme tokens (identical to AdminAdvances) ─────────────────────
 const THEME_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 .adv{
@@ -39,7 +36,7 @@ const THEME_CSS = `
   color-scheme:dark;
 }
 .adv *{ font-variant-numeric:tabular-nums; }
-.a-bg{background:var(--bg)} .a-surface{background:var(--surface)} .a-surface2{background:var(--surface2)}
+.a-surface{background:var(--surface)} .a-surface2{background:var(--surface2)}
 .a-soft{background:var(--accent-soft)}
 .a-line{border-color:var(--line)} .a-divide>*+*{border-color:var(--line)}
 .a-ink{color:var(--ink)} .a-muted{color:var(--muted)} .a-faint{color:var(--faint)} .a-accent{color:var(--accent)}
@@ -53,7 +50,7 @@ const THEME_CSS = `
 .a-btn:hover{background:var(--hover)} .a-btn:disabled{opacity:.5;cursor:not-allowed}
 .a-btn-primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 .a-btn-primary:hover{background:var(--accent);filter:brightness(1.08)}
-.adv button:focus-visible,.adv select:focus-visible,.adv input:focus-visible,.adv textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.adv button:focus-visible,.adv select:focus-visible,.adv input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .a-track::-webkit-scrollbar{height:8px;width:8px}
 .a-track::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
 `;
@@ -120,7 +117,6 @@ const getMonitoringStatus = (employee) => {
 
 const getPhoto = (e) => e.profilePhoto || e.profile_photo || e.profile_picture;
 
-// Fetch JSON without surfacing "Unexpected token <" when the server returns HTML.
 const requestJson = async (url, token, signal, fallback) => {
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
@@ -190,7 +186,7 @@ const DesktopMonitoring = () => {
   const theme = isDark ? "dark" : "light";
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [activeItem, setActiveItem] = useState("desktop-monitor");
+  const activeItem = "desktop-monitor";
 
   const [employees, setEmployees] = useState([]);
   const [employeeId, setEmployeeId] = useState("");
@@ -334,7 +330,6 @@ const DesktopMonitoring = () => {
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
   useEffect(() => () => previewRequest.current?.abort(), []);
 
-  // Close any open or pending preview when the employee or range changes.
   useEffect(() => {
     closePreview();
     setPreviewError("");
@@ -377,17 +372,15 @@ const DesktopMonitoring = () => {
         isCollapsed={sidebarCollapsed}
         setIsCollapsed={setSidebarCollapsed}
         activeItem={activeItem}
-        setActiveItem={setActiveItem}
+        setActiveItem={() => {}}
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Header — same DashboardHeader used in SuperAdminDashboard */}
         <DashboardHeader
           title="Desktop Activity"
           subtitle="Idle periods and primary display screenshots, recorded after consent"
         />
 
-        {/* Slim toolbar: live status + theme toggle */}
         <div className="a-surface a-line flex items-center gap-3 border-b px-4 py-2 pl-14 lg:px-6">
           <span className="a-muted hidden items-center gap-2 text-xs font-semibold md:flex">
             <span className="h-2 w-2 rounded-full" style={{ background: employeesError ? "var(--s-cancelled)" : "var(--s-active)" }} />

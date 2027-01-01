@@ -176,7 +176,6 @@ const getPriorityIcon = (p) => {
 
 const csvCell = (v) => {
   let s = v == null ? "" : String(v);
-  // Neutralise spreadsheet formula injection for text cells.
   if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };

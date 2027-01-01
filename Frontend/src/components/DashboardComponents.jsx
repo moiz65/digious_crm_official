@@ -142,6 +142,7 @@ export const DashboardHeader = ({ title, subtitle }) => {
             setProfileImage(PLACEHOLDER_IMAGE);
           }
         } else {
+          console.error('Failed to fetch employee data:', response.status);
           setProfileImage(PLACEHOLDER_IMAGE);
         }
       } catch (error) {
@@ -159,9 +160,11 @@ export const DashboardHeader = ({ title, subtitle }) => {
     const name = user?.name || employeeData?.name || user?.email || 'User';
     return getInitialsOf(name);
   };
-  const getUserName = () => user?.name || employeeData?.name || user?.email || 'User';
+  const getUserName = () =>
+    user?.name || employeeData?.name || user?.email || 'User';
   const getUserEmail = () => user?.email || employeeData?.email || '';
-  const getUserDesignation = () => user?.designation || employeeData?.designation || '';
+  const getUserDesignation = () =>
+    user?.designation || employeeData?.designation || '';
 
   const handleImageError = () => {
     if (!imageError) {
@@ -175,18 +178,24 @@ export const DashboardHeader = ({ title, subtitle }) => {
       <div className="mx-auto flex items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
         {/* Left Side: Title and Subtitle */}
         <div className="min-w-0">
-          <h1 className={`truncate text-xl font-bold tracking-tight sm:text-2xl ${t.title}`}>
+          <h1
+            className={`truncate text-xl font-bold tracking-tight sm:text-2xl ${t.title}`}
+          >
             {title}
           </h1>
           {subtitle && (
-            <p className={`mt-1 truncate text-xs font-medium sm:text-sm ${t.sub}`}>
+            <p
+              className={`mt-1 truncate text-xs font-medium sm:text-sm ${t.sub}`}
+            >
               {subtitle}
             </p>
           )}
         </div>
 
         {/* Right Side: User Profile (Hidden on very small screens) */}
-        <div className={`hidden items-center gap-3 rounded-full px-4 py-1.5 md:flex ${t.userCard}`}>
+        <div
+          className={`hidden items-center gap-3 rounded-full px-4 py-1.5 md:flex ${t.userCard}`}
+        >
           <div className="relative shrink-0">
             {!loading && profileImage && !imageError ? (
               <img
@@ -200,19 +209,27 @@ export const DashboardHeader = ({ title, subtitle }) => {
                 {loading ? '...' : getUserInitials()}
               </div>
             )}
-            <div className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ${t.dotRing}`} />
+            <div
+              className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ${t.dotRing}`}
+            />
           </div>
 
           <div className="min-w-0 pr-2">
-            <p className={`truncate text-sm font-semibold leading-tight ${t.userName}`}>
+            <p
+              className={`truncate text-sm font-semibold leading-tight ${t.userName}`}
+            >
               {getUserName()}
             </p>
             {getUserDesignation() ? (
-              <p className={`truncate text-[11px] font-medium leading-tight ${t.userMeta}`}>
+              <p
+                className={`truncate text-[11px] font-medium leading-tight ${t.userMeta}`}
+              >
                 {getUserDesignation()}
               </p>
             ) : (
-              <p className={`truncate text-[11px] leading-tight ${t.userMeta}`}>
+              <p
+                className={`truncate text-[11px] leading-tight ${t.userMeta}`}
+              >
                 {getUserEmail()}
               </p>
             )}
@@ -321,7 +338,9 @@ export const ProfileImage = ({
       )}
 
       {showStatus && (
-        <div className={`absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 ring-2 ${t.dotRing}`} />
+        <div
+          className={`absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 ring-2 ${t.dotRing}`}
+        />
       )}
     </div>
   );
@@ -406,12 +425,24 @@ export const LogoWithProfile = ({ title, subtitle }) => {
             {loading ? '...' : getInitialsOf(employeeName || user?.name || 'User')}
           </div>
         )}
-        <div className={`absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-green-500 ring-2 sm:h-4 sm:w-4 ${t.dotRing}`} />
+        <div
+          className={`absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-green-500 ring-2 sm:h-4 sm:w-4 ${t.dotRing}`}
+        />
       </div>
 
       <div className="min-w-0">
-        <h1 className={`truncate text-lg font-bold tracking-tight sm:text-3xl ${t.title}`}>{title}</h1>
-        {subtitle && <p className={`mt-0.5 truncate text-xs font-medium sm:mt-1 sm:text-sm ${t.sub}`}>{subtitle}</p>}
+        <h1
+          className={`truncate text-lg font-bold tracking-tight sm:text-3xl ${t.title}`}
+        >
+          {title}
+        </h1>
+        {subtitle && (
+          <p
+            className={`mt-0.5 truncate text-xs font-medium sm:mt-1 sm:text-sm ${t.sub}`}
+          >
+            {subtitle}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -492,8 +523,14 @@ export const RoleBasedNav = ({ role }) => {
   }, [location.pathname]);
 
   return (
-    <nav className={`sticky top-0 z-10 border-b px-3 py-2 sm:px-6 sm:py-3 ${t.bar}`} aria-label="Section navigation">
-      <div ref={scrollerRef} className="scrollbar-hide mx-auto flex items-center gap-2 overflow-x-auto">
+    <nav
+      className={`sticky top-0 z-10 border-b px-3 py-2 sm:px-6 sm:py-3 ${t.bar}`}
+      aria-label="Section navigation"
+    >
+      <div
+        ref={scrollerRef}
+        className="scrollbar-hide mx-auto flex items-center gap-2 overflow-x-auto"
+      >
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = checkActive(item);
@@ -609,7 +646,10 @@ export const MobileNav = ({ role, isOpen, onClose }) => {
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm lg:hidden" onClick={onClose} />
+      <div
+        className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm lg:hidden"
+        onClick={onClose}
+      />
 
       <div
         className={`fixed bottom-0 right-0 top-0 z-50 w-[85%] max-w-sm transform rounded-l-3xl shadow-2xl transition-transform duration-300 ease-out lg:hidden ${t.sheet}`}
@@ -628,7 +668,9 @@ export const MobileNav = ({ role, isOpen, onClose }) => {
               aria-label="Close menu"
               onClick={onClose}
               className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
-                isDark ? 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900'
+                isDark
+                  ? 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white'
+                  : 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900'
               }`}
             >
               <X className="h-5 w-5" />
@@ -652,8 +694,16 @@ export const MobileNav = ({ role, isOpen, onClose }) => {
                       isActive ? t.sheetItemOn : t.sheetItemOff
                     }`}
                   >
-                    <Icon className={`h-5 w-5 ${isActive ? t.sheetIconOn : t.sheetIconOff}`} />
-                    <span className={`text-sm ${isActive ? 'font-bold' : 'font-medium'}`}>{item.label}</span>
+                    <Icon
+                      className={`h-5 w-5 ${
+                        isActive ? t.sheetIconOn : t.sheetIconOff
+                      }`}
+                    />
+                    <span
+                      className={`text-sm ${isActive ? 'font-bold' : 'font-medium'}`}
+                    >
+                      {item.label}
+                    </span>
                   </button>
                 );
               })}
@@ -661,7 +711,9 @@ export const MobileNav = ({ role, isOpen, onClose }) => {
           </div>
 
           <div className={`border-t p-6 ${t.sheetDivider}`}>
-            <p className={`text-center text-[11px] font-medium ${t.sheetCopy}`}>© 2024 HR Management System</p>
+            <p className={`text-center text-[11px] font-medium ${t.sheetCopy}`}>
+              © 2024 HR Management System
+            </p>
           </div>
         </div>
       </div>

@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Plus, Edit, Trash2, X, Check, RefreshCw, Loader2,
   Banknote, Wallet, CreditCard, Coins, Smartphone, Search, XCircle, CheckCircle,
-  Landmark, DollarSign, Zap, FilterX, Tag,
+  Landmark, DollarSign, Zap,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { confirmDialog } from '../../utils/confirm';
@@ -102,7 +102,7 @@ const ActiveBadge = ({ active, T }) => (
 );
 
 const IconBtn = ({ onClick, title, className, children }) => (
-  <button onClick={onClick} title={title} aria-label={title} className={`rounded-lg p-2 transition ${className}`}>
+  <button onClick={onClick} title={title} aria-label={title} className={`inline-flex items-center justify-center rounded-lg p-2 transition ${className}`}>
     {children}
   </button>
 );
@@ -364,7 +364,7 @@ const PaymentTypes = ({ paymentTypes, setPaymentTypes, fetchPaymentTypes }) => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className={`text-2xl font-bold tracking-tight sm:text-3xl ${T.title}`}>
             Payment Types
@@ -377,10 +377,11 @@ const PaymentTypes = ({ paymentTypes, setPaymentTypes, fetchPaymentTypes }) => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             onClick={fetchPaymentTypesData}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${T.btnGhost}`}
+            aria-label="Refresh"
+            className={`flex h-11 min-w-[44px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition sm:px-4 ${T.btnGhost}`}
           >
             <RefreshCw className="h-4 w-4" />
             <span className="hidden sm:inline">Refresh</span>
@@ -391,7 +392,7 @@ const PaymentTypes = ({ paymentTypes, setPaymentTypes, fetchPaymentTypes }) => {
               setFormData({ name: '', description: '', icon: 'Default', color: '#3B82F6' });
               setShowModal(true);
             }}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${T.btnPrimary}`}
+            className={`flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition sm:flex-none ${T.btnPrimary}`}
           >
             <Plus className="h-4 w-4" />
             Add Payment Type
@@ -399,55 +400,38 @@ const PaymentTypes = ({ paymentTypes, setPaymentTypes, fetchPaymentTypes }) => {
         </div>
       </div>
 
-      {/* Search + stats */}
-      <section className={`rounded-2xl ${T.card}`}>
-        <div className="space-y-4 p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]">
-            <div className="relative">
-              <label className={`mb-1.5 block text-xs font-semibold uppercase tracking-wider ${T.muted}`} htmlFor="pt-search">
-                Search
-              </label>
-              <Search className={`pointer-events-none absolute bottom-3 left-3.5 h-4 w-4 ${T.muted}`} />
-              <input
-                id="pt-search"
-                type="text"
-                placeholder="Search payment types…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full rounded-xl py-2.5 pl-10 pr-9 text-sm font-medium ${T.input}`}
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className={`absolute bottom-2.5 right-3 hover:opacity-70 ${T.muted}`}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${T.runningChip}`}>
-              {filteredPaymentTypes.length} records
-            </span>
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className={`flex items-center gap-1.5 text-sm font-medium transition hover:opacity-70 ${T.text}`}
-              >
-                <FilterX className="h-4 w-4" /> Clear filters
-              </button>
-            )}
-          </div>
+      {/* Search + count */}
+      <section className={`flex flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:items-center sm:p-4 ${T.card}`}>
+        <div className="relative min-w-0 sm:flex-1">
+          <Search className={`pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${T.muted}`} />
+          <input
+            id="pt-search"
+            type="text"
+            aria-label="Search payment types"
+            placeholder="Search payment types…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className={`h-11 w-full rounded-xl pl-10 pr-10 text-sm font-medium ${T.input}`}
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className={`absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center hover:opacity-70 ${T.muted}`}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
+        <span className={`self-start whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold sm:self-auto ${T.runningChip}`}>
+          {filteredPaymentTypes.length} {filteredPaymentTypes.length === 1 ? 'record' : 'records'}
+        </span>
       </section>
 
       {/* Phones: cards in 2-column grid */}
-      <div className="grid grid-cols-2 gap-3 md:hidden">
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 md:hidden">
         {filteredPaymentTypes.length === 0 ? (
-          <div className={`col-span-2 rounded-2xl ${T.card}`}>
+          <div className={`col-span-full rounded-2xl ${T.card}`}>
             <Empty
               T={T}
               icon={CreditCard}
@@ -461,7 +445,7 @@ const PaymentTypes = ({ paymentTypes, setPaymentTypes, fetchPaymentTypes }) => {
             return (
               <div
                 key={type.id}
-                className={`rounded-2xl p-3 ${T.card} ${!type.is_active ? 'opacity-60' : ''}`}
+                className={`flex flex-col rounded-2xl p-3 ${T.card} ${!type.is_active ? 'opacity-60' : ''}`}
               >
                 <div className="flex items-center gap-2">
                   <div
@@ -477,11 +461,9 @@ const PaymentTypes = ({ paymentTypes, setPaymentTypes, fetchPaymentTypes }) => {
                   <ActiveBadge T={T} active={!!type.is_active} />
                 </div>
 
-                {type.description && (
-                  <p className={`mt-2 line-clamp-2 text-xs ${T.text}`}>{type.description}</p>
-                )}
+                <p className={`mb-3 mt-2 line-clamp-2 break-words text-xs ${T.text}`}>{type.description || '—'}</p>
 
-                <div className={`mt-3 flex items-center justify-end gap-1 border-t pt-3 ${T.line}`}>
+                <div className={`mt-auto grid grid-cols-3 gap-2 border-t pt-2 ${T.line}`}>
                   <IconBtn
                     onClick={() => toggleActive(type)}
                     title={type.is_active ? 'Deactivate' : 'Activate'}
@@ -511,7 +493,7 @@ const PaymentTypes = ({ paymentTypes, setPaymentTypes, fetchPaymentTypes }) => {
                 <Th>Payment Type</Th>
                 <Th>Description</Th>
                 <Th>Status</Th>
-                <Th>Actions</Th>
+                <Th className="!text-right">Actions</Th>
               </tr>
             </thead>
             <tbody className={`divide-y ${T.line}`}>
@@ -555,7 +537,7 @@ const PaymentTypes = ({ paymentTypes, setPaymentTypes, fetchPaymentTypes }) => {
                         <ActiveBadge T={T} active={!!type.is_active} />
                       </td>
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center justify-end gap-1">
                           <IconBtn
                             onClick={() => toggleActive(type)}
                             title={type.is_active ? 'Deactivate' : 'Activate'}

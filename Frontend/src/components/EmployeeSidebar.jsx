@@ -108,7 +108,13 @@ const EmployeeSidebar = ({
         label: 'Dashboard',
         path: isOpsManager ? '/operations-manager/dashboard' : '/employee/dashboard',
       },
-      { id: 'attendance', group: 'Workspace', icon: Calendar, label: 'Attendance', path: '/employee/attendance' },
+      {
+        id: 'attendance',
+        group: 'Workspace',
+        icon: Calendar,
+        label: 'Attendance',
+        path: '/employee/attendance',
+      },
       {
         id: 'corrections',
         group: 'Workspace',
@@ -121,6 +127,13 @@ const EmployeeSidebar = ({
       ...(user?.department === 'Sales'
         ? [{ id: 'sales', group: 'Workspace', icon: DollarSign, label: 'Sales', path: '/employee/sales' }]
         : []),
+      {
+        id: 'announcements',
+        group: 'Workspace',
+        icon: Megaphone,
+        label: 'Announcements',
+        path: '/announcements',
+      },
       ...(isOpsManager
         ? [
             {
@@ -130,7 +143,13 @@ const EmployeeSidebar = ({
               label: 'Desktop Monitor',
               path: '/operations-manager/desktop-monitor',
             },
-            { id: 'expenses', group: 'Finance', icon: Wallet, label: 'Expense', path: '/operations-manager/expenses' },
+            {
+              id: 'expenses',
+              group: 'Finance',
+              icon: Wallet,
+              label: 'Expense',
+              path: '/operations-manager/expenses',
+            },
           ]
         : []),
       { id: 'payroll', group: 'Finance', icon: Wallet, label: 'Payroll', path: '/employee/payroll' },
@@ -334,7 +353,9 @@ const EmployeeSidebar = ({
             {isCollapsedView ? (
               gi > 0 && <div className={`mx-2 mb-2 border-t ${s.divider}`} />
             ) : (
-              <p className={`mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] ${s.heading}`}>
+              <p
+                className={`mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] ${s.heading}`}
+              >
                 {group.name}
               </p>
             )}
@@ -352,7 +373,11 @@ const EmployeeSidebar = ({
                       isCollapsedView ? 'h-10 justify-center' : 'gap-3 px-3 py-2.5'
                     } ${active ? ACTIVE : s.navOff}`}
                   >
-                    <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-white' : s.navIconOff}`} />
+                    <Icon
+                      className={`h-[18px] w-[18px] shrink-0 ${
+                        active ? 'text-white' : s.navIconOff
+                      }`}
+                    />
                     {!isCollapsedView && <span className="truncate">{item.label}</span>}
                   </button>
                 );
@@ -398,7 +423,10 @@ const EmployeeSidebar = ({
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`} aria-hidden={!drawerOpen}>
+        <div
+          className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`}
+          aria-hidden={!drawerOpen}
+        >
           <div
             onClick={() => setDrawerOpen(false)}
             className={`absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 ${

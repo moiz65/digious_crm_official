@@ -57,6 +57,19 @@ const HRMyAttendance = () => {
   const { user, role } = useAuth();
   const { isDark } = useTheme();
   const t = isDark ? tokens.dark : tokens.light;
+  const pick = (light, dark) => (isDark ? dark : light);
+  const tint = {
+    ok: pick("bg-emerald-100 text-emerald-700", "bg-emerald-500/20 text-emerald-300"),
+    warn: pick("bg-amber-100 text-amber-700", "bg-amber-500/20 text-amber-300"),
+    bad: pick("bg-rose-100 text-rose-700", "bg-rose-500/20 text-rose-300"),
+    hol: pick("bg-cyan-100 text-cyan-700", "bg-cyan-500/20 text-cyan-300"),
+    info: pick("bg-blue-100 text-blue-700", "bg-blue-500/20 text-blue-300"),
+    wk: pick("bg-slate-100 text-slate-500", "bg-slate-800 text-slate-400"),
+    mute: pick("bg-slate-100 text-slate-600", "bg-slate-800 text-slate-300"),
+  };
+  const empty = pick("border border-dashed border-slate-300 text-slate-500", "border border-dashed border-slate-700 text-slate-400");
+  const chip = pick("bg-slate-100", "bg-slate-800");
+  const navHover = pick("hover:bg-white", "hover:bg-slate-700");
 
   const [currentTime, setCurrentTime] = useState(new Date());
   const [attendanceData, setAttendanceData] = useState(null);
@@ -502,8 +515,12 @@ const HRMyAttendance = () => {
       const token = localStorage.getItem("token");
       const employeeId = getEmployeeId();
       const breakRecord = activeBreaks.find((b) => b.id === breakId);
-      if (!breakRecord) { toast.error("Break not found"); return; }
-      const durationSeconds = breakTimers[breakId] ?? getBreakElapsedSeconds(breakRecord);
+      if (!breakRecord) {
+        toast.error("Break not found");
+        return;
+      }
+      const durationSeconds =
+        breakTimers[breakId] ?? getBreakElapsedSeconds(breakRecord);
       const duration = Math.max(0, Math.floor(durationSeconds / 60));
       const response = await fetch(endpoints.attendance.breakEnd, {
         method: "PATCH",
@@ -828,6 +845,7 @@ const HRMyAttendance = () => {
       recordsByDate[dateNum] = record;
     });
     const allDates = [];
+    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
     for (let date = 1; date <= daysInMonth; date++) {
       const record = recordsByDate[date];
       const dateObj = new Date(selectedYear, selectedMonth - 1, date);
@@ -835,9 +853,18 @@ const HRMyAttendance = () => {
       const dateString = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
       const calendarEntry = companyCalendar.find((entry) => entry.date === dateString);
       const isCompanyHoliday = calendarEntry?.type === "holiday";
-      const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6) && calendarEntry?.type !== "working" && !record && !isCompanyHoliday;
+      const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6) && calendarEntry?.type !== "working" && !record?.check_in_time && !isCompanyHoliday;
+      const isFuture = dateString > todayStr && !record?.check_in_time && !isCompanyHoliday && !isWeekend;
+      const isPending = dateString === todayStr && !record?.check_in_time && !isCompanyHoliday && !isWeekend;
 
-      if (record) {
+      if (isFuture || isPending) {
+        allDates.push({
+          date, hours: 0, minutes: 0, status: isFuture ? "Upcoming" : "Pending",
+          check_in_time: null, check_out_time: null, total_breaks_taken: 0, total_break_duration_minutes: 0,
+          late_by_minutes: null, overtime_minutes: 0, id: null, is_absent: false, is_future: isFuture, is_pending: isPending,
+          is_weekend: false, is_company_holiday: false, holiday_title: "", has_attendance: false,
+        });
+      } else if (record) {
         allDates.push({
           date, hours: record.net_working_time_minutes ? Math.floor(record.net_working_time_minutes / 60) : 0,
           minutes: record.net_working_time_minutes ? record.net_working_time_minutes % 60 : 0,
@@ -865,14 +892,11 @@ const HRMyAttendance = () => {
   const monthLabel = new Date(selectedYear, selectedMonth - 1).toLocaleDateString("en-US", { month: "long" });
 
   const stripDays = [...monthData].sort((a, b) => a.date - b.date).map((d) => {
-    const dt = new Date(selectedYear, selectedMonth - 1, d.date);
-    const isFuture = dt > new Date() && dt.toDateString() !== new Date().toDateString();
-    const isToday = dt.toDateString() === new Date().toDateString();
     let tone = "mute";
     if (d.is_company_holiday) tone = "hol";
     else if (d.is_weekend) tone = "wk";
-    else if (isFuture) tone = "future";
-    else if (isToday && d.is_absent) tone = "pending";
+    else if (d.is_future) tone = "future";
+    else if (d.is_pending) tone = "pending";
     else if (d.is_absent || d.status === "Absent" || d.status === "Uninformed Absent") tone = "bad";
     else if (d.status === "Present") tone = "ok";
     else if (d.status === "Late") tone = "warn";
@@ -899,18 +923,18 @@ const HRMyAttendance = () => {
   };
 
   const filterOptions = [
-    { key: "All Status", label: "All", count: monthlyAttendance.length },
-    { key: "Present", label: "Present", count: monthlyAttendance.filter((r) => r.status === "Present").length },
-    { key: "Late", label: "Late", count: monthlyAttendance.filter((r) => r.status === "Late").length },
-    { key: "Absent", label: "Absent", count: monthlyAttendance.filter((r) => r.status === "Absent").length },
-    { key: "Paid Leave", label: "Leave", count: monthlyAttendance.filter((r) => r.status === "Paid Leave").length },
+    { key: "All Status", label: "All", count: monthData.length },
+    ...["Present", "Late", "Absent", "Paid Leave"].map((key) => ({
+      key,
+      label: key === "Paid Leave" ? "Leave" : key,
+      count: monthData.filter((r) => !r.is_weekend && r.status === key).length,
+    })),
   ];
 
   const statTiles = [
     { label: "Total Hours", value: `${stats.totalHours}h ${stats.totalMinutes}m`, Icon: Clock },
     { label: "Work Days", value: stats.workDays, Icon: CheckCircle },
     { label: "Breaks", value: `${Math.floor(stats.totalBreakMinutes / 60)}h ${stats.totalBreakMinutes % 60}m`, Icon: PauseCircle },
-    { label: "Attendance Rate", value: `${attendanceRate}%`, Icon: Activity },
   ];
 
   const goPrevMonth = () => {
@@ -945,8 +969,8 @@ const HRMyAttendance = () => {
                 Device {deviceStatus?.connected ? "connected" : "offline"}
               </span>
             </div>
-            {lastSyncTime && <span className={`text-xs px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 ${t.muted}`}>Last sync {lastSyncTime.toLocaleTimeString()}</span>}
-            {hasSyncedToday && <span className="text-xs px-2 py-1 rounded-md bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Synced {syncedDate}</span>}
+            {lastSyncTime && <span className={`text-xs px-2 py-1 rounded-md ${chip} ${t.muted}`}>Last sync {lastSyncTime.toLocaleTimeString()}</span>}
+            {hasSyncedToday && <span className={`text-xs px-2 py-1 rounded-md flex items-center gap-1 ${tint.ok}`}><CheckCircle className="w-3 h-3" /> Synced {syncedDate}</span>}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -954,13 +978,13 @@ const HRMyAttendance = () => {
               Month
               <input type="month" value={deviceSyncMonth} max={getPakistanMonthValue()} onChange={(e) => setDeviceSyncMonth(e.target.value)} disabled={isSyncing} className={`px-2 py-1.5 rounded-lg border text-sm ${t.card}`} />
             </label>
-            <button onClick={handleSyncWithDevice} disabled={isSyncing || syncBlockedForToday} className={`px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all ${isSyncing || syncBlockedForToday ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-600" : "bg-blue-600 text-white hover:bg-blue-700 shadow-sm"}`}>
+            <button onClick={handleSyncWithDevice} disabled={isSyncing || syncBlockedForToday} className={`px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all ${isSyncing || syncBlockedForToday ? pick("bg-slate-100 text-slate-400", "bg-slate-800 text-slate-500") : "bg-blue-600 text-white hover:bg-blue-700 shadow-sm"}`}>
               <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} /> {isSyncing ? "Syncing..." : "Sync Device"}
             </button>
           </div>
         </div>
 
-        {/* MAIN CONTENT: BENTO GRID */}
+        {/* MAIN CONTENT */}
         <main className={`flex-1 overflow-y-auto p-4 md:p-6 ${t.page}`}>
           <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-6 lg:grid-cols-12">
 
@@ -972,64 +996,68 @@ const HRMyAttendance = () => {
                 <p className={`text-[11px] uppercase tracking-widest font-bold ${t.faint}`}>Attendance Records</p>
                 <h2 className={`text-2xl font-bold mt-1 ${t.title}`}>{monthLabel} <span className="text-blue-500">{selectedYear}</span></h2>
                 <div className={`flex items-center gap-1 p-1 rounded-xl mt-4 ${t.seg}`}>
-                  <button onClick={goPrevMonth} className={`flex-1 text-center py-1.5 rounded-lg text-sm font-semibold ${t.text} hover:bg-white dark:hover:bg-slate-700`}>←</button>
+                  <button onClick={goPrevMonth} className={`flex-1 text-center py-1.5 rounded-lg text-sm font-semibold ${t.text} ${navHover}`}>←</button>
                   <select value={selectedMonth} onChange={(e) => setSelectedMonth(parseInt(e.target.value))} className={`flex-1 text-center py-1.5 rounded-lg text-sm font-semibold bg-transparent outline-none cursor-pointer ${t.text}`}>
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => <option key={m} value={m}>{new Date(2026, m - 1).toLocaleDateString("en-US", { month: "short" })}</option>)}
                   </select>
                   <select value={selectedYear} onChange={(e) => setSelectedYear(parseInt(e.target.value))} className={`flex-1 text-center py-1.5 rounded-lg text-sm font-semibold bg-transparent outline-none cursor-pointer ${t.text}`}>
                     {[2024, 2025, 2026, 2027].map((y) => <option key={y} value={y}>{y}</option>)}
                   </select>
-                  <button onClick={goNextMonth} className={`flex-1 text-center py-1.5 rounded-lg text-sm font-semibold ${t.text} hover:bg-white dark:hover:bg-slate-700`}>→</button>
+                  <button onClick={goNextMonth} className={`flex-1 text-center py-1.5 rounded-lg text-sm font-semibold ${t.text} ${navHover}`}>→</button>
                 </div>
-              </section>
 
-              {/* ATTENDANCE RING */}
-              <section className={`p-5 rounded-2xl border flex flex-col items-center justify-center text-center ${t.card}`}>
-                <p className={`text-[11px] uppercase tracking-widest font-bold mb-4 ${t.faint}`}>Attendance Rate</p>
-                <div className="relative">
+              </div>
+
+              <div className="flex items-center gap-4">
                   <svg width="120" height="120" viewBox="0 0 120 120">
                     <circle cx="60" cy="60" r="50" fill="none" strokeWidth="10" stroke={isDark ? "#1e293b" : "#e2e8f0"} />
                     <circle cx="60" cy="60" r="50" fill="none" strokeWidth="10" stroke="#3b82f6" strokeDasharray={314} strokeDashoffset={314 * (1 - attendanceRate / 100)} transform="rotate(-90 60 60)" strokeLinecap="round" />
                     <text x="60" y="65" textAnchor="middle" className={`text-xl font-bold ${t.title}`} fill="currentColor">{attendanceRate}%</text>
                   </svg>
+                <div>
+                  <p className={`text-[11px] uppercase tracking-widest font-bold ${t.faint}`}>Attendance Rate</p>
+                  <p className={`mt-1 text-sm ${t.muted}`}>{stats.workDays} of {elapsedWorkingDays} working days</p>
                 </div>
-                <p className={`text-sm mt-4 ${t.muted}`}>{stats.workDays} of {elapsedWorkingDays} working days</p>
-              </section>
+              </div>
 
-              {/* HEATMAP STRIP */}
-              <section className={`p-5 rounded-2xl border ${t.card}`}>
-                <div className="flex items-center justify-between mb-4">
-                  <p className={`text-[11px] uppercase tracking-widest font-bold ${t.faint}`}>Month at a glance</p>
-                </div>
-                <div className="grid grid-cols-7 gap-1">
-                  {stripDays.map((d) => (
-                    <div key={d.date} title={`${monthLabel} ${d.date}`} className={`aspect-square flex items-center justify-center rounded text-[10px] font-semibold cursor-default transition-transform hover:scale-105 
-                      ${d.tone === "ok" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" :
-                        d.tone === "warn" ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300" :
-                        d.tone === "bad" ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300" :
-                        d.tone === "hol" ? "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300" :
-                        d.tone === "wk" ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500" :
-                        "bg-transparent border border-dashed border-slate-300 dark:border-slate-700 text-slate-400"}`}>
-                      {d.date}
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              {/* STATS GRID */}
-              <section className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:col-span-2 xl:col-span-1">
                 {statTiles.map(({ label, value, Icon }) => (
-                  <div key={label} className={`p-4 rounded-2xl border flex flex-col justify-between ${t.card}`}>
-                    <div className="flex items-start justify-between">
-                      <span className={`text-[10px] uppercase tracking-wider font-bold leading-tight ${t.faint}`}>{label}</span>
-                      <Icon className="w-4 h-4 text-blue-500" />
+                  <div key={label} className={`rounded-xl p-4 ${chip}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className={`text-[10px] uppercase tracking-wider font-bold leading-tight ${t.muted}`}>{label}</span>
+                      <Icon className="w-4 h-4 shrink-0 text-blue-500" />
                     </div>
-                    <p className={`text-lg font-extrabold mt-3 ${t.title}`}>{value}</p>
+                    <p className={`text-xl font-extrabold mt-2 whitespace-nowrap ${t.title}`}>{value}</p>
                   </div>
                 ))}
-              </section>
+              </div>
+            </section>
 
-            </div>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+              {/* CALENDAR (sticky) */}
+              <aside className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-0 lg:self-start lg:max-h-[calc(100dvh-16rem)] lg:overflow-y-auto">
+                <section className={`p-5 rounded-2xl border ${t.card}`}>
+                  <p className={`mb-4 text-[11px] uppercase tracking-widest font-bold ${t.faint}`}>Month at a glance</p>
+                  <div className="grid grid-cols-7 gap-1">
+                    {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => (
+                      <span key={day} className={`text-center text-[10px] font-bold ${t.muted}`}>{day}</span>
+                    ))}
+                    {/* blank cells so the 1st lands on its weekday */}
+                    {Array.from({ length: new Date(selectedYear, selectedMonth - 1, 1).getDay() }, (_, i) => <span key={`blank-${i}`} />)}
+                    {stripDays.map((d) => (
+                      <div key={d.date} title={`${monthLabel} ${d.date}: ${pillFor(d).text}`} className={`aspect-square flex items-center justify-center rounded-lg text-[11px] font-semibold cursor-default transition-transform hover:scale-110 ${tint[d.tone] || empty}`}>
+                        {d.date}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-4 grid grid-cols-3 gap-2">
+                    {[["ok", "Present"], ["warn", "Late"], ["info", "Half Day"], ["bad", "Absent"], ["hol", "Leave"], ["wk", "Weekend"]].map(([tone, label]) => (
+                      <span key={tone} className={`rounded-md px-1 py-1 text-center text-[10px] font-semibold ${tint[tone]}`}>{label}</span>
+                    ))}
+                  </div>
+                </section>
+              </aside>
 
             {/* RIGHT COLUMN */}
             <div className="flex flex-col gap-6 lg:col-span-8 xl:col-span-9">
@@ -1038,28 +1066,28 @@ const HRMyAttendance = () => {
               <section className={`p-3 rounded-2xl border flex flex-wrap items-center gap-2 ${t.card}`}>
                 <span className={`text-[11px] uppercase tracking-widest font-bold mr-2 ${t.faint}`}>Filter</span>
                 {filterOptions.map((f) => (
-                  <button key={f.key} onClick={() => setStatusFilter(f.key)} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 ${statusFilter === f.key ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"}`}>
+                  <button key={f.key} onClick={() => setStatusFilter(f.key)} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 ${statusFilter === f.key ? pick("bg-[#1670C9] text-white", "bg-sky-400 text-slate-950") : pick("bg-slate-100 text-slate-600 hover:bg-slate-200", "bg-slate-800 text-slate-300 hover:bg-slate-700")}`}>
                     {f.label} <span className="opacity-60">{f.count}</span>
                   </button>
                 ))}
-              </section>
+                </div>
 
               {/* TABLE */}
               <section className={`rounded-2xl border overflow-hidden flex flex-col flex-1 min-h-[500px] ${t.card}`}>
                 <div className={`px-5 py-4 flex items-center justify-between border-b ${t.topbar}`}>
                   <div className="flex items-center gap-3">
-                    <span className={`inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400`}>
+                    <span className={`inline-flex items-center justify-center w-8 h-8 rounded-lg ${tint.info}`}>
                       <Table className="w-4 h-4" />
                     </span>
                     <h2 className={`text-base font-bold ${t.title}`}>Detailed Attendance</h2>
                   </div>
-                  <span className={`text-xs font-semibold px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 ${t.muted} hidden sm:inline-flex`}>{monthLabel} {selectedYear}</span>
+                  <span className={`text-xs font-semibold px-2 py-1 rounded ${chip} ${t.muted} hidden sm:inline-flex`}>{monthLabel} {selectedYear}</span>
                 </div>
 
                 <div className="overflow-x-auto flex-1">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className={`text-[11px] uppercase tracking-wider font-bold border-b ${t.faint} bg-slate-50 dark:bg-slate-900/50`}>
+                      <tr className={`text-[11px] uppercase tracking-wider font-bold border-b ${t.faint} ${pick("bg-slate-50", "bg-slate-900/50")}`}>
                         <th className="px-5 py-3">Date</th>
                         <th className="px-5 py-3">Check In</th>
                         <th className="px-5 py-3">Check Out</th>
@@ -1074,7 +1102,7 @@ const HRMyAttendance = () => {
                     <tbody className={`divide-y ${isDark ? "divide-slate-800" : "divide-slate-100"}`}>
                       {(() => {
                         let filteredRecords = monthData;
-                        if (statusFilter !== "All Status") filteredRecords = monthData.filter((r) => r.status === statusFilter);
+                        if (statusFilter !== "All Status") filteredRecords = monthData.filter((r) => !r.is_weekend && r.status === statusFilter);
                         if (filteredRecords.length === 0) return (<tr><td colSpan="9" className={`text-center py-12 text-sm ${t.muted}`}>No records found</td></tr>);
 
                         const startIndex = (currentPage - 1) * RECORDS_PER_PAGE;
@@ -1084,39 +1112,36 @@ const HRMyAttendance = () => {
                           const isWeekend = record.is_weekend;
                           const isCompanyHoliday = record.is_company_holiday;
                           const isNonWorking = isWeekend || isCompanyHoliday;
+                          const notYet = record.is_future || record.is_pending;
                           const pill = pillFor(record);
 
                           return (
-                            <tr key={record.id || `date-${record.date}`} className={`text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50`}>
+                            <tr key={record.id || `date-${record.date}`} className={`text-sm transition-colors ${pick("hover:bg-slate-50", "hover:bg-slate-800/50")}`}>
                               <td className={`px-5 py-3 font-semibold ${t.text}`}>
                                 {new Date(selectedYear, selectedMonth - 1, record.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
-                                {isCompanyHoliday && <span className="ml-2 text-[10px] bg-cyan-100 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300 px-1.5 py-0.5 rounded font-bold">{record.holiday_title || "Holiday"}</span>}
-                                {isWeekend && !isCompanyHoliday && <span className="ml-2 text-[10px] bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 px-1.5 py-0.5 rounded font-bold">Weekend</span>}
+                                {isCompanyHoliday && <span className={`ml-2 text-[10px] px-1.5 py-0.5 rounded font-bold ${tint.hol}`}>{record.holiday_title || "Holiday"}</span>}
+                                {isWeekend && !isCompanyHoliday && <span className={`ml-2 text-[10px] px-1.5 py-0.5 rounded font-bold ${tint.wk}`}>Weekend</span>}
                               </td>
-                              <td className={`px-5 py-3 ${t.muted}`}>{isNonWorking ? "—" : !record.check_in_time ? <span className="text-rose-500 font-semibold">Missed</span> : record.check_in_time}</td>
-                              <td className={`px-5 py-3 ${t.muted}`}>{isNonWorking ? "—" : !record.check_in_time ? <span className="text-rose-500 font-bold">—</span> : (record.check_out_time || "-")}</td>
+                              <td className={`px-5 py-3 ${t.muted}`}>{isNonWorking || notYet ? "—" : !record.check_in_time ? <span className="text-rose-500 font-semibold">Missed</span> : record.check_in_time}</td>
+                              <td className={`px-5 py-3 ${t.muted}`}>{isNonWorking || notYet ? "—" : !record.check_in_time ? <span className="text-rose-500 font-bold">—</span> : (record.check_out_time || "-")}</td>
                               <td className="px-5 py-3">
                                 <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 w-max
-                                  ${pill.cls === "ok" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" :
-                                    pill.cls === "warn" ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300" :
-                                    pill.cls === "bad" ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300" :
-                                    pill.cls === "hol" ? "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300" :
-                                    "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
+                                  ${tint[pill.cls] || tint.mute}`}>
                                   <span className="w-1.5 h-1.5 rounded-full bg-current" /> {pill.text}
                                 </span>
                               </td>
-                              <td className={`px-5 py-3 font-medium ${t.text}`}>{isNonWorking || record.is_absent ? "—" : `${record.hours}h ${record.minutes}m`}</td>
-                              <td className={`px-5 py-3 ${t.muted}`}>{isNonWorking || record.is_absent ? "—" : `${record.total_breaks_taken || 0} (${record.total_break_duration_minutes || 0}m)`}</td>
-                              <td className={`px-5 py-3 ${record.late_by_minutes ? "text-amber-500 font-semibold" : t.muted}`}>{isNonWorking || record.is_absent ? "—" : record.late_by_minutes ? `${record.late_by_minutes}m` : "-"}</td>
+                              <td className={`px-5 py-3 font-medium ${t.text}`}>{isNonWorking || notYet || record.is_absent ? "—" : `${record.hours}h ${record.minutes}m`}</td>
+                              <td className={`px-5 py-3 ${t.muted}`}>{isNonWorking || notYet || record.is_absent ? "—" : `${record.total_breaks_taken || 0} (${record.total_break_duration_minutes || 0}m)`}</td>
+                              <td className={`px-5 py-3 ${record.late_by_minutes ? "text-amber-500 font-semibold" : t.muted}`}>{isNonWorking || notYet || record.is_absent ? "—" : record.late_by_minutes ? `${record.late_by_minutes}m` : "-"}</td>
                               <td className="px-5 py-3">
-                                {isNonWorking || record.is_absent ? "—" : record.overtime_minutes > 0 ? (
-                                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+                                {isNonWorking || notYet || record.is_absent ? "—" : record.overtime_minutes > 0 ? (
+                                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${tint.info}`}>
                                     {Math.floor(record.overtime_minutes / 60)}h {record.overtime_minutes % 60}m
                                   </span>
                                 ) : <span className={t.faint}>-</span>}
                               </td>
                               <td className="px-5 py-3 text-center">
-                                {!isNonWorking && (
+                                {!isNonWorking && !record.is_future && (
                                   <button onClick={() => {
                                     const dateStr = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${String(record.date).padStart(2, "0")}`;
                                     setCorrectionRecord({ ...record, attendance_date: dateStr });
@@ -1134,7 +1159,7 @@ const HRMyAttendance = () => {
                   </table>
                 </div>
               </section>
-
+              </div>
             </div>
           </div>
         </main>

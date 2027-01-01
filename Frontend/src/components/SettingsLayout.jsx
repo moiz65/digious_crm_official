@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import { DashboardHeader } from "./DashboardComponents";
+import { tokens, useTheme } from "../utils/theme";
 
 const PAGES = {
   "company": [
@@ -45,15 +46,28 @@ const PAGES = {
   ],
 };
 
+// Matches Tailwind's lg breakpoint; below it the Sidebar is a drawer.
+const MOBILE_QUERY = "(max-width: 1023.98px)";
+
 export default function SettingsLayout({ activeTab, children }) {
-  // Sidebar is a drawer below lg, so start closed there
+  const { theme } = useTheme();
+  const t = tokens[theme];
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
-    () => window.innerWidth < 1024,
+    () => window.matchMedia(MOBILE_QUERY).matches,
   );
-  const [title, subtitle] = PAGES[activeTab];
+  // An unknown tab should not crash the page.
+  const [title, subtitle] = PAGES[activeTab] ?? ["Settings", ""];
+
+  // Keep the Sidebar state right when the window is resized or a tablet is rotated.
+  useEffect(() => {
+    const query = window.matchMedia(MOBILE_QUERY);
+    const sync = (event) => setIsSidebarCollapsed(event.matches);
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
 
   return (
-    <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className={`flex h-[100dvh] overflow-hidden ${t.page}`}>
       <Sidebar
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
@@ -61,12 +75,12 @@ export default function SettingsLayout({ activeTab, children }) {
         setActiveItem={() => {}}
       />
 
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Room for the Sidebar's fixed mobile menu button */}
-        <div className="lg:hidden h-16 shrink-0 bg-white" />
+        <div className={`h-16 shrink-0 lg:hidden ${t.topbar}`} />
         <DashboardHeader title={title} subtitle={subtitle} />
-        <main className="flex-1 overflow-y-auto px-4 py-10 md:px-8">
-          <div className="w-full">{children}</div>
+        <main className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-6 md:px-8 lg:py-8">
+          <div className="w-full min-w-0">{children}</div>
         </main>
       </div>
     </div>

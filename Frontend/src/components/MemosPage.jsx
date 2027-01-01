@@ -300,7 +300,7 @@ const MemosPage = () => {
   const { theme, isDark } = useTheme();
   const T = { ...tokens[theme], ...pageExt[theme] };
 
-  const [view, setView] = useState('list');       // list | detail | create | edit
+  const [view, setView] = useState('list'); // list | detail | create | edit
   const [memos, setMemos] = useState([]);
   const [selectedMemo, setSelectedMemo] = useState(null);
   const [editMemo, setEditMemo] = useState(null);

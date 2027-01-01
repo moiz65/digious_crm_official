@@ -7,7 +7,6 @@ import Sidebar from '../../components/Sidebar';
 import { useTheme } from '../../utils/theme';
 import { DashboardHeader } from '../../components/DashboardComponents';
 import toast from 'react-hot-toast';
-import PageLayout from '../../components/PageLayout';
 
 const HEADINGS = [
   ['Employee', 'text-left'],
@@ -95,6 +94,7 @@ const AdminSalesPerformance = () => {
         activeItem={activeItem}
         setActiveItem={setActiveItem}
       />
+
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header — same DashboardHeader used in SuperAdminDashboard */}
         <DashboardHeader
@@ -102,7 +102,7 @@ const AdminSalesPerformance = () => {
           subtitle="Track quarterly performance and tier changes"
         />
 
-        {/* Slim toolbar: refresh + quarter selector */}
+        {/* Slim toolbar: quarter selector + refresh */}
         <div className="flex flex-wrap items-center justify-end gap-2 border-b border-slate-200 bg-white px-4 py-2.5 pl-14 [.dark_&]:border-white/[0.08] [.dark_&]:bg-[#11151D] lg:px-6 lg:pl-6">
           <button
             onClick={() => selectedQuarter && fetchPerformance(selectedQuarter, { silent: true })}
