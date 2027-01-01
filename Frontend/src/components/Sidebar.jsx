@@ -11,12 +11,14 @@ import {
   LogOut,
   ChevronDown,
   ChevronRight,
+  ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   Menu,
   Sun,
   Moon,
   X,
+  Bell,
   BarChart3,
   Briefcase,
   ClipboardList,
@@ -31,7 +33,7 @@ import {
   Calendar,
   Trophy,
   Receipt,
-  Bell,
+  Shield,
   Clock,
   Coffee,
   Fingerprint,
@@ -128,6 +130,10 @@ const Sidebar = ({
     { id: 'announcements', group: 'Business', icon: Megaphone, label: 'Announcements', path: '/announcements' },
 
     // Business
+    // Announcements
+    { id: 'announcements', group: 'Business', label: 'Announcements', icon: Megaphone, path: '/announcements' },
+
+    // Operations
     {
       id: 'operations',
       group: 'Business',
@@ -421,6 +427,7 @@ const Sidebar = ({
               <div className="flex h-8 w-8 items-center justify-center">
                 <NotificationBell />
               </div>
+              <NotificationBell />
             </>
           )}
         </div>

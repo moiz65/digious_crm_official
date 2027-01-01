@@ -400,7 +400,7 @@ const InvoiceManagement = () => {
 
   useEffect(() => { fetchInvoices(); fetchClients(); }, [fetchInvoices, fetchClients]);
 
-  /* ── Company branding (from settings, with fallback to defaults) ──────── */
+  /* ── Company branding fetch ───────────────────────────────────────────── */
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -1053,10 +1053,19 @@ const InvoiceDetailModal = ({
 
           <div className="bw-footer">
             <div className="thanks">Thank you for your business!</div>
-            <div className="line1">For queries, contact {companyDetails.email} | {companyDetails.phone}</div>
-            <div className="line1">Address: {companyDetails.address}</div>
-            <div className="line2">Please quote invoice #{invoice.invoice_number} in your payment reference.</div>
-            <div>© {new Date().getFullYear()} All rights reserved. <a href={`https://${companyDetails.website}`}>{companyDetails.name}</a></div>
+            <div className="line1">
+              For queries, contact {companyDetails.email} | {companyDetails.phone}
+            </div>
+            <div className="line1">
+              Address: {companyDetails.address}
+            </div>
+            <div className="line2">
+              Please quote invoice #{invoice.invoice_number} in your payment reference.
+            </div>
+            <div>
+              © {new Date().getFullYear()} All rights reserved.{" "}
+              <a href={`https://${companyDetails.website}`}>{companyDetails.name}</a>
+            </div>
           </div>
         </div>
       </div>
@@ -1087,8 +1096,12 @@ const InvoiceDetailModal = ({
           <div className="a-line flex flex-col justify-between gap-6 border-b pb-6 md:flex-row md:items-start">
             {/* white plate keeps a dark-on-transparent logo legible in dark mode */}
             <div className="self-start rounded-xl bg-white p-2">
-              <img src={companyDetails.pdf_logo || companyDetails.logo} alt={companyDetails.name}
-                className="h-20 w-[200px] object-contain" onError={(e) => { e.target.style.display = "none"; }} />
+              <img
+                src={companyDetails.pdf_logo || companyDetails.logo}
+                alt={companyDetails.name}
+                className="h-20 w-[200px] object-contain"
+                onError={(e) => { e.target.style.display = "none"; }}
+              />
             </div>
             <div className="md:text-right">
               <div className="a-accent text-4xl font-black tracking-tight">INVOICE</div>

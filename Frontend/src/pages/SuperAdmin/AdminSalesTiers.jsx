@@ -42,7 +42,6 @@ const fmtCompact = (v) => new Intl.NumberFormat("en-US", { notation: "compact", 
 const fmtRs = (v) => `Rs ${fmtNum(v)}`;
 const fmtUsd = (v) => `$${fmtNum(v)}`;
 
-// Prefer the backend's message over axios' generic "Request failed with status code 400"
 const errMsg = (err, fallback) =>
   err?.response?.data?.message || err?.response?.data?.error || err?.data?.message || err?.message || fallback;
 
@@ -371,7 +370,7 @@ const AdminSalesTiers = () => {
   const [sortBy, setSortBy] = useState("level");
   const [statusFilter, setStatusFilter] = useState("all");
   const [view, setView] = useState("cards");
-  const [modal, setModal] = useState(null); // null = closed, { tier, trigger }
+  const [modal, setModal] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
   const mountedRef = useRef(true);
@@ -391,7 +390,7 @@ const AdminSalesTiers = () => {
     setRefreshing(true);
     try {
       const [tiersRes, empRes] = await Promise.allSettled([tierService.getAll(true), salesEmployeeService.getAll()]);
-      if (stale()) return; // a newer request has started; drop this response
+      if (stale()) return;
 
       if (tiersRes.status === "fulfilled") {
         setTiers(Array.isArray(tiersRes.value?.data) ? tiersRes.value.data : []);
@@ -462,7 +461,7 @@ const AdminSalesTiers = () => {
 
   const toggleActive = async (tier) => {
     if (actionLock.current) return;
-    actionLock.current = true; // taken before the confirm, so a double click can't open two
+    actionLock.current = true;
     try {
       const next = !isActive(tier);
       const count = employeeCount(tier.id);
@@ -522,7 +521,6 @@ const AdminSalesTiers = () => {
       <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} activeItem={activeItem} setActiveItem={setActiveItem} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Header — same DashboardHeader used in SuperAdminDashboard */}
         <DashboardHeader
           title="Sales Tiers"
           subtitle="Manage salary, targets and commission for your sales team"
@@ -808,7 +806,6 @@ const FieldError = ({ T, id, message }) =>
     </p>
   ) : null;
 
-// Stop the mouse wheel from silently changing a focused number field
 const blurOnWheel = (e) => e.currentTarget.blur();
 
 const TierModal = ({ T, tier, trigger, tiers, onClose, onSaved }) => {
@@ -856,7 +853,6 @@ const TierModal = ({ T, tier, trigger, tiers, onClose, onSaved }) => {
     try {
       ok = await confirmDialog("Discard your changes?");
     } finally {
-      // released a tick later, so the Escape that dismissed the confirm doesn't reopen it
       setTimeout(() => {
         confirmingRef.current = false;
       }, 0);

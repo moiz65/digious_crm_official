@@ -7,13 +7,8 @@ import { MessageCircle, X, Minus, Sun, Moon } from 'lucide-react';
 import { useTheme, tokens } from '../utils/theme';
 
 const ChatDashboard = () => {
-    const {
-        currentChat,
-        selectChat,
-        unreadCount,
-        clearCurrentChat,
-        conversations,
-    } = useChat();
+    const [conversations, setConversations] = useState([]);
+    const { currentChat, selectChat, unreadCount, clearCurrentChat } = useChat();
     const { theme, isDark, toggle } = useTheme();
     const t = tokens[theme];
     const [isOpen, setIsOpen] = useState(false);

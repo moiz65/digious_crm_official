@@ -45,8 +45,6 @@ const errMsg = (err, fallback) =>
 const pad = (n) => String(n).padStart(2, "0");
 const toYmd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-// "2026-04-01" stays as is. A full timestamp is converted to the LOCAL calendar day,
-// because split("T") on "2026-03-31T19:00:00.000Z" (1 April in Pakistan) gives 31 March.
 const dateKey = (value) => {
   if (!value) return "";
   const s = String(value);
@@ -367,9 +365,9 @@ const AdminSalesQuarters = () => {
   const [statusFilter, setStatusFilter] = useState("all");
   const [yearFilter, setYearFilter] = useState("all");
 
-  const [form, setForm] = useState(null); // null = closed, { quarter, trigger }
-  const [report, setReport] = useState(null); // null = closed, { data, quarter, mode, trigger }
-  const [busy, setBusy] = useState(null); // null or { type, id }
+  const [form, setForm] = useState(null);
+  const [report, setReport] = useState(null);
+  const [busy, setBusy] = useState(null);
 
   const mountedRef = useRef(true);
   const requestRef = useRef(0);
@@ -429,7 +427,6 @@ const AdminSalesQuarters = () => {
       .sort((a, b) => dateKey(b.start_date).localeCompare(dateKey(a.start_date)));
   }, [quarters, query, statusFilter, yearFilter]);
 
-  // One action at a time. The lock is taken before any dialog or request, so double clicks do nothing.
   const runAction = async (type, quarter, fn) => {
     if (actionLock.current) return;
     actionLock.current = true;
@@ -473,7 +470,6 @@ const AdminSalesQuarters = () => {
       } catch (err) {
         toast.error(errMsg(err, "Evaluation failed. Check the quarter's status before trying again."));
       }
-      // Also after a failure: a timed-out request may still have finished on the server
       await fetchQuarters();
     });
   };
@@ -510,7 +506,6 @@ const AdminSalesQuarters = () => {
       <Sidebar isCollapsed={isSidebarCollapsed} setIsCollapsed={setIsSidebarCollapsed} activeItem={activeItem} setActiveItem={setActiveItem} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Header — same DashboardHeader used in SuperAdminDashboard */}
         <DashboardHeader
           title="Sales Quarters"
           subtitle="Manage evaluation periods, preview results and run tier reviews"
@@ -663,7 +658,6 @@ const QuarterModal = ({ T, quarter, trigger, quarters, onClose, onSaved }) => {
         next.quarter_name = `Q${Math.ceil(Number(value.split("-")[1]) / 3)}`;
         next.year = value.split("-")[0];
       }
-      // Follow the end date, unless the user picked their own evaluation date
       if (key === "end_date" && value && (!prev.evaluation_date || (prev.end_date && prev.evaluation_date === nextDay(prev.end_date)))) {
         next.evaluation_date = nextDay(value);
       }

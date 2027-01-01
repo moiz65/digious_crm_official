@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { endpoints, getAuthHeaders, getCurrentEmployeeId } from '../config/api';
 import PagePreloader from './PagePreloader';
-import { DashboardHeader } from './DashboardComponents'; // ⚠ PATH — fix if needed
+import { DashboardHeader } from './DashboardComponents';
 import { useTheme, tokens } from '../utils/theme';
 import {
   FileText, Plus, Search, Edit3, Trash2, X, Users, Building,

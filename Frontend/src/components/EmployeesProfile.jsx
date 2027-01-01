@@ -40,6 +40,7 @@ import { endpoints } from "../config/api";
 import { useTheme, tokens } from "../utils/theme";
 import Employee_onboarding_compo from "../components/Employee_onboarding_compo";
 import { DashboardHeader } from "../components/DashboardComponents";
+import { useOrgNames } from "../hooks/useOrgNames";
 
 /* ------------------------------------------------------------------ */
 /* Constants & helpers                                                 */
@@ -94,6 +95,7 @@ const fetchJson = async (url, opts) => {
   return data ?? {};
 };
 
+// Utility function to format sales amounts (thousands/millions)
 const formatSalesAmount = (val) => {
   if (!val || val === 0) return "$0";
   if (val >= 1000000)
@@ -1450,6 +1452,7 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
         headers: authHeaders(),
         body: JSON.stringify(payload),
       });
+
       if (data.success) {
         toast.success("Employee details updated");
         onSaved();
@@ -1471,6 +1474,42 @@ const EditEmployeeModal = ({ T, employee, onClose, onSaved }) => {
     { id: "resources", label: "Resources" },
     ...(isSales ? [{ id: "salesTarget", label: "Sales Target" }] : []),
   ];
+
+  // ═══════════════════════════════════════════════════════════
+  // CONSTANTS
+  // ═══════════════════════════════════════════════════════════
+  const departments = useOrgNames('departments', [
+    "HR",
+    "Sales",
+    "Supporting Staff",
+    "Production",
+    "Digital Marketing",
+    "Operations",
+  ]);
+
+  const designations = useOrgNames('designations', [
+    "Internee",
+    "Operations Manager",
+    "Sr. Sales Executive",
+    "HR Intern",
+    "HR Manager",
+    "Sales Executive",
+    "Business Unit Head",
+    "Bidder",
+    "Team Lead Sales",
+    "Team Lead Development",
+    "Production Manager",
+    "Sr. Graphics Designer",
+    "Jr. Graphics Designer",
+    "Animation Artist",
+    "SEO Executive",
+    "SEO Speacialist",
+    "Social Media Marketer",
+    "Office Boy",
+    "Support Staff",
+    "Sr. Developer",
+    "Jr.Developer",
+  ]);
 
   const activeTarget = targetMode === "tier" ? employeeTier?.monthly_target_usd || 0 : num(salesTarget.monthly_target);
   const achieved = num(employee.achieved);

@@ -29,22 +29,20 @@ import {
   Moon,
 } from "lucide-react";
 import {
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  DefaultTooltipContent,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
+  AreaChart, Area, BarChart, Bar, LineChart, Line,
+  XAxis, YAxis, CartesianGrid, Tooltip, DefaultTooltipContent,
+  ResponsiveContainer, PieChart, Pie, Cell,
 } from "recharts";
+
+/* ------------------------------------------------------------------ */
+/* helpers                                                            */
+/* ------------------------------------------------------------------ */
+
+const getPakistanDate = () => {
+  const now = new Date();
+  const pk = now.toLocaleString("en-US", { timeZone: "Asia/Karachi" });
+  return new Date(pk);
+};
 
 /* ------------------------------------------------------------------ */
 /* helpers                                                            */
@@ -260,7 +258,17 @@ const EmployeeAttendanceDashboard = () => {
     annual: { used: 0, total: 12 },
   });
 
-  const getEmployeeId = () => employeeId;
+  const getEmployeeId = () => {
+    const id = employeeId;
+    console.log("[INFO] Getting employee ID:", {
+      user,
+      employeeId: user?.employeeId,
+      employee_id: user?.employee_id,
+      id: user?.id,
+      resolved: id,
+    });
+    return id;
+  };
 
   const authHeaders = () => ({
     Authorization: `Bearer ${localStorage.getItem("token")}`,
@@ -382,12 +390,9 @@ const EmployeeAttendanceDashboard = () => {
 
   const fetchTodayAttendance = async (showLoading = true) => {
     try {
+      const employeeId = getEmployeeId();
+      if (!employeeId) { if (showLoading) setLoading(false); return; }
       if (showLoading) setLoading(true);
-      const id = getEmployeeId();
-      if (!id) {
-        if (showLoading) setLoading(false);
-        return;
-      }
 
       const response = await fetch(endpoints.attendance.today(id), {
         headers: authHeaders(),
@@ -854,10 +859,7 @@ const EmployeeAttendanceDashboard = () => {
   const chartData =
     chartView === "monthly" ? getMonthlyChartData() : getWeeklyData();
 
-  const tzTime = currentTime.toLocaleTimeString("en-US", {
-    hourCycle: "h23",
-    timeZone: "Asia/Karachi",
-  });
+  const tzTime = currentTime.toLocaleTimeString("en-US", { hour12: false });
   const tzDate = currentTime.toLocaleDateString("en-US", {
     timeZone: "Asia/Karachi",
     weekday: "long",
@@ -896,7 +898,7 @@ const EmployeeAttendanceDashboard = () => {
   const renderProductivityTooltip = (props) => (
     <DefaultTooltipContent
       {...props}
-      payload={(props.payload || []).map((entry) => ({
+      payload={props.payload?.map((entry) => ({
         ...entry,
         color:
           productivitySeries.find((series) => series.key === entry.dataKey)?.color ||
@@ -921,10 +923,7 @@ const EmployeeAttendanceDashboard = () => {
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* phone top bar */}
-        <div
-          className={`flex h-14 shrink-0 items-center justify-between border-b pl-16 pr-4 md:hidden ${t.topbar}`}
-        >
+        <div className={`flex h-14 shrink-0 items-center justify-between border-b pl-16 pr-4 md:hidden ${t.topbar}`}>
           <span className={`text-sm font-semibold ${t.title}`}>My Dashboard</span>
           <button
             onClick={toggle}
@@ -945,7 +944,6 @@ const EmployeeAttendanceDashboard = () => {
 
         <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
           <div className="mx-auto space-y-4 sm:space-y-6">
-            {/* pending checkout banner */}
             {pendingCheckout && isOverlapWindow && (
               <div
                 className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${t.banner}`}
@@ -968,7 +966,6 @@ const EmployeeAttendanceDashboard = () => {
               />
 
               <div className="relative grid items-center gap-8 sm:gap-10 lg:grid-cols-[1.3fr_1fr]">
-                {/* left: clock + actions */}
                 <div>
                   <div
                     className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${h.pill}`}
@@ -984,9 +981,7 @@ const EmployeeAttendanceDashboard = () => {
                     />
                     {getStatusText()}
                     {attendanceData?.check_in_time && (
-                      <span className={h.pillSub}>
-                        · in at {attendanceData.check_in_time}
-                      </span>
+                      <span className={h.pillSub}>· in at {attendanceData.check_in_time}</span>
                     )}
                   </div>
 
@@ -1028,7 +1023,6 @@ const EmployeeAttendanceDashboard = () => {
                   )}
                 </div>
 
-                {/* right: shift ring */}
                 <div className="flex items-center justify-center gap-6 lg:justify-end">
                   <Ring
                     size={isSmall ? 160 : 190}
@@ -1138,12 +1132,6 @@ const EmployeeAttendanceDashboard = () => {
                 >
                   Break control
                 </SectionTitle>
-
-                {hasBreakActive && (
-                  <p className={`mb-3 rounded-xl border px-3 py-2 text-xs font-medium ${t.banner}`}>
-                    End your {activeBreaks[0].break_type} break before starting another one.
-                  </p>
-                )}
 
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
                   {BREAK_TYPES.map((bt) => {
@@ -1266,8 +1254,7 @@ const EmployeeAttendanceDashboard = () => {
                             : 10;
                       const maxSeconds = maxDuration * 60;
 
-                      const priorDinner =
-                        attendanceData?.dinner_break_duration_minutes || 0;
+                      const priorDinner = attendanceData?.dinner_break_duration_minutes || 0;
                       const effectiveElapsed =
                         b.break_type === "Dinner"
                           ? priorDinner * 60 + elapsed
@@ -1548,22 +1535,22 @@ const EmployeeAttendanceDashboard = () => {
               </Card>
             </section>
 
-            {/* ============ PRODUCTIVITY ============ */}
-            <div className="mt-8 space-y-6">
-              <Card t={t} className="min-w-0 overflow-hidden p-4 sm:p-6">
+            {/* ============ DAILY PRODUCTIVITY ============ */}
+            <div className="space-y-6 mt-8">
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-slate-50 p-6 shadow-xl">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h3 className={`text-lg ${t.title}`}>
+                    <h3 className="text-lg font-bold text-slate-900">
                       Daily Productivity
                     </h3>
-                    <p className={`mt-1 text-sm ${t.muted}`}>
+                    <p className="mt-1 text-sm text-slate-500">
                       Compare working, productive, and unproductive time by day
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
                     <label
                       htmlFor="productivity-month"
-                      className={`text-sm font-medium ${t.text}`}
+                      className="text-sm font-medium text-slate-600"
                     >
                       Month
                     </label>
@@ -1577,14 +1564,10 @@ const EmployeeAttendanceDashboard = () => {
                           setProductivityMonth(event.target.value);
                         }
                       }}
-                      className={`rounded-xl border px-3 py-2 text-sm shadow-sm outline-none transition focus:ring-4 ${
-                        isDark
-                          ? "border-white/10 bg-white/[0.04] text-slate-100 focus:border-sky-400 focus:ring-sky-400/25"
-                          : "border-[#D6E3F1] bg-white text-[#10243C] focus:border-[#1670C9] focus:ring-[#1670C9]/20"
-                      }`}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
                     />
                     <div
-                      className={`inline-flex gap-1 rounded-xl ${t.seg}`}
+                      className="inline-flex gap-1 rounded-xl bg-slate-100 p-1"
                       role="group"
                       aria-label="Daily productivity chart type"
                     >
@@ -1595,7 +1578,9 @@ const EmployeeAttendanceDashboard = () => {
                           aria-pressed={productivityChartType === type}
                           onClick={() => setProductivityChartType(type)}
                           className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
-                            productivityChartType === type ? t.segOn : t.segOff
+                            productivityChartType === type
+                              ? "bg-white text-blue-700 shadow-sm"
+                              : "text-slate-500 hover:bg-white/70 hover:text-slate-800"
                           }`}
                         >
                           {type === "bar" ? "Bar" : "Line"}
@@ -1605,15 +1590,15 @@ const EmployeeAttendanceDashboard = () => {
                   </div>
                 </div>
                 {productivityError ? (
-                  <p role="alert" className={`py-12 text-center text-sm ${t.tones.rose}`}>
+                  <p role="alert" className="py-12 text-center text-sm text-red-600">
                     {productivityError}
                   </p>
                 ) : isProductivityLoading ? (
-                  <p role="status" className={`py-12 text-center text-sm ${t.muted}`}>
+                  <p role="status" className="py-12 text-center text-sm text-gray-500">
                     Loading productivity analytics...
                   </p>
                 ) : productivityChartData.length === 0 ? (
-                  <p className={`py-12 text-center text-sm ${t.muted}`}>
+                  <p className="py-12 text-center text-sm text-gray-500">
                     No productivity data for this month.
                   </p>
                 ) : (
@@ -1626,39 +1611,21 @@ const EmployeeAttendanceDashboard = () => {
                         barGap={3}
                       >
                         <defs>
-                          <linearGradient
-                            id="working-hours-gradient"
-                            x1="0"
-                            y1="0"
-                            x2="0"
-                            y2="1"
-                          >
+                          <linearGradient id="working-hours-gradient" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stopColor="#60a5fa" />
                             <stop offset="100%" stopColor="#2563eb" />
                           </linearGradient>
-                          <linearGradient
-                            id="productive-time-gradient"
-                            x1="0"
-                            y1="0"
-                            x2="0"
-                            y2="1"
-                          >
+                          <linearGradient id="productive-time-gradient" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stopColor="#4ade80" />
                             <stop offset="100%" stopColor="#16a34a" />
                           </linearGradient>
-                          <linearGradient
-                            id="unproductive-time-gradient"
-                            x1="0"
-                            y1="0"
-                            x2="0"
-                            y2="1"
-                          >
+                          <linearGradient id="unproductive-time-gradient" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stopColor="#fb7185" />
                             <stop offset="100%" stopColor="#e11d48" />
                           </linearGradient>
                         </defs>
                         <CartesianGrid
-                          stroke={c.grid}
+                          stroke="#e2e8f0"
                           strokeDasharray="4 4"
                           vertical={false}
                         />
@@ -1666,24 +1633,27 @@ const EmployeeAttendanceDashboard = () => {
                           dataKey="date"
                           axisLine={false}
                           tickLine={false}
-                          tick={{ fill: c.axis, fontSize: 12 }}
+                          tick={{ fill: "#64748b", fontSize: 12 }}
                           minTickGap={16}
                         />
                         <YAxis
-                          tickFormatter={(value) =>
-                            formatTimeDisplay(Math.round(value))
-                          }
+                          tickFormatter={(value) => formatTimeDisplay(Math.round(value))}
                           axisLine={false}
                           tickLine={false}
-                          tick={{ fill: c.axis, fontSize: 12 }}
+                          tick={{ fill: "#64748b", fontSize: 12 }}
                           width={58}
                         />
                         <Tooltip
-                          cursor={{ fill: c.cursor, fillOpacity: 0.5 }}
+                          cursor={{ fill: "#e2e8f0", fillOpacity: 0.35 }}
                           formatter={formatProductivityTooltip}
                           content={renderProductivityTooltip}
-                          contentStyle={tipStyle}
-                          labelStyle={{ color: c.tipText, fontWeight: 700 }}
+                          contentStyle={{
+                            border: "1px solid #e2e8f0",
+                            borderRadius: 12,
+                            boxShadow: "0 12px 30px rgba(15, 23, 42, 0.12)",
+                            backgroundColor: "rgba(255, 255, 255, 0.96)",
+                          }}
+                          labelStyle={{ color: "#0f172a", fontWeight: 700 }}
                           itemStyle={{ fontSize: 12 }}
                         />
                         <Bar
@@ -1704,9 +1674,7 @@ const EmployeeAttendanceDashboard = () => {
                         />
                         <Bar
                           dataKey="unproductiveMinutes"
-                          hide={hiddenProductivitySeries.includes(
-                            "unproductiveMinutes",
-                          )}
+                          hide={hiddenProductivitySeries.includes("unproductiveMinutes")}
                           fill="url(#unproductive-time-gradient)"
                           name="Unproductive"
                           radius={[6, 6, 1, 1]}
@@ -1719,7 +1687,7 @@ const EmployeeAttendanceDashboard = () => {
                         margin={{ top: 12, right: 16, left: 8, bottom: 8 }}
                       >
                         <CartesianGrid
-                          stroke={c.grid}
+                          stroke="#e2e8f0"
                           strokeDasharray="4 4"
                           vertical={false}
                         />
@@ -1727,24 +1695,27 @@ const EmployeeAttendanceDashboard = () => {
                           dataKey="date"
                           axisLine={false}
                           tickLine={false}
-                          tick={{ fill: c.axis, fontSize: 12 }}
+                          tick={{ fill: "#64748b", fontSize: 12 }}
                           minTickGap={16}
                         />
                         <YAxis
-                          tickFormatter={(value) =>
-                            formatTimeDisplay(Math.round(value))
-                          }
+                          tickFormatter={(value) => formatTimeDisplay(Math.round(value))}
                           axisLine={false}
                           tickLine={false}
-                          tick={{ fill: c.axis, fontSize: 12 }}
+                          tick={{ fill: "#64748b", fontSize: 12 }}
                           width={58}
                         />
                         <Tooltip
                           cursor={{ stroke: "#94a3b8", strokeDasharray: "4 4" }}
                           formatter={formatProductivityTooltip}
                           content={renderProductivityTooltip}
-                          contentStyle={tipStyle}
-                          labelStyle={{ color: c.tipText, fontWeight: 700 }}
+                          contentStyle={{
+                            border: "1px solid #e2e8f0",
+                            borderRadius: 12,
+                            boxShadow: "0 12px 30px rgba(15, 23, 42, 0.12)",
+                            backgroundColor: "rgba(255, 255, 255, 0.96)",
+                          }}
+                          labelStyle={{ color: "#0f172a", fontWeight: 700 }}
                           itemStyle={{ fontSize: 12 }}
                         />
                         <Line
@@ -1755,7 +1726,7 @@ const EmployeeAttendanceDashboard = () => {
                           strokeWidth={3}
                           name="Working Hours"
                           dot={{ r: 2, fill: "#3b82f6", strokeWidth: 0 }}
-                          activeDot={{ r: 6, stroke: c.tipBg, strokeWidth: 2 }}
+                          activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }}
                         />
                         <Line
                           type="monotone"
@@ -1765,90 +1736,79 @@ const EmployeeAttendanceDashboard = () => {
                           strokeWidth={3}
                           name="Productive"
                           dot={{ r: 2, fill: "#22c55e", strokeWidth: 0 }}
-                          activeDot={{ r: 6, stroke: c.tipBg, strokeWidth: 2 }}
+                          activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }}
                         />
                         <Line
                           type="monotone"
                           dataKey="unproductiveMinutes"
-                          hide={hiddenProductivitySeries.includes(
-                            "unproductiveMinutes",
-                          )}
+                          hide={hiddenProductivitySeries.includes("unproductiveMinutes")}
                           stroke="#ef4444"
                           strokeWidth={3}
                           name="Unproductive"
                           dot={{ r: 2, fill: "#ef4444", strokeWidth: 0 }}
-                          activeDot={{ r: 6, stroke: c.tipBg, strokeWidth: 2 }}
+                          activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }}
                         />
                       </LineChart>
                     )}
                   </ResponsiveContainer>
                 )}
-                {!productivityError &&
-                  !isProductivityLoading &&
-                  productivityChartData.length > 0 && (
-                    <div
-                      className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-3"
-                      role="group"
-                      aria-label="Daily productivity series"
-                    >
-                      {productivitySeries.map(({ key, label, color }) => {
-                        const visible = !hiddenProductivitySeries.includes(key);
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            aria-pressed={visible}
-                            onClick={() =>
-                              setHiddenProductivitySeries((hidden) =>
-                                hidden.includes(key)
-                                  ? hidden.filter((item) => item !== key)
-                                  : [...hidden, key],
-                              )
-                            }
-                            className={`inline-flex items-center gap-2 rounded text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
-                              visible ? "" : "opacity-50 line-through"
-                            }`}
-                            style={{ color }}
-                          >
-                            <span
-                              className="h-2 w-2 rounded-full bg-current"
-                              aria-hidden="true"
-                            />
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                <div className="mt-5 grid gap-3 pt-1 sm:grid-cols-3">
-                  <div className={`rounded-xl border p-4 ${isDark ? "border-sky-400/20 bg-sky-400/10" : "border-blue-100 bg-blue-50/70"}`}>
-                    <p className={`text-xs font-bold uppercase tracking-wide ${t.tones.blue}`}>
+                {!productivityError && !isProductivityLoading && productivityChartData.length > 0 && (
+                  <div
+                    className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-3"
+                    role="group"
+                    aria-label="Daily productivity series"
+                  >
+                    {productivitySeries.map(({ key, label, color }) => {
+                      const visible = !hiddenProductivitySeries.includes(key);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={visible}
+                          onClick={() => setHiddenProductivitySeries((hidden) =>
+                            hidden.includes(key)
+                              ? hidden.filter((item) => item !== key)
+                              : [...hidden, key]
+                          )}
+                          className={`inline-flex items-center gap-2 rounded text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${visible ? "" : "opacity-50 line-through"}`}
+                          style={{ color }}
+                        >
+                          <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="mt-5 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-3">
+                  <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
                       Working Hours
                     </p>
-                    <p className={`mt-2 text-sm font-semibold ${t.title}`}>
+                    <p className="mt-2 text-sm font-semibold text-slate-800">
                       Elapsed time from check-in to check-out
                     </p>
-                    <p className={`mt-1 text-xs ${t.muted}`}>Gross tracked time</p>
+                    <p className="mt-1 text-xs text-slate-500">Gross tracked time</p>
                   </div>
-                  <div className={`rounded-xl border p-4 ${isDark ? "border-emerald-400/20 bg-emerald-400/10" : "border-emerald-100 bg-emerald-50/70"}`}>
-                    <p className={`text-xs font-bold uppercase tracking-wide ${t.tones.emerald}`}>
+                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">
                       Productive Time
                     </p>
-                    <p className={`mt-2 text-sm font-semibold ${t.title}`}>
+                    <p className="mt-2 text-sm font-semibold text-slate-800">
                       Working Hours - Breaks - Idle Time
                     </p>
-                    <p className={`mt-1 text-xs ${t.muted}`}>
+                    <p className="mt-1 text-xs text-slate-500">
                       Productive time cannot be less than zero
                     </p>
                   </div>
-                  <div className={`rounded-xl border p-4 ${isDark ? "border-rose-400/20 bg-rose-400/10" : "border-rose-100 bg-rose-50/70"}`}>
-                    <p className={`text-xs font-bold uppercase tracking-wide ${t.tones.rose}`}>
+                  <div className="rounded-xl border border-rose-100 bg-rose-50/70 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-rose-700">
                       Unproductive Time
                     </p>
-                    <p className={`mt-2 text-sm font-semibold ${t.title}`}>
+                    <p className="mt-2 text-sm font-semibold text-slate-800">
                       Breaks + Idle Time
                     </p>
-                    <p className={`mt-1 text-xs ${t.muted}`}>
+                    <p className="mt-1 text-xs text-slate-500">
                       Total break duration plus desktop idle time
                     </p>
                   </div>

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import { DashboardHeader } from "../components/DashboardComponents";
 import PagePreloader from "../components/PagePreloader";
 import { useTheme, tokens } from "../utils/theme";
@@ -27,6 +26,9 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { useLocation, useNavigate } from "react-router-dom";
+import { endpoints } from "../config/api";
+import BirthdayCard from "./BirthdayCard";
 
 const API = process.env.REACT_APP_API_URL || "http://localhost:5000";
 
@@ -793,6 +795,8 @@ export function SuperAdminDashboard() {
                   </p>
                 </aside>
               </div>
+
+              <BirthdayCard />
             </div>
           </PagePreloader>
         </div>

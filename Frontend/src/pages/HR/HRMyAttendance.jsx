@@ -283,14 +283,10 @@ const HRMyAttendance = () => {
       if (data.success) {
         toast.success("Checked out successfully");
         setIsCheckedIn(false);
-        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.CHECKED_OUT);
         await refreshAfterPunch();
-      } else {
-        console.error("[ERROR] Check-out failed:", data.message);
-        toast.error(data.message || "Check-out failed");
-      }
-    } catch (error) {
-      console.error("Check-out error:", error);
+      } else toast.error(data.message || "Check-out failed");
+    } catch (e) {
+      console.error("Check-out error:", e);
       toast.error("Failed to check out");
     }
   };
@@ -302,12 +298,8 @@ const HRMyAttendance = () => {
         break_type: breakType,
         reason: `${breakType.charAt(0).toUpperCase() + breakType.slice(1)} break`,
       })).json();
-      if (data.success) {
-        emitDesktopMonitorEvent(DESKTOP_MONITOR_EVENTS.BREAK_STARTED);
-        fetchActiveBreaks();
-      } else {
-        toast.error(data.message || "Failed to start break");
-      }
+      if (data.success) fetchActiveBreaks();
+      else toast.error(data.message || "Failed to start break");
     } catch (e) {
       console.error("Start break error:", e);
       toast.error("Failed to start break");

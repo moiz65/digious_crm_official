@@ -22,6 +22,7 @@ import {
   Moon,
   X,
   Megaphone,
+  Bell,
 } from 'lucide-react';
 
 /**
@@ -121,20 +122,8 @@ const EmployeeSidebar = ({
         label: 'Corrections',
         path: '/employee/attendance-corrections',
       },
-      {
-        id: 'applications',
-        group: 'Workspace',
-        icon: FileText,
-        label: 'Applications',
-        path: '/employee/applications',
-      },
-      {
-        id: 'memos',
-        group: 'Workspace',
-        icon: FileText,
-        label: 'Memos',
-        path: '/employee/memos',
-      },
+      { id: 'applications', group: 'Workspace', icon: FileText, label: 'Applications', path: '/employee/applications' },
+      { id: 'memos', group: 'Workspace', icon: FileText, label: 'Memos', path: '/employee/memos' },
       ...(user?.department === 'Sales'
         ? [{ id: 'sales', group: 'Workspace', icon: DollarSign, label: 'Sales', path: '/employee/sales' }]
         : []),
@@ -192,17 +181,19 @@ const EmployeeSidebar = ({
       if (item.path && location.pathname === item.path) setActiveItem(item.id);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, menuItems, setActiveItem]);
+  }, [location.pathname, setActiveItem]);
 
-  // Close the drawer on route change, Escape, or when leaving the mobile breakpoint
+  // Close the drawer on route change
   useEffect(() => {
     setDrawerOpen(false);
   }, [location.pathname]);
 
+  // Close drawer when leaving mobile breakpoint
   useEffect(() => {
     if (!isMobile) setDrawerOpen(false);
   }, [isMobile]);
 
+  // Escape to close drawer
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && setDrawerOpen(false);
     window.addEventListener('keydown', onKey);
@@ -322,7 +313,7 @@ const EmployeeSidebar = ({
             <X className="h-4 w-4" />
           </button>
         )}
-        {isDesktop && (
+        {isDesktop && !inDrawer && (
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
             title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -347,13 +338,9 @@ const EmployeeSidebar = ({
             <>
               <div className="min-w-0 flex-1">
                 <p className={`truncate text-sm font-semibold ${s.name}`}>{displayName}</p>
-                <p className={`truncate text-xs ${s.sub}`}>
-                  {user?.designation || 'Employee'}
-                </p>
+                <p className={`truncate text-xs ${s.sub}`}>{user?.designation || 'Employee'}</p>
               </div>
-              <div className="flex h-8 w-8 items-center justify-center">
-                <NotificationBell />
-              </div>
+              <NotificationBell />
             </>
           )}
         </div>

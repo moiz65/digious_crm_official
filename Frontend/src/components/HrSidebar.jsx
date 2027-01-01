@@ -23,6 +23,7 @@ import {
   X,
   DollarSign,
   Megaphone,
+  Bell,
 } from 'lucide-react';
 
 /**
@@ -141,41 +142,11 @@ const HrSidebar = ({
         },
       ],
     },
-    {
-      id: 'applicationmemos',
-      group: 'Workspace',
-      icon: Calendar,
-      label: 'Applications',
-      path: '/hr/applications-memos',
-    },
-    {
-      id: 'memos',
-      group: 'Workspace',
-      icon: FileText,
-      label: 'Memos',
-      path: '/hr/memos',
-    },
-    {
-      id: 'announcements',
-      group: 'Workspace',
-      icon: Megaphone,
-      label: 'Announcements',
-      path: '/announcements',
-    },
-    {
-      id: 'profile',
-      group: 'Account',
-      icon: User,
-      label: 'My Profile',
-      path: '/employee/hr/profile',
-    },
-    {
-      id: 'payroll',
-      group: 'Account',
-      icon: DollarSign,
-      label: 'My Payroll',
-      path: '/employee/hr/payroll',
-    },
+    { id: 'applicationmemos', group: 'Workspace', icon: Calendar, label: 'Applications', path: '/hr/applications-memos' },
+    { id: 'memos', group: 'Workspace', icon: FileText, label: 'Memos', path: '/hr/memos' },
+    { id: 'announcements', group: 'Workspace', icon: Megaphone, label: 'Announcements', path: '/announcements' },
+    { id: 'profile', group: 'Account', icon: User, label: 'My Profile', path: '/employee/hr/profile' },
+    { id: 'payroll', group: 'Account', icon: DollarSign, label: 'My Payroll', path: '/employee/hr/payroll' },
   ];
 
   const groups = GROUP_ORDER.map((name) => ({
@@ -398,13 +369,15 @@ const HrSidebar = ({
             <>
               <div className="min-w-0 flex-1">
                 <p className={`truncate text-sm font-semibold ${s.name}`}>{displayName}</p>
-                <p className={`truncate text-xs ${s.sub}`}>
-                  {user?.designation || 'HR Manager'}
-                </p>
+                <p className={`truncate text-xs ${s.sub}`}>{user?.designation || 'HR Manager'}</p>
               </div>
-              <div className="flex h-8 w-8 items-center justify-center">
-                <NotificationBell />
-              </div>
+              <button
+                title="Notifications"
+                className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition ${s.ghost}`}
+              >
+                <Bell className="h-4 w-4" />
+                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
+              </button>
             </>
           )}
         </div>

@@ -196,6 +196,37 @@ const SalesEmployeeAssignment = () => {
     }
   };
 
+  const filterTabs = [
+    { key: 'all', label: 'All', count: employees.length },
+    { key: 'assigned', label: 'Assigned', count: assignedCount },
+    { key: 'unassigned', label: 'Unassigned', count: unassignedCount },
+  ];
+
+  const overlays = (
+    <>
+      {assignTargets && (
+        <AssignModal
+          employees={employees.filter((e) => assignTargets.includes(e.employee_id))}
+          tiers={tiers}
+          submitting={submitting}
+          onSubmit={handleAssignSubmit}
+          onClose={() => !submitting && setAssignTargets(null)}
+        />
+      )}
+
+      {removeTarget && (
+        <ConfirmDialog
+          title="Remove from tier?"
+          message={`${removeTarget.employee_name} will no longer have a tier (${removeTarget.tier_name || 'current tier'}) and will move to Unassigned.`}
+          confirmLabel="Remove from tier"
+          submitting={submitting}
+          onConfirm={handleRemoveConfirm}
+          onClose={() => !submitting && setRemoveTarget(null)}
+        />
+      )}
+    </>
+  );
+
   /* ── render ── */
 
   // `dark` scopes dark mode to this page; colorScheme themes native controls.
@@ -250,38 +281,6 @@ const SalesEmployeeAssignment = () => {
       </div>
     );
   }
-
-  const filterTabs = [
-    { key: 'all', label: 'All', count: employees.length },
-    { key: 'assigned', label: 'Assigned', count: assignedCount },
-    { key: 'unassigned', label: 'Unassigned', count: unassignedCount },
-  ];
-
-  const overlays = (
-    <>
-      {assignTargets && (
-        <AssignModal
-          employees={employees.filter((e) => assignTargets.includes(e.employee_id))}
-          tiers={tiers}
-          submitting={submitting}
-          onSubmit={handleAssignSubmit}
-          onClose={() => !submitting && setAssignTargets(null)}
-        />
-      )}
-
-      {removeTarget && (
-        <ConfirmDialog
-          title="Remove from tier?"
-          message={`${removeTarget.employee_name} will no longer have a tier (${removeTarget.tier_name || 'current tier'}) and will move to Unassigned.`}
-          confirmLabel="Remove from tier"
-          submitting={submitting}
-          onConfirm={handleRemoveConfirm}
-          onClose={() => !submitting && setRemoveTarget(null)}
-        />
-      )}
-    </>
-  );
-
   return shell(
     <>
       {/* Slim toolbar: refresh + assign all unassigned */}
@@ -595,9 +594,11 @@ const Stat = ({ label, value, icon: Icon, tone, className = '' }) => (
 
 const IndeterminateCheckbox = ({ checked, indeterminate, onChange, label }) => {
   const ref = useRef(null);
+
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = Boolean(indeterminate);
   }, [indeterminate]);
+
   return (
     <input
       ref={ref}

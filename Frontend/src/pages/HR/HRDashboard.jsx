@@ -3,10 +3,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import BirthdayCard from "../../components/BirthdayCard";
 import HrSidebar from "../../components/HrSidebar";
 import { config, endpoints } from "../../config/api";
-import {
-  DashboardHeader,
-  RoleBasedNav,
-} from "../../components/DashboardComponents";
+import { DashboardHeader, RoleBasedNav } from "../../components/DashboardComponents";
 import { useAuth } from "../../context/AuthContext";
 import {
   Clock,
@@ -44,7 +41,6 @@ const pageExt = {
     soft: "bg-[#F5F9FE]",
     input:
       "bg-white border border-[#CBDAEA] text-[#10243C] outline-none focus:border-[#1670C9] focus:ring-2 focus:ring-[#1670C9]/20",
-    // Stack order: Present, Late, Absent, ML (checked for colour-blind separation)
     series: { present: "#059669", late: "#f59e0b", absent: "#e11d48", ml: "#7c3aed" },
   },
   dark: {
@@ -63,7 +59,6 @@ const SERIES = [
   { key: "ml", label: "ML" },
 ];
 
-// Which series colour each "today" tile uses
 const STAT_SERIES = {
   "Total Present": "present",
   "Total Late": "late",
@@ -73,7 +68,6 @@ const STAT_SERIES = {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-// Minutes since a "HH:MM" start time, shown as "12m" or "1h 5m"
 const getDuration = (startTime) => {
   if (!startTime) return "0m";
   const [hours, minutes] = startTime.split(":").map(Number);
@@ -111,7 +105,6 @@ const HRDashboard = () => {
   const [chartLoading, setChartLoading] = useState(false);
   const [allAttendanceData, setAllAttendanceData] = useState([]);
 
-  // Helper: Get auth headers
   const getAuthHeaders = () => ({
     Authorization: `Bearer ${localStorage.getItem("token")}`,
     "Content-Type": "application/json",
@@ -153,23 +146,17 @@ const HRDashboard = () => {
 
       setAllAttendanceData(allAttendance);
 
-      const todayAttendance = allAttendance.filter(
-        (record) => record.attendance_date === today,
-      );
+      const todayAttendance = allAttendance.filter((record) => {
+        return record.attendance_date === today;
+      });
 
-      const checkedInEmployeeIds = new Set(
-        todayAttendance.map((r) => r.employee_id),
-      );
+      const checkedInEmployeeIds = new Set(todayAttendance.map((r) => r.employee_id));
 
       const totalEmployees = allEmployees.length;
       const dynamicAbsent = totalEmployees - checkedInEmployeeIds.size;
 
-      const presentOntime = todayAttendance.filter(
-        (r) => r.status === "Present",
-      ).length;
-      const totalLate = todayAttendance.filter(
-        (r) => r.status === "Late",
-      ).length;
+      const presentOntime = todayAttendance.filter((r) => r.status === "Present").length;
+      const totalLate = todayAttendance.filter((r) => r.status === "Late").length;
       const totalML = todayAttendance.filter((r) => r.status === "ML").length;
 
       const avgAttendance =
@@ -224,9 +211,7 @@ const HRDashboard = () => {
         { headers },
       );
       const employeesData = await employeesRes.json();
-      const activeEmployees = (employeesData.data || []).filter(
-        (e) => e.status === "Active",
-      );
+      const activeEmployees = (employeesData.data || []).filter((e) => e.status === "Active");
 
       const employeeMap = new Map();
       activeEmployees.forEach((emp) => {
@@ -241,11 +226,7 @@ const HRDashboard = () => {
           );
           const breakData = await breakRes.json();
 
-          if (
-            breakData.success &&
-            breakData.data &&
-            breakData.data.length > 0
-          ) {
+          if (breakData.success && breakData.data && breakData.data.length > 0) {
             return breakData.data.map((breakItem) => ({
               id: breakItem.id,
               employee_id: employee.id,
@@ -293,6 +274,7 @@ const HRDashboard = () => {
       let totalEmployeesCount = employees.length;
 
       if (selectedEmployee === "all") {
+        console.log("Fetching all employees attendance...");
         const response = await fetch(`${API_URL}/attendance/all?limit=10000`, {
           method: "GET",
           headers: getAuthHeaders(),
@@ -300,24 +282,26 @@ const HRDashboard = () => {
         const data = await response.json();
         attendanceRecords = data.data || [];
       } else {
+        console.log(`Fetching attendance for employee: ${selectedEmployee}`);
         const response = await fetch(
-          endpoints.attendance.monthly(
-            selectedEmployee,
-            selectedYear,
-            selectedMonth + 1,
-          ),
-          { method: "GET", headers: getAuthHeaders() },
+          endpoints.attendance.monthly(selectedEmployee, selectedYear, selectedMonth + 1),
+          {
+            method: "GET",
+            headers: getAuthHeaders(),
+          },
         );
         const data = await response.json();
-        attendanceRecords = data.success && data.data ? data.data : [];
+
+        if (data.success && data.data) {
+          attendanceRecords = data.data;
+          console.log(`Fetched ${attendanceRecords.length} records for employee ${selectedEmployee}`);
+          console.log("Sample record:", attendanceRecords[0]);
+        } else {
+          attendanceRecords = [];
+        }
       }
 
-      const daysInMonth = new Date(
-        selectedYear,
-        selectedMonth + 1,
-        0,
-      ).getDate();
-
+      const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
       const attendanceMap = new Map();
 
       attendanceRecords.forEach((record) => {
@@ -340,12 +324,7 @@ const HRDashboard = () => {
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-        const dayData = attendanceMap.get(dateStr) || {
-          present: 0,
-          absent: 0,
-          late: 0,
-          ml: 0,
-        };
+        const dayData = attendanceMap.get(dateStr) || { present: 0, absent: 0, late: 0, ml: 0 };
 
         let present = dayData.present;
         let absent = dayData.absent;
@@ -355,6 +334,8 @@ const HRDashboard = () => {
         if (selectedEmployee === "all") {
           const totalCheckedIn = present + late + ml;
           absent = totalEmployeesCount - totalCheckedIn;
+        } else {
+          absent = dayData.absent;
         }
 
         if (selectedStatus !== "all") {
@@ -387,28 +368,19 @@ const HRDashboard = () => {
     } finally {
       setChartLoading(false);
     }
-  }, [
-    selectedEmployee,
-    selectedMonth,
-    selectedYear,
-    employees.length,
-    selectedStatus,
-  ]);
+  }, [selectedEmployee, selectedMonth, selectedYear, employees.length, selectedStatus]);
 
-  // Initial data fetch
   useEffect(() => {
     fetchDashboardData();
     fetchEmployees();
   }, [fetchDashboardData, fetchEmployees]);
 
-  // Fetch monthly attendance when filters change
   useEffect(() => {
     if (employees.length > 0) {
       fetchMonthlyAttendance();
     }
   }, [fetchMonthlyAttendance]);
 
-  // Custom tooltip for stacked chart
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload;
@@ -436,15 +408,10 @@ const HRDashboard = () => {
     return null;
   };
 
-  // Export to CSV
   const exportToCSV = () => {
     const headers = ["Date", "Day", "Present", "Absent", "Late", "ML", "Total"];
-    const csvData = monthlyData.map((d) => [
-      d.date, d.day, d.present, d.absent, d.late, d.ml, d.total,
-    ]);
-    const csvContent = [headers, ...csvData]
-      .map((row) => row.join(","))
-      .join("\n");
+    const csvData = monthlyData.map((d) => [d.date, d.day, d.present, d.absent, d.late, d.ml, d.total]);
+    const csvContent = [headers, ...csvData].map((row) => row.join(",")).join("\n");
     const blob = new Blob([csvContent], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -454,7 +421,17 @@ const HRDashboard = () => {
     window.URL.revokeObjectURL(url);
   };
 
-  // ─── Derived values for display ────────────────────────────
+  const getAvailableMonths = () => {
+    const months = new Set();
+    allAttendanceData.forEach((record) => {
+      if (record.attendance_date) {
+        months.add(record.attendance_date.substring(0, 7));
+      }
+    });
+    return Array.from(months).sort();
+  };
+
+  /* ----------------------- Derived values ---------------------- */
   const todayStats = stats.filter((stat) => STAT_SERIES[stat.label]);
   const attendanceRate = stats.find((stat) => stat.label === "Avg Attendance")?.value || "0%";
   const ratePercent = Math.min(Math.max(parseInt(attendanceRate, 10) || 0, 0), 100);
@@ -544,6 +521,8 @@ const HRDashboard = () => {
                   );
                 })}
               </div>
+
+              <BirthdayCard />
 
               <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
                 {/* ── Monthly attendance ── */}

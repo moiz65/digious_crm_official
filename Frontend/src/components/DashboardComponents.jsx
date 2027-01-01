@@ -114,6 +114,7 @@ export const DashboardHeader = ({ title, subtitle }) => {
   useEffect(() => {
     const fetchEmployeeData = async () => {
       if (!user?.employeeId && !user?.id) {
+        setProfileImage(PLACEHOLDER_IMAGE);
         setLoading(false);
         return;
       }
@@ -168,7 +169,7 @@ export const DashboardHeader = ({ title, subtitle }) => {
   const handleImageError = () => {
     if (!imageError) {
       setImageError(true);
-      setProfileImage(PLACEHOLDER_IMAGE);
+      setProfileImage(null);
     }
   };
 
