@@ -1,4 +1,5 @@
 const pool = require('../../config/database');
+const { resetUsedLeaves } = require('../../utils/leaveYear');
 
 /**
  * ============================================================================
@@ -387,41 +388,26 @@ const updateLeaveAllocation = async (req, res) => {
 };
 
 /**
- * PUT - Reset leaves for new year
+ * PUT - Restart the "used" count (history is kept in leave_resets)
  * Route: PUT /api/leaves/resetYear
- * Body: { year: 2026 (optional) }
+ * Body: { employeeId: 12 } or { all: true }
  */
 const resetLeavesForYear = async (req, res) => {
+  const { employeeId, all } = req.body || {};
+  // "Everyone" must be asked for outright, so a missing or bad id never resets the company.
+  const one = Number.isInteger(employeeId) && employeeId > 0;
+  if (!one && !(all === true && employeeId === undefined)) {
+    return res.status(400).json({ success: false, message: 'Send employeeId, or all: true' });
+  }
   try {
-    const { year } = req.body;
-    const targetYear = year || new Date().getFullYear();
-
-    // Reset all leaves used to 0
-    const [result] = await pool.query(
-      `UPDATE employee_leaves 
-       SET casual_leaves_used = 0,
-           sick_leaves_used = 0,
-           annual_leaves_used = 0,
-           leaves_year = ?,
-           updated_at = NOW()
-       WHERE leaves_year IS NULL OR leaves_year != ?`,
-      [targetYear, targetYear]
-    );
-
-    res.json({
-      success: true,
-      message: `Leaves reset successfully for year ${targetYear}`,
-      affected_employees: result.affectedRows,
-      year: targetYear,
-      timestamp: new Date().toISOString()
-    });
+    const affected = await resetUsedLeaves(one ? employeeId : null, req.user.email || req.user.name || 'unknown');
+    if (one && !affected) {
+      return res.status(404).json({ success: false, message: 'Employee leave record not found' });
+    }
+    return res.json({ success: true, message: 'Used leave reset', affected_employees: affected });
   } catch (error) {
     console.error('[ERROR] resetLeavesForYear:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to reset leaves',
-      error: error.message
-    });
+    return res.status(500).json({ success: false, message: 'Failed to reset leaves' });
   }
 };
 

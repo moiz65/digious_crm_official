@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Save, RefreshCw, Building2 } from "lucide-react";
 import { endpoints } from "../config/api";
+import { applyBranding } from "../utils/branding";
 import { tokens, useTheme } from "../utils/theme";
 
 // Form controls have no token in theme.js, so they are built from its palette.
@@ -230,6 +231,7 @@ export default function CompanySettingsPanel() {
       );
       // If the API returns no body data, keep what was sent instead of blanking the form.
       const next = toForm(data || payload);
+      applyBranding(next);
       setForm(next);
       setSaved(next);
       toast.success("Company settings saved");

@@ -460,7 +460,6 @@ const HRDashboard = () => {
         <div className="flex-1 overflow-y-auto px-4 py-6 md:px-8">
           <PagePreloader loading={loading} message="Loading dashboard data...">
             <div className="w-full space-y-6">
-              {/* <BirthdayCard /> */}
 
               {/* ── Today: hero with attendance rate ── */}
               <section className={`relative overflow-hidden rounded-2xl p-6 md:p-8 ${T.hero.wrap}`}>
@@ -522,7 +521,6 @@ const HRDashboard = () => {
                 })}
               </div>
 
-              <BirthdayCard />
 
               <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
                 {/* ── Monthly attendance ── */}

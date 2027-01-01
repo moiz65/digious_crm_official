@@ -2,6 +2,10 @@ const express = require('express');
 const router = express.Router();
 const memoController = require('./controllers/memoController');
 const auth = require('../middleware/auth');
+const { requireModule, hrDelegate } = require('../middleware/permissions');
+
+const manage = [auth, hrDelegate, requireModule('memos', (user) =>
+  ['admin', 'administration', 'hr'].includes(String(user?.role || '').toLowerCase()))];
 
 // =====================================================
 // MEMO ROUTES
@@ -15,7 +19,7 @@ const auth = require('../middleware/auth');
 router.get('/departments', auth, memoController.getDepartments);
 
 // All memos — HR/Admin management view
-router.get('/all', auth, memoController.getAllMemos);
+router.get('/all', manage, memoController.getAllMemos);
 
 // Employee-visible memos (filtered by their department)
 router.get('/employee/:employeeId', auth, memoController.getEmployeeMemos);
@@ -24,12 +28,12 @@ router.get('/employee/:employeeId', auth, memoController.getEmployeeMemos);
 router.get('/:id', auth, memoController.getMemoById);
 
 // Create memo (HR/Admin)
-router.post('/', auth, memoController.createMemo);
+router.post('/', manage, memoController.createMemo);
 
 // Update memo (HR/Admin)
-router.put('/:id', auth, memoController.updateMemo);
+router.put('/:id', manage, memoController.updateMemo);
 
 // Delete memo (HR/Admin)
-router.delete('/:id', auth, memoController.deleteMemo);
+router.delete('/:id', manage, memoController.deleteMemo);
 
 module.exports = router;

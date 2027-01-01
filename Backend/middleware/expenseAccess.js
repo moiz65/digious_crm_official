@@ -1,19 +1,9 @@
-const expenseAccess = (req, res, next) => {
-  const role = String(req.user?.role || '').trim().toLowerCase();
-  const designation = String(req.user?.designation || '').trim().toLowerCase();
+const { requireModule } = require('./permissions');
 
-  if (
-    role === 'admin' ||
-    role === 'administration' ||
-    designation === 'operations manager'
-  ) {
-    return next();
-  }
-
-  return res.status(403).json({
-    success: false,
-    message: 'Access denied. Expense management is restricted to administrators and Business Unit Heads.'
-  });
+const builtIn = (user) => {
+  const role = String(user?.role || '').trim().toLowerCase();
+  const designation = String(user?.designation || '').trim().toLowerCase();
+  return role === 'admin' || role === 'administration' || designation === 'operations manager';
 };
 
-module.exports = expenseAccess;
+module.exports = requireModule('expenses', builtIn);

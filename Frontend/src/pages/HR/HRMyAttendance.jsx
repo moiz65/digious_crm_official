@@ -1,3 +1,4 @@
+import useBreakRules from '../../hooks/useBreakRules';
 import React, { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import AttendanceCorrectionModal from "../../components/AttendanceCorrectionModal";
@@ -69,12 +70,6 @@ const toneText = (t, tone) =>
 const STATUS_TONE = { Present: "emerald", Late: "amber", ML: "blue", Absent: "rose", "Paid Leave": "teal", "Uninformed Absent": "rose", Weekend: "slate" };
 const STATUS_SHORT = { "Paid Leave": "PL", "Uninformed Absent": "UA", Present: "P", Late: "L", Absent: "A" };
 const FILTERS = ["Present", "Late", "ML", "Absent", "Leave", "Paid Leave"];
-const BREAKS = [
-  { type: "Smoke", label: "Smoke", icon: Cigarette },
-  { type: "Dinner", label: "Dinner", icon: Utensils },
-  { type: "Washroom", label: "Washroom", icon: User },
-  { type: "Prayer", label: "Prayer", icon: Activity },
-];
 const INACTIVITY = [["Smoke", "smoke"], ["Dinner", "dinner"], ["Washroom", "washroom"], ["Prayer", "prayer"]];
 const PIE_COLORS = { Present: "#10b981", Late: "#f59e0b", Absent: "#ef4444", Leave: "#8b5cf6" };
 const FIELD = "rounded-lg border border-[#D6E3F1] bg-white px-3 py-2 text-sm text-[#10243C] dark:border-white/10 dark:bg-[#11151D] dark:text-slate-100";
@@ -101,6 +96,8 @@ const Bar_ = ({ t, tone, pct }) => (
 );
 
 const HRMyAttendance = () => {
+  const breakRules = useBreakRules();
+  const minutesFor = (type) => breakRules.find((r) => r.type === type)?.duration ?? 10;
   const { user, role } = useAuth();
   const { theme, isDark } = useTheme();
   const t = tokens[theme];
@@ -516,18 +513,19 @@ const HRMyAttendance = () => {
                       </div>
 
                       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-                        {BREAKS.map((bt) => {
+                        {breakRules.map((bt) => {
                           const Icon = bt.icon;
                           const key = bt.type.toLowerCase();
                           const isActive = activeBreaks.some((b) => b.break_type === bt.type);
                           const dinnerMin = a?.dinner_break_duration_minutes || 0;
                           const smokeCount = a?.smoke_break_count || 0;
-                          const limit = bt.type === "Smoke" ? smokeCount >= 9 && "Daily limit reached"
-                            : bt.type === "Dinner" ? (a?.dinner_break_taken === true || dinnerMin >= 45) && "Already taken today" : false;
+                          const limit = bt.type === "Smoke" ? bt.maxPerDay && smokeCount >= bt.maxPerDay && "Daily limit reached"
+                            : bt.type === "Dinner" ? dinnerMin >= bt.duration && "Already taken today" : false;
                           const disabled = !isCheckedIn || isActive || !!a?.check_out_time || !!limit;
-                          const used = bt.type === "Smoke" ? `${smokeCount}/9 · ${fmtMin(a?.smoke_break_duration_minutes || 0)}`
-                            : bt.type === "Dinner" ? `${fmtMin(dinnerMin)} / 45m`
-                              : `${a?.[`${key}_break_count`] || 0}× · ${fmtMin(a?.[`${key}_break_duration_minutes`] || 0)}`;
+                          const used = bt.type === "Smoke" ? `${smokeCount}/${bt.maxPerDay} · ${fmtMin(a?.smoke_break_duration_minutes || 0)}`
+                            : bt.type === "Dinner" ? `${fmtMin(dinnerMin)} / ${bt.duration}m`
+                              : a?.[`${key}_break_count`] !== undefined ? `${a[`${key}_break_count`] || 0}× · ${fmtMin(a[`${key}_break_duration_minutes`] || 0)}`
+                                : `${bt.duration} min`;
                           return (
                             <button key={bt.type} onClick={() => handleBreakStart(bt.type)} disabled={disabled}
                               className={`relative rounded-xl p-3 text-left ${disabled ? t.tileOff : t.tile}`}>
@@ -550,7 +548,7 @@ const HRMyAttendance = () => {
                           <h3 className={`flex items-center gap-1.5 text-sm font-semibold ${t.text}`}><Timer className={`h-4 w-4 ${t.muted}`} /> Current break</h3>
                           {activeBreaks.map((b) => {
                             const elapsed = breakTimers[b.id] || 0;
-                            const max = b.break_type === "Dinner" ? 45 : b.break_type === "Smoke" ? 5 : 10;
+                            const max = minutesFor(b.break_type);
                             const progress = Math.min(100, (elapsed / 60 / max) * 100);
                             const left = Math.max(0, (max - elapsed / 60) * 60);
                             const over = progress >= 100;

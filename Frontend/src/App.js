@@ -1,5 +1,6 @@
 // App.js - COMPLETE FIXED VERSION
-import React from "react";
+import { companyName, loadBranding } from './utils/branding';
+import React, { useEffect, useState } from 'react';
 import {
   BrowserRouter as Router,
   Routes,
@@ -72,6 +73,7 @@ import EmployeePayroll from "./pages/Employees/EmployeePayroll";
 import EmployeeAdvances from "./pages/Employees/EmployeeAdvances";
 import Sales from "./pages/Employees/Sales";
 import AttendanceCorrectionPage from "./components/AttendanceCorrectionPage";
+import MySettings from "./pages/MySettings";
 
 import { PasscodeProvider } from "../src/context/PasscodeContext";
 import { ChatProvider } from "../src/context/ChatContext";
@@ -107,6 +109,15 @@ const ChatDashboardWrapper = () => {
 };
 
 function AppContent() {
+  // Re-render everything under here when the company name changes.
+  const [brand, setBrand] = useState(companyName);
+  useEffect(() => {
+    const sync = () => setBrand(companyName());
+    window.addEventListener('branding:changed', sync);
+    loadBranding();
+    return () => window.removeEventListener('branding:changed', sync);
+  }, []);
+  useEffect(() => { document.title = `${brand} CRM`; }, [brand]);
   return (
     <ChatProvider>
       <NotificationProvider>
@@ -119,6 +130,15 @@ function AppContent() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify-otp" element={<VerifyOTPPage />} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+          <Route
+            path="/my-settings"
+            element={
+              <ProtectedRoute>
+                <MySettings />
+              </ProtectedRoute>
+            }
+          />
 
           <Route
             path="/announcements"

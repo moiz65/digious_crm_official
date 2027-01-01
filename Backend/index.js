@@ -287,6 +287,7 @@ app.use(`/api/${process.env.API_VERSION}/types`, paymentTypes);
 app.use(`/api/${process.env.API_VERSION}/sales-tiers`, salesTiersRoutes);
 app.use(`/api/${process.env.API_VERSION}/settings`, settingsRoutes);
 app.use(`/api/${process.env.API_VERSION}/roles`, roleRoutes);
+app.use(`/api/${process.env.API_VERSION}/me`, require('./routes/meRoutes'));
 app.use(`/api/${process.env.API_VERSION}/announcements`, announcementRoutes);
 
 // Warm settings caches (Phase 0 + 1)
@@ -586,6 +587,9 @@ server.listen(PORT, "0.0.0.0", async () => {
   `);
 
   startBirthdayNotifications();
+
+  // Restart used leave when a new leave year begins
+  require('./utils/leaveYear').startLeaveRollover();
 
   // Run auto-mark absent on startup (with a small delay to ensure DB is ready)
   setTimeout(() => {

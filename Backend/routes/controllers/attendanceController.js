@@ -21,6 +21,7 @@ const {
   getBreakConfig,
   isAllowedBreakType,
   toCanonicalType,
+  breakLimitMessage,
 } = require("../../utils/breakRules");
 
 // ============================================================
@@ -1153,7 +1154,7 @@ exports.recordBreakStart = async (req, res) => {
     try {
       // Find any attendance record for this employee on that date
       const [attendanceRows] = await connection.query(
-        `SELECT id, check_in_time, check_out_time, status FROM employee_attendance 
+        `SELECT id, check_in_time, check_out_time, status, smoke_break_count, dinner_break_duration_minutes FROM employee_attendance 
          WHERE employee_id = ? AND attendance_date = ? LIMIT 1`,
         [employee_id, attendanceDate],
       );
@@ -1194,6 +1195,11 @@ exports.recordBreakStart = async (req, res) => {
             success: false,
             message: "Cannot start a break after check-out",
           });
+        }
+
+        const limit = breakLimitMessage(canonicalBreakType, await getBreakConfig(canonicalBreakType), a);
+        if (limit) {
+          return res.status(400).json({ success: false, message: limit });
         }
       }
 
@@ -1259,12 +1265,6 @@ exports.recordBreakEnd = async (req, res) => {
       });
     }
 
-    if (!(await isAllowedBreakType(break_type))) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid break type",
-      });
-    }
 
     const canonicalBreakType = toCanonicalType(break_type);
     // Allowed minutes from Company_Rules BREAK_TIME (fallback defaults)
@@ -1535,12 +1535,6 @@ exports.recordBreakProgress = async (req, res) => {
       });
     }
 
-    if (!(await isAllowedBreakType(break_type))) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid break type",
-      });
-    }
     const canonicalBreakType = toCanonicalType(break_type);
 
     connection = await pool.getConnection();

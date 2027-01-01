@@ -1,3 +1,4 @@
+import { companyName } from '../../utils/branding';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import HrSidebar from '../../components/HrSidebar';
 import PagePreloader from '../../components/PagePreloader';
@@ -37,7 +38,7 @@ const AttendanceAdjustment = () => {
               </svg>
             </button>
             <h1 className="text-lg font-bold bg-gradient-to-r from-[#349dff] to-[#1e87e6] bg-clip-text text-transparent">
-              Digious CRM
+              {companyName()}
             </h1>
             <div className="w-8 h-8 bg-gradient-to-r from-[#349dff] to-[#1e87e6] rounded-full flex items-center justify-center text-white font-semibold text-sm">
               HR

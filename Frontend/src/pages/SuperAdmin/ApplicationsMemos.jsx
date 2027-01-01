@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import AdminSidebar from '../../components/AdminSidebar';
+import Sidebar from '../../components/Sidebar';
 import { confirmDialog } from '../../utils/confirm';
 import { 
   FileText, Search, Plus, Eye, Check, X, Clock, 
@@ -313,7 +313,7 @@ const AdminApplicationsMemos = () => {
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-blue-50 via-white to-blue-50">
-      <AdminSidebar 
+      <Sidebar 
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
         activeItem={activeItem}

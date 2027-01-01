@@ -1,3 +1,4 @@
+import { companyName } from '../../utils/branding';
 import React, { useState } from 'react';
 import EmployeeSidebar from '../../components/EmployeeSidebar';
 import MemosPage from '../../components/MemosPage';
@@ -41,7 +42,7 @@ const EmployeeMemos = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
               </div>
-              <h1 className={`text-lg font-bold ${T.tones.blue}`}>Digious CRM</h1>
+              <h1 className={`text-lg font-bold ${T.tones.blue}`}>{companyName()}</h1>
             </div>
 
             <div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${isDark ? 'bg-sky-400 text-slate-950' : 'bg-[#1670C9] text-white'}`}>

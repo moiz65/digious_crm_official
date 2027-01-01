@@ -1,4 +1,5 @@
 // components/ChangePasswordPage.jsx
+import { companyName } from '../utils/branding';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -309,7 +310,7 @@ const ChangePasswordPage = () => {
       {/* Footer */}
       <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-center">
         <p className="text-gray-500 text-sm">
-          © 2025 Digious Solutions
+          © {new Date().getFullYear()} {companyName()}
         </p>
       </div>
     </div>

@@ -2166,7 +2166,7 @@ const BreaksManagement = ({ breaks, employees, onAddBreak, onDeleteBreak }) => {
           const employee = employees.find(
             (emp) => emp.id === breakItem.employeeId,
           );
-          const breakType = BREAK_TYPES[breakItem.type] || BREAK_TYPES.short;
+          const breakType = BREAK_TYPES[breakItem.type] || { ...BREAK_TYPES.short, label: `${breakItem.type} Break` };
           const IconComponent = breakType.icon;
 
           return (

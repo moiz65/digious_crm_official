@@ -1,9 +1,10 @@
 const express = require("express");
 const authMiddleware = require("../middleware/auth");
 const c = require("./controllers/announcementController");
+const { hrDelegate } = require("../middleware/permissions");
 
 const router = express.Router();
-router.use(authMiddleware);
+router.use(authMiddleware, hrDelegate);
 
 router.get("/", c.getAnnouncements);
 router.get("/birthdays", c.getBirthdays);

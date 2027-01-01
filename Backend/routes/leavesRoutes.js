@@ -2,9 +2,23 @@ const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/auth');
 const { requirePermission, ownEmployee } = require('../middleware/permissions');
+const { isAdminRole } = require('../utils/adminChatIdentity');
+const { effectivePermissions } = require('../utils/moduleAccess');
 router.use(authMiddleware);
 const view = requirePermission('view_leaves');
 const manage = requirePermission('manage_leaves');
+
+// Wiping counts is narrower than other leave work: being in HR is not enough without the permission.
+const canReset = async (req, res, next) => {
+  try {
+    if (isAdminRole(req.user?.role)
+      || (await effectivePermissions(req.user?.userId)).some((p) => p.name === 'manage_leaves')) return next();
+    return res.status(403).json({ success: false, message: 'Only Super Admin can reset used leave' });
+  } catch (error) {
+    console.error('permission check:', error);
+    return res.status(500).json({ success: false, message: 'Could not check permission' });
+  }
+};
 const {
   getEmployeeLeaveBalance,
   getAllEmployeeLeaves,
@@ -56,10 +70,10 @@ router.post('/employee/:id/markLeave', manage, markEmployeeLeave);
 // Body: { casual_total: 8, sick_total: 8, annual_total: 12 }
 router.put('/employee/:id/updateLeaveAllocation', manage, updateLeaveAllocation);
 
-// Reset leaves for a new year
+// Restart used leave for one employee or everyone
 // PUT /api/leaves/resetYear
-// Body: { year: 2026 (optional) }
-router.put('/resetYear', manage, resetLeavesForYear);
+// Body: { employeeId } or { all: true }
+router.put('/resetYear', canReset, resetLeavesForYear);
 
 /**
  * DELETE ENDPOINTS

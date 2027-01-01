@@ -335,3 +335,70 @@ exports.getUsersWithRoles = async (req, res) => {
         res.status(500).json({ success: false, message: 'Server error' });
     }
 };
+const { ensureModuleAccessTable, effectivePermissions } = require('../../utils/moduleAccess');
+const { isAdminRole } = require('../../utils/adminChatIdentity');
+const { getPakistanDateString } = require('../../utils/timezone');
+
+// GET /roles/me/access
+exports.getMyAccess = async (req, res) => {
+    try {
+        // Super Admin ids live in another table, so they must not be looked up here.
+        const rows = isAdminRole(req.user.role) ? [] : await effectivePermissions(req.user.userId);
+        res.json({
+            success: true,
+            data: { permissions: rows },
+        });
+    } catch (err) {
+        console.error('getMyAccess error:', err);
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+};
+
+// GET /roles/users/:userId/access — direct grants, expired ones included
+exports.getUserAccess = async (req, res) => {
+    try {
+        await ensureModuleAccessTable();
+        const [rows] = await pool.query(
+            `SELECT module, DATE_FORMAT(expires_on, '%Y-%m-%d') AS expires_on
+               FROM user_module_access WHERE user_id = ?`,
+            [req.params.userId]
+        );
+        res.json({ success: true, data: rows });
+    } catch (err) {
+        console.error('getUserAccess error:', err);
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+};
+
+// PUT /roles/users/:userId/access  { modules: [{ module, expires_on|null }] } replaces the list
+exports.setUserAccess = async (req, res) => {
+    const { modules } = req.body;
+    const today = getPakistanDateString();
+    const valid = Array.isArray(modules) && modules.every((m) =>
+        typeof m?.module === 'string' &&
+        (!m.expires_on || (/^\d{4}-\d{2}-\d{2}$/.test(m.expires_on) && m.expires_on >= today)));
+    if (!valid) {
+        return res.status(400).json({ success: false, message: 'Each module needs a name and, if given, an end date from today on' });
+    }
+    let connection;
+    try {
+        await ensureModuleAccessTable();
+        connection = await pool.getConnection();
+        await connection.beginTransaction();
+        await connection.query('DELETE FROM user_module_access WHERE user_id = ?', [req.params.userId]);
+        if (modules.length) {
+            await connection.query(
+                'INSERT INTO user_module_access (user_id, module, expires_on, granted_by) VALUES ?',
+                [modules.map((m) => [req.params.userId, m.module, m.expires_on || null, req.user.userId || null])]
+            );
+        }
+        await connection.commit();
+        res.json({ success: true });
+    } catch (err) {
+        await connection?.rollback();
+        console.error('setUserAccess error:', err);
+        res.status(500).json({ success: false, message: 'Server error' });
+    } finally {
+        connection?.release();
+    }
+};

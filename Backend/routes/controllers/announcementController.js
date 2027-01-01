@@ -68,14 +68,18 @@ exports.getAnnouncements = handle(async (req, res) => {
        LEFT JOIN employee_onboarding o ON o.id = w.employee_id
       ORDER BY w.month DESC`,
   );
+  const isMine = (id) => Number(id) === Number(req.user.employeeId);
   res.json({
     success: true,
     data: {
       today,
       canManage: canManageAnnouncements(req.user),
-      birthdaysToday: birthdays.filter((b) => isBirthdayOn(b.month, b.day, today)),
+      birthdaysToday: birthdays
+        .filter((b) => isBirthdayOn(b.month, b.day, today))
+        .map((b) => ({ ...b, isMine: isMine(b.id) })),
       winners: winners.map(({ current_department, ...w }) => ({
         ...w,
+        isMine: isMine(w.employee_id),
         canEdit: canAwardTo(req.user, { id: w.employee_id, department: current_department || w.department }),
       })),
     },

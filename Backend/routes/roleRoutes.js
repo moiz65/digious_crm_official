@@ -7,6 +7,11 @@ const { requirePermission } = require("../middleware/permissions");
 
 // Specific paths BEFORE /:id to avoid "permissions" matching as an id
 
+// What the signed-in person may open, and modules granted to one person
+router.get("/me/access", authMiddleware, rolesController.getMyAccess);
+router.get("/users/:userId/access", authMiddleware, requirePermission("view_roles"), rolesController.getUserAccess);
+router.put("/users/:userId/access", authMiddleware, requirePermission("assign_roles"), rolesController.setUserAccess);
+
 // Permissions catalog
 router.get("/permissions/groups", authMiddleware, requirePermission("view_roles"), rolesController.getPermissionGroups);
 router.get("/permissions", authMiddleware, requirePermission("view_roles"), rolesController.getPermissions);

@@ -4,16 +4,14 @@ const express = require('express');
 const router = express.Router();
 const ctrl = require('./controllers/salesTierController');
 const authMiddleware = require('../middleware/auth');
+const { requireModule, hrDelegate } = require('../middleware/permissions');
+
+router.use(authMiddleware, hrDelegate);
 
 // HR/Admin guard
-const hrGuard = (req, res, next) => {
-  const role = req.user?.role?.toLowerCase();
-  const dept = req.user?.department?.toLowerCase();
-  if (role === 'admin' || role === 'administration' || dept === 'hr') {
-    return next();
-  }
-  return res.status(403).json({ success: false, message: 'HR/Admin access required' });
-};
+const hrGuard = requireModule('sales', (user) =>
+  ['admin', 'administration', 'hr'].includes(String(user?.role || '').toLowerCase()) ||
+  String(user?.department || '').toLowerCase() === 'hr');
 
 // ═══════════════ TIERS ═══════════════
 router.get   ('/tiers',           authMiddleware, ctrl.getTiers);

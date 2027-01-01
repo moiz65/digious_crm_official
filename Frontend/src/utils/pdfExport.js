@@ -1,4 +1,5 @@
 // src/utils/pdfExport.js
+import { companyName } from './branding';
 import jsPDF from 'jspdf';
 
 /**
@@ -110,7 +111,7 @@ const addCompanyInfo = (doc, yPos) => {
   doc.setFontSize(fonts.small.size);
   doc.setFont(undefined, 'bold');
   doc.setTextColor(...colors.text);
-  doc.text('Digious Solutions', margins.left, yPos);
+  doc.text(companyName(), margins.left, yPos);
   
   yPos += 4;
   doc.setFont(undefined, 'normal');
@@ -282,7 +283,7 @@ const addFooter = (doc) => {
   
   // Company footer
   doc.setFontSize(8);
-  doc.text('Digious Solutions - Employee Management System', margins.left, pageHeight - margins.bottom + 2);
+  doc.text(`${companyName()} - Employee Management System`, margins.left, pageHeight - margins.bottom + 2);
 };
 
 /**

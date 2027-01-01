@@ -1,5 +1,6 @@
+import { companyName } from '../../utils/branding';
 import React, { useState } from 'react';
-import AdminSidebar from '../../components/AdminSidebar';
+import Sidebar from '../../components/Sidebar';
 import MemosPage from '../../components/MemosPage';
 
 const AdminMemos = () => {
@@ -10,7 +11,7 @@ const AdminMemos = () => {
   return (
     <div className="flex h-screen bg-gray-50">
       {/* Sidebar */}
-      <AdminSidebar 
+      <Sidebar 
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
         activeItem={activeItem}
@@ -42,7 +43,7 @@ const AdminMemos = () => {
                 </svg>
               </div>
               <h1 className="text-lg font-bold bg-gradient-to-r from-[#349dff] to-[#1e87e6] bg-clip-text text-transparent">
-                Digious CRM
+                {companyName()}
               </h1>
             </div>
 
@@ -66,7 +67,7 @@ const AdminMemos = () => {
             onClick={() => setIsMobileMenuOpen(false)}
           />
           <div className="absolute inset-y-0 left-0 w-64 bg-white">
-            <AdminSidebar 
+            <Sidebar 
               isCollapsed={false}
               setIsCollapsed={setIsMobileMenuOpen}
               activeItem={activeItem}

@@ -1,10 +1,12 @@
 // components/ProtectedRoute.jsx
 import React from 'react';
-import { Navigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Navigate, useLocation } from 'react-router-dom';
+import { useAuth, ActingAs } from '../context/AuthContext';
+import { canOpen } from '../utils/moduleAccess';
 
 const ProtectedRoute = ({ children, requiredRole, requiredDesignation }) => {
-  const { isAuthenticated, role, user, isLoading } = useAuth();
+  const { isAuthenticated, role, user, isLoading, access } = useAuth();
+  const { pathname } = useLocation();
 
   if (isLoading) {
     return (
@@ -21,22 +23,20 @@ const ProtectedRoute = ({ children, requiredRole, requiredDesignation }) => {
     return <Navigate to="/login" replace />;
   }
 
-  const allowedRoles = Array.isArray(requiredRole) ? requiredRole : [requiredRole];
-  if (
-    allowedRoles.filter(Boolean).length > 0
-    && !allowedRoles.some((allowedRole) => role?.toLowerCase() === allowedRole.toLowerCase())
-  ) {
-    return <Navigate to="/unauthorized" replace />;
+  const allowedRoles = (Array.isArray(requiredRole) ? requiredRole : [requiredRole]).filter(Boolean);
+  const roleOk = !allowedRoles.length
+    || allowedRoles.some((allowed) => role?.toLowerCase() === allowed.toLowerCase());
+  const designationOk = !requiredDesignation
+    || user?.designation?.trim().toLowerCase() === requiredDesignation.toLowerCase();
+
+  if (roleOk && designationOk) return children;
+
+  // A granted module also opens its pages; wait for the grants before refusing.
+  if (!canOpen(access, pathname)) {
+    return access ? <Navigate to="/unauthorized" replace /> : null;
   }
 
-  if (
-    requiredDesignation &&
-    user?.designation?.trim().toLowerCase() !== requiredDesignation.toLowerCase()
-  ) {
-    return <Navigate to="/unauthorized" replace />;
-  }
-
-  return children;
+  return roleOk ? children : <ActingAs role={allowedRoles[0]}>{children}</ActingAs>;
 };
 
 export default ProtectedRoute;

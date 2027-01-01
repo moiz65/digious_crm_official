@@ -158,6 +158,7 @@ export const endpoints = {
 
   // Leave Management endpoints
   leaves: {
+    resetYear: `${config.FULL_API_URL}/leaves/resetYear`,
     requests: `${config.FULL_API_URL}/leaves/requests`,
     create: `${config.FULL_API_URL}/leaves/create`,
     approve: (id) => `${config.FULL_API_URL}/leaves/${id}/approve`,

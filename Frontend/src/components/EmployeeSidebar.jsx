@@ -1,4 +1,6 @@
+import { companyName } from '../utils/branding';
 import { NotificationBell } from './Notifications';
+import { grantedPages } from '../utils/moduleAccess';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -8,6 +10,7 @@ import {
   LayoutDashboard,
   Calendar,
   User,
+  UserCog,
   FileText,
   Wallet,
   LogOut,
@@ -83,7 +86,7 @@ const EmployeeSidebar = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logoutNoCheckout, user } = useAuth();
+  const { logoutNoCheckout, user, access } = useAuth();
   const { isDark, setTheme } = useTheme();
   const s = isDark ? S.dark : S.light;
 
@@ -99,7 +102,7 @@ const EmployeeSidebar = ({
 
   const isOpsManager = user?.designation?.trim().toLowerCase() === 'operations manager';
 
-  const menuItems = useMemo(
+  const baseItems = useMemo(
     () => [
       {
         id: 'dashboard',
@@ -155,9 +158,11 @@ const EmployeeSidebar = ({
       { id: 'payroll', group: 'Finance', icon: Wallet, label: 'Payroll', path: '/employee/payroll' },
       { id: 'advances', group: 'Finance', icon: Banknote, label: 'Advances & Loans', path: '/employee/advances' },
       { id: 'profile', group: 'Account', icon: User, label: 'My Profile', path: '/employee/profile' },
+      { id: 'my-settings', group: 'Account', icon: UserCog, label: 'My Settings', path: '/my-settings' },
     ],
     [user?.department, isOpsManager],
   );
+  const menuItems = [...baseItems, ...grantedPages(access, baseItems)];
 
   const groups = GROUP_ORDER.map((name) => ({
     name,
@@ -297,10 +302,10 @@ const EmployeeSidebar = ({
       >
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-600 text-sm font-bold text-white shadow-md shadow-blue-500/30">
-            D
+            {companyName().charAt(0).toUpperCase()}
           </span>
           {!isCollapsedView && (
-            <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>Digious CRM</span>
+            <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>{companyName()}</span>
           )}
         </div>
 
@@ -401,7 +406,7 @@ const EmployeeSidebar = ({
           {!isCollapsedView && <span>Logout</span>}
         </button>
         {!isCollapsedView && (
-          <p className={`pt-1 text-center text-[11px] ${s.copy}`}>© 2026 Digious CRM</p>
+          <p className={`pt-1 text-center text-[11px] ${s.copy}`}>© {new Date().getFullYear()} {companyName()}</p>
         )}
       </div>
     </div>

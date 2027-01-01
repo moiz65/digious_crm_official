@@ -32,7 +32,7 @@ const toCanonicalType = (label) => {
 
 const loadBreakRulesFromDb = async () => {
   const [rows] = await pool.query(
-    `SELECT id, rule_name, break_type, break_duration_minutes, priority
+    `SELECT id, rule_name, break_type, break_duration_minutes, description, priority
      FROM Company_Rules
      WHERE rule_type = 'BREAK_TIME' AND is_active = 1
      ORDER BY priority ASC, id ASC`,
@@ -49,6 +49,7 @@ const loadBreakRulesFromDb = async () => {
     byKey[key] = {
       id: row.id,
       label: row.break_type || row.rule_name,
+      description: row.description,
       allowedMinutes,
       maxMinutes: Math.max(allowedMinutes * 2, fallback.maxMinutes || allowedMinutes),
       maxPerDay: fallback.maxPerDay,
@@ -58,6 +59,15 @@ const loadBreakRulesFromDb = async () => {
   return byKey;
 };
 
+// Only for when Company_Rules cannot be read; an empty table means no breaks are offered.
+const fallbackMap = () =>
+  Object.fromEntries(
+    Object.entries(FALLBACK).map(([canonical, f]) => [
+      canonical.toLowerCase(),
+      { ...f, label: canonical, canonical },
+    ]),
+  );
+
 const getBreakRulesMap = async () => {
   if (cache && Date.now() - cacheAt < CACHE_TTL_MS) {
     return cache;
@@ -66,7 +76,7 @@ const getBreakRulesMap = async () => {
     cache = await loadBreakRulesFromDb();
   } catch (error) {
     console.warn("⚠️ Company_Rules break load failed — using fallbacks:", error.message);
-    cache = {};
+    return fallbackMap();
   }
   cacheAt = Date.now();
   return cache;
@@ -99,19 +109,25 @@ const getBreakConfig = async (breakType) => {
 const isAllowedBreakType = async (breakType) => {
   if (!breakType || typeof breakType !== "string") return false;
   const map = await getBreakRulesMap();
-  const key = normalizeKey(breakType);
-  if (map[key]) return true;
-  // Keep legacy short names even if DB uses "X Break"
-  return Object.prototype.hasOwnProperty.call(FALLBACK, toCanonicalType(breakType));
+  return Boolean(map[normalizeKey(breakType)]);
 };
 
-const listBreakTypes = async () => {
-  const map = await getBreakRulesMap();
-  const keys = Object.keys(map);
-  if (keys.length === 0) {
-    return Object.keys(FALLBACK);
+const listBreakTypes = async () =>
+  Object.keys(await getBreakRulesMap()).map(toCanonicalType);
+
+/** Why another break of this type cannot start today, or null. `day` is the attendance row. */
+const breakLimitMessage = (canonical, config, day) => {
+  if (canonical === "Dinner") {
+    return Number(day?.dinner_break_duration_minutes || 0) >= config.allowedMinutes
+      ? `Dinner break time (${config.allowedMinutes} min) is already used today`
+      : null;
   }
-  return keys.map((k) => toCanonicalType(k));
+  if (canonical === "Smoke" && config.maxPerDay) {
+    return Number(day?.smoke_break_count || 0) >= config.maxPerDay
+      ? `Daily smoke break limit (${config.maxPerDay}) reached`
+      : null;
+  }
+  return null;
 };
 
 module.exports = {
@@ -120,6 +136,7 @@ module.exports = {
   getBreakRulesMap,
   isAllowedBreakType,
   listBreakTypes,
+  breakLimitMessage,
   invalidateBreakRulesCache,
   normalizeKey,
   toCanonicalType,

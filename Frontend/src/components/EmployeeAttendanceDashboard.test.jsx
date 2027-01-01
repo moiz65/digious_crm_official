@@ -2,6 +2,7 @@ import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import EmployeeAttendanceDashboard from "./EmployeeAttendanceDashboard";
 
+jest.mock('./BirthdayCard', () => () => null);
 jest.mock("../context/AuthContext", () => ({
   useAuth: () => ({ user: { employeeId: "7" }, role: "employee" }),
 }));

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import EmployeeSidebar from "../../components/EmployeeSidebar";
+import BirthdayCard from "../../components/BirthdayCard";
 
 const API_URL = process.env.REACT_APP_API_URL || "http://localhost:5000";
 
@@ -329,6 +330,8 @@ const BusinessUnitHeadDashboard = () => {
               </div>
             )}
           </section>
+
+          <BirthdayCard />
 
           <p className="mt-6 text-center text-xs text-slate-400">
             Dashboard refreshes automatically every 30 seconds.

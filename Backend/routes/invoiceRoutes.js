@@ -14,17 +14,10 @@ const express = require('express');
 const router = express.Router();
 const ctrl = require('./controllers/invoiceController');
 const authMiddleware = require('../middleware/auth');
+const { requireModule } = require('../middleware/permissions');
 
-const adminGuard = (req, res, next) => {
-  const userRole = req.user?.role?.toLowerCase();
-  if (userRole === 'admin' || userRole === 'administration' || userRole === 'sales') {
-    return next();
-  }
-  return res.status(403).json({
-    success: false,
-    message: 'Access denied. Invoice module is restricted to Admin/Sales only.',
-  });
-};
+const adminGuard = requireModule('sales', (user) =>
+  ['admin', 'administration', 'sales'].includes(String(user?.role || '').toLowerCase()));
 
 router.get('/stats', authMiddleware, adminGuard, ctrl.getInvoiceStats);
 router.get('/', authMiddleware, adminGuard, ctrl.getInvoices);
