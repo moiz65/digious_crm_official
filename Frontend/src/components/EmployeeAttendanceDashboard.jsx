@@ -39,16 +39,6 @@ import {
 /* ------------------------------------------------------------------ */
 
 const getPakistanDate = () => {
-  const now = new Date();
-  const pk = now.toLocaleString("en-US", { timeZone: "Asia/Karachi" });
-  return new Date(pk);
-};
-
-/* ------------------------------------------------------------------ */
-/* helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-const getPakistanDate = () => {
   // Pakistan Standard Time (UTC+5)
   const now = new Date();
   const pkt = new Date(now.getTime() + (5 * 60 + now.getTimezoneOffset()) * 60000);

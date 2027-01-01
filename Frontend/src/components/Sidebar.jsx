@@ -9,7 +9,6 @@ import {
   FileText,
   Settings,
   LogOut,
-  ChevronDown,
   ChevronRight,
   ChevronDown,
   ChevronsLeft,

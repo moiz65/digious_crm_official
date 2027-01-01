@@ -992,7 +992,7 @@ const HRMyAttendance = () => {
             <div className="flex flex-col gap-6 lg:col-span-4 xl:col-span-3">
 
               {/* HERO: Month Navigator */}
-              <section className={`p-5 rounded-2xl border ${t.card}`}>
+              <div className={`p-5 rounded-2xl border ${t.card}`}>
                 <p className={`text-[11px] uppercase tracking-widest font-bold ${t.faint}`}>Attendance Records</p>
                 <h2 className={`text-2xl font-bold mt-1 ${t.title}`}>{monthLabel} <span className="text-blue-500">{selectedYear}</span></h2>
                 <div className={`flex items-center gap-1 p-1 rounded-xl mt-4 ${t.seg}`}>
@@ -1031,7 +1031,7 @@ const HRMyAttendance = () => {
                   </div>
                 ))}
               </div>
-            </section>
+            </div>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
 
