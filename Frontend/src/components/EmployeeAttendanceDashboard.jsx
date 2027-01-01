@@ -384,7 +384,7 @@ const EmployeeAttendanceDashboard = () => {
       if (!employeeId) { if (showLoading) setLoading(false); return; }
       if (showLoading) setLoading(true);
 
-      const response = await fetch(endpoints.attendance.today(id), {
+      const response = await fetch(endpoints.attendance.today(employeeId), {
         headers: authHeaders(),
       });
       const data = await response.json();

@@ -104,6 +104,19 @@ const AdminSalesPerformance = () => {
 
         {/* Slim toolbar: quarter selector + refresh */}
         <div className="flex flex-wrap items-center justify-end gap-2 border-b border-slate-200 bg-white px-4 py-2.5 pl-14 [.dark_&]:border-white/[0.08] [.dark_&]:bg-[#11151D] lg:px-6 lg:pl-6">
+          <select
+            value={selectedQuarter}
+            onChange={(e) => setSelectedQuarter(e.target.value)}
+            aria-label="Quarter"
+            className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 [.dark_&]:border-slate-700 [.dark_&]:bg-[#11151D] [.dark_&]:text-slate-100 [.dark_&]:focus:border-blue-400 [.dark_&]:focus:ring-blue-400/30"
+          >
+            <option value="">Select Quarter</option>
+            {quarters.map((q) => (
+              <option key={q.id} value={q.id}>
+                {q.quarter_name} {q.year}
+              </option>
+            ))}
+          </select>
           <button
             onClick={() => selectedQuarter && fetchPerformance(selectedQuarter, { silent: true })}
             disabled={refreshing || !selectedQuarter}
@@ -114,28 +127,6 @@ const AdminSalesPerformance = () => {
           </button>
         </div>
 
-        <PageLayout
-          title="Sales Performance"
-          subtitle="Track quarterly performance and tier changes"
-          activeItem="sales-performance"
-          actions={
-            <>
-              <select
-                value={selectedQuarter}
-                onChange={(e) => setSelectedQuarter(e.target.value)}
-                aria-label="Quarter"
-                className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 [.dark_&]:border-slate-700 [.dark_&]:bg-[#11151D] [.dark_&]:text-slate-100 [.dark_&]:focus:border-blue-400 [.dark_&]:focus:ring-blue-400/30"
-              >
-                <option value="">Select Quarter</option>
-                {quarters.map((q) => (
-                  <option key={q.id} value={q.id}>
-                    {q.quarter_name} {q.year}
-                  </option>
-                ))}
-              </select>
-            </>
-          }
-        >
           <main className="flex-1 overflow-y-auto">
             <div className="mx-auto px-4 pb-10 pt-4 sm:px-6 md:pt-6 lg:px-8">
               {loading ? (
@@ -237,7 +228,6 @@ const AdminSalesPerformance = () => {
               )}
             </div>
           </main>
-        </PageLayout>
       </div>
     </div>
   );
