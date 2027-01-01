@@ -1803,7 +1803,7 @@ const EmployeeAttendanceDashboard = () => {
                     </p>
                   </div>
                 </div>
-              </Card>
+              </div>
             </div>
           </div>
         </main>

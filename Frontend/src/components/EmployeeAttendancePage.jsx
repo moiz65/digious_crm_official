@@ -1063,14 +1063,14 @@ const HRMyAttendance = () => {
             <div className="flex flex-col gap-6 lg:col-span-8 xl:col-span-9">
 
               {/* FILTERS */}
-              <section className={`p-3 rounded-2xl border flex flex-wrap items-center gap-2 ${t.card}`}>
+              <div className={`p-3 rounded-2xl border flex flex-wrap items-center gap-2 ${t.card}`}>
                 <span className={`text-[11px] uppercase tracking-widest font-bold mr-2 ${t.faint}`}>Filter</span>
                 {filterOptions.map((f) => (
                   <button key={f.key} onClick={() => setStatusFilter(f.key)} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 ${statusFilter === f.key ? pick("bg-[#1670C9] text-white", "bg-sky-400 text-slate-950") : pick("bg-slate-100 text-slate-600 hover:bg-slate-200", "bg-slate-800 text-slate-300 hover:bg-slate-700")}`}>
                     {f.label} <span className="opacity-60">{f.count}</span>
                   </button>
                 ))}
-                </div>
+              </div>
 
               {/* TABLE */}
               <section className={`rounded-2xl border overflow-hidden flex flex-col flex-1 min-h-[500px] ${t.card}`}>

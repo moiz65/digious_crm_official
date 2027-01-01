@@ -38,7 +38,6 @@ import {
   Fingerprint,
   Palmtree,
   Network,
-  Shield,
 } from 'lucide-react';
 
 /**
