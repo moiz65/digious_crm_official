@@ -4,7 +4,8 @@ import { Eye, EyeOff, Sun, Moon, Loader2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { prepareLoginDeviceInfo, collectAdditionalDeviceInfoBackground } from '../utils/systemDeviceInfo';
 import { endpoints } from '../config/api';
-import DforDigious from '../../src/DforDigious.png';
+import BrandLogo from './BrandLogo';
+import { companyName } from '../utils/branding';
 
 /* ---------- Fixed time zone for the workday clock ---------- */
 // Change this if your office is in a different time zone.
@@ -277,9 +278,9 @@ const LoginPage = () => {
         {/* Logo (replaces the "Digious Solutions" text) */}
         <div className="relative flex items-center gap-3">
           <div className="grid h-12 w-12 place-items-center rounded-xl bg-white p-1.5 ring-1 ring-white/20 shadow-sm">
-            <img src={DforDigious} alt="Digious Solutions" className="max-h-full max-w-full object-contain" />
+            <BrandLogo />
           </div>
-          <span className="text-xl font-semibold text-white">Digious Solutions</span>
+          <span className="text-xl font-semibold text-white">{companyName()}</span>
         </div>
 
         <div className="relative">
@@ -287,7 +288,7 @@ const LoginPage = () => {
         </div>
 
         <p className="relative max-w-sm text-blue-100 leading-relaxed">
-          Your internal employee portal. Sign in with your Digious account to open your dashboard.
+          Your internal employee portal. Sign in with your {companyName()} account to open your dashboard.
         </p>
       </aside>
 

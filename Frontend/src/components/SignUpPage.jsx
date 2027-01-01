@@ -6,7 +6,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { endpoints } from '../config/api';
-import DforDigious from '../../src/DforDigious.png';
+import BrandLogo from './BrandLogo';
+import { companyName, emailDomains } from '../utils/branding';
 
 /* ---------- Theme: same behaviour and storage key as the login page ---------- */
 const getInitialTheme = () => {
@@ -213,8 +214,8 @@ const SignUpPage = () => {
         newErrors.email = 'Email is required';
       } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
         newErrors.email = 'Please enter a valid email address';
-      } else if (!formData.email.toLowerCase().endsWith('@digious.com')) {
-        newErrors.email = 'Please use your Digious Solutions email';
+      } else if (!emailDomains().some((domain) => formData.email.toLowerCase().endsWith(`@${domain.trim()}`))) {
+        newErrors.email = `Please use your ${companyName()} email`;
       } else if (
         !allowedDomains.some((domain) =>
           formData.email.trim().toLowerCase().endsWith(`@${domain}`)
@@ -531,7 +532,7 @@ const SignUpPage = () => {
                 />
                 <label htmlFor="agreeToTerms" className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                   I agree to the <a href="#" className={linkClass}>Terms of Service</a> and{' '}
-                  <a href="#" className={linkClass}>Privacy Policy</a> of Digious Solutions. I understand that my
+                  <a href="#" className={linkClass}>Privacy Policy</a> of {companyName()}. I understand that my
                   account will be subject to company policies and procedures.
                 </label>
               </div>
@@ -560,7 +561,7 @@ const SignUpPage = () => {
       {/* Brand panel with step list (desktop) */}
       <aside className="hidden lg:flex flex-col justify-between m-3 rounded-3xl p-12 bg-[#0f5fae] dark:bg-[#0d2a4d]">
         <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white p-2">
-          <img src={DforDigious} alt="Digious Solutions" className="max-h-full max-w-full object-contain" />
+          <BrandLogo />
         </div>
 
         <ol>
@@ -600,7 +601,7 @@ const SignUpPage = () => {
       <main className="flex min-h-screen lg:min-h-0 flex-col px-6 py-6 sm:px-10">
         {/* Small screens hide the blue panel, so the logo shows here instead */}
         <div className="grid h-11 w-11 place-items-center rounded-xl bg-white p-1.5 ring-1 ring-slate-200 dark:ring-white/10 lg:hidden">
-          <img src={DforDigious} alt="Digious Solutions" className="max-h-full max-w-full object-contain" />
+          <BrandLogo />
         </div>
 
         <div className="flex flex-1 items-center justify-center py-10">
@@ -668,7 +669,7 @@ const SignUpPage = () => {
         </div>
 
         <footer className="text-center text-sm text-slate-500 dark:text-slate-400">
-          © {new Date().getFullYear()} Digious Solutions. All rights reserved.
+          © {new Date().getFullYear()} {companyName()}. All rights reserved.
         </footer>
       </main>
     </div>

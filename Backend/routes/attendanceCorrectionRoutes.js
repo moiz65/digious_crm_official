@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const correctionController = require('./controllers/attendanceCorrectionController');
 const authMiddleware = require('../middleware/auth');
+const { requirePermission } = require('../middleware/permissions');
 
 // ── Employee endpoints ──────────────────────────────────────
 // Create a new correction ticket
@@ -22,10 +23,10 @@ router.put('/tagged/:id', authMiddleware, correctionController.taggedAction);
 
 // ── HR endpoints ────────────────────────────────────────────
 // Get all correction tickets (HR view)
-router.get('/all', authMiddleware, correctionController.getAllCorrections);
+router.get('/all', authMiddleware, requirePermission('manage_attendance'), correctionController.getAllCorrections);
 
 // HR approve/reject
-router.put('/hr/:id', authMiddleware, correctionController.hrAction);
+router.put('/hr/:id', authMiddleware, requirePermission('manage_attendance'), correctionController.hrAction);
 
 // ── Common endpoints ────────────────────────────────────────
 // Get single correction detail

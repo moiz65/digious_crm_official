@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const mlController = require('./controllers/managedLeaveController');
 const authMiddleware = require('../middleware/auth');
+const { requirePermission } = require('../middleware/permissions');
 
 // ── Employee endpoints ──────────────────────────────────────
 // Create a new managed leave ticket
@@ -25,10 +26,10 @@ router.put('/tagged/:id', authMiddleware, mlController.taggedManagedLeaveAction)
 
 // ── HR endpoints ────────────────────────────────────────────
 // Get all managed leave tickets (HR view)
-router.get('/all', authMiddleware, mlController.getAllManagedLeaves);
+router.get('/all', authMiddleware, requirePermission('manage_leaves'), mlController.getAllManagedLeaves);
 
 // HR approve/reject
-router.put('/hr/:id', authMiddleware, mlController.hrManagedLeaveAction);
+router.put('/hr/:id', authMiddleware, requirePermission('manage_leaves'), mlController.hrManagedLeaveAction);
 
 // ── Common endpoints ────────────────────────────────────────
 // Get single ticket detail

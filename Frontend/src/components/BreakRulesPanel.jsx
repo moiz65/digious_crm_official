@@ -89,7 +89,8 @@ export default function BreakRulesPanel() {
   const loadRules = useCallback(async () => {
     setRefreshing(true);
     try {
-      const data = await request(endpoints.rules.base);
+      // Disabled rules are listed too, so they can be switched back on
+      const data = await request(`${endpoints.rules.base}?include_inactive=1`);
       setRules((data.data || []).filter((rule) => rule.rule_type === "BREAK_TIME"));
       return true;
     } catch (error) {

@@ -10,17 +10,10 @@ const router = express.Router();
 const invoiceCtrl = require('./controllers/invoiceController');
 const customerCtrl = require('./controllers/customerController');
 const authMiddleware = require('../middleware/auth');
+const { requireModule } = require('../middleware/permissions');
 
-const adminGuard = (req, res, next) => {
-  const userRole = req.user?.role?.toLowerCase();
-  if (userRole === 'admin' || userRole === 'administration' || userRole === 'sales') {
-    return next();
-  }
-  return res.status(403).json({
-    success: false,
-    message: 'Access denied. Clients module is restricted to Admin/Sales only.',
-  });
-};
+const adminGuard = requireModule('sales', (user) =>
+  ['admin', 'administration', 'sales'].includes(String(user?.role || '').toLowerCase()));
 
 router.get('/', authMiddleware, adminGuard, invoiceCtrl.getClients);
 router.post('/', authMiddleware, adminGuard, customerCtrl.createCustomer);

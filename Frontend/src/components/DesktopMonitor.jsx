@@ -173,7 +173,7 @@ const DesktopMonitor = () => {
           if (typeof bridge.captureScreen !== "function") {
             nextScreenshotAt = Number.POSITIVE_INFINITY;
             setError(
-              "This desktop app version does not support full-display capture. Install the latest Digious CRM Desktop app and restart it.",
+              "This desktop app version does not support full-display capture. Install the latest desktop app and restart it.",
             );
             return;
           }

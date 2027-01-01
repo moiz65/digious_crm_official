@@ -1,3 +1,4 @@
+import { companyName } from '../../utils/branding';
 import React, { useState } from 'react';
 import Sidebar from '../../components/Sidebar';
 import SuperadminCustomer from '../../components/SuperadminCustomer';
@@ -48,7 +49,7 @@ const Attendance = () => {
                 </svg>
               </div>
               <h1 className="text-lg font-bold bg-gradient-to-r from-[#349dff] to-[#1e87e6] bg-clip-text text-transparent">
-                Digious CRM
+                {companyName()}
               </h1>
             </div>
 

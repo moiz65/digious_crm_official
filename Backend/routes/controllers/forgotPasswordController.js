@@ -1,3 +1,4 @@
+const { getCompanySettings } = require("../../utils/companySettings");
 
 const pool = require('../../config/database');
 const bcrypt = require('bcryptjs');
@@ -101,13 +102,13 @@ exports.forgotPassword = async (req, res) => {
     const transporter = createTransporter();
     
     const mailOptions = {
-      from: `"${process.env.SMTP_FROM_NAME || 'Digious CRM'}" <${process.env.SMTP_EMAIL}>`,
+      from: `"${(await getCompanySettings()).company_name} CRM" <${process.env.SMTP_EMAIL}>`,
       to: email,
-      subject: 'Password Reset - Digious CRM',
+      subject: `Password Reset - ${(await getCompanySettings()).company_name}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="text-align: center; padding: 20px 0; border-bottom: 2px solid #349dff;">
-            <h1 style="color: #349dff; margin: 0;">Digious CRM</h1>
+            <h1 style="color: #349dff; margin: 0;">${(await getCompanySettings()).company_name}</h1>
             <p style="color: #666; margin: 5px 0 0;">Password Reset Request</p>
           </div>
           
@@ -133,7 +134,7 @@ exports.forgotPassword = async (req, res) => {
           
           <div style="border-top: 1px solid #eee; padding: 20px 0; text-align: center;">
             <p style="color: #999; font-size: 12px; margin: 0;">
-              &copy; ${new Date().getFullYear()} Digious Solutions. All rights reserved.
+              &copy; ${new Date().getFullYear()} ${(await getCompanySettings()).company_name}. All rights reserved.
             </p>
           </div>
         </div>

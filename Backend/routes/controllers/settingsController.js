@@ -39,8 +39,9 @@ const {
   connectToDevice,
   resetDeviceConnection,
 } = require("./zkTimeController");
+const { hasModule } = require("../../middleware/permissions");
 
-const requireAdmin = (req, res, next) => {
+const requireAdmin = async (req, res, next) => {
   const role = String(req.user?.role || "")
     .trim()
     .toLowerCase();
@@ -50,7 +51,7 @@ const requireAdmin = (req, res, next) => {
     role === "superadmin" ||
     role.includes("super admin");
 
-  if (!allowed) {
+  if (!allowed && !(await hasModule(req.user, "settings", req.method).catch(() => false))) {
     return res.status(403).json({
       success: false,
       message: "Only Super Admin can manage system settings",

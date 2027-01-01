@@ -1,3 +1,4 @@
+import { companyName } from './branding';
 export const showDesktopNotification = (message, type, id, { title, onClick } = {}) => {
   if (
     typeof window === "undefined" ||
@@ -9,7 +10,7 @@ export const showDesktopNotification = (message, type, id, { title, onClick } = 
 
   try {
     const notification = new window.Notification(
-      title || (type === "error" ? "Digious CRM - Error" : "Digious CRM - Success"),
+      title || (type === "error" ? `${companyName()} - Error` : `${companyName()} - Success`),
       {
         body: message,
         icon: "/favicon.ico",

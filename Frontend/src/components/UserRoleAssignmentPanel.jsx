@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Loader2, RefreshCw, RotateCcw, Save, Search, Users } from 'lucide-react';
+import { Check, KeyRound, Loader2, RefreshCw, RotateCcw, Save, Search, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { endpoints } from '../config/api';
 import { useTheme, tokens } from '../utils/theme';
+import ModuleAccessDialog from './ModuleAccessDialog';
 
 const pageExt = {
   light: {
@@ -65,6 +66,8 @@ export default function UserRoleAssignmentPanel({ roles = [] }) {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
+  const [accessUser, setAccessUser] = useState(null);
+  const closeAccess = useCallback(() => setAccessUser(null), []);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -244,6 +247,14 @@ export default function UserRoleAssignmentPanel({ roles = [] }) {
                           </button>
                         );
                       })}
+                      <button
+                        type="button"
+                        onClick={() => setAccessUser(u)}
+                        className={`inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-full border border-dashed px-3 py-1 text-xs font-semibold ${ui.chipOff}`}
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        Extra access
+                      </button>
                     </div>
                   </fieldset>
 
@@ -276,6 +287,8 @@ export default function UserRoleAssignmentPanel({ roles = [] }) {
           </>
         )}
       </div>
+
+      {accessUser && <ModuleAccessDialog user={accessUser} onClose={closeAccess} />}
     </div>
   );
 }

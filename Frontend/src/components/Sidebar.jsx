@@ -1,3 +1,7 @@
+import { companyName } from '../utils/branding';
+import HrSidebar from './HrSidebar';
+import EmployeeSidebar from './EmployeeSidebar';
+import { grantedPages } from '../utils/moduleAccess';
 import React, { useState, useEffect, useRef } from 'react';
 import { NotificationBell } from './Notifications';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -23,6 +27,7 @@ import {
   ClipboardList,
   RefreshCw,
   Users,
+  UserCog,
   DollarSign,
   CreditCard,
   Wallet,
@@ -41,7 +46,7 @@ import {
 } from 'lucide-react';
 
 /**
- * Responsive layout (mirrors HrSidebar / AdminSidebar)
+ * Responsive layout (mirrors HrSidebar)
  *  - < 768px   : slide-in drawer (floating menu button, top-left)
  *  - 768-1023  : slim floating icon rail (always collapsed)
  *  - >= 1024   : floating sidebar card, collapsible via isCollapsed / setIsCollapsed
@@ -107,7 +112,7 @@ const Sidebar = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logoutNoCheckout, user } = useAuth();
+  const { logoutNoCheckout, user, access } = useAuth();
   const { isDark, setTheme } = useTheme();
   const s = isDark ? S.dark : S.light;
 
@@ -122,14 +127,13 @@ const Sidebar = ({
   const isDesktop = bp === 'desktop';
   const collapsed = bp === 'tablet' || (isDesktop && isCollapsed);
 
-  const menuItems = [
+  const baseItems = [
     // Overview
     { id: 'dashboard', group: 'Overview', icon: BarChart3, label: 'Dashboard', path: '/dashboard' },
     { id: 'announcements', group: 'Business', icon: Megaphone, label: 'Announcements', path: '/announcements' },
 
     // Business
-    // Announcements
-    { id: 'announcements', group: 'Business', label: 'Announcements', icon: Megaphone, path: '/announcements' },
+    { id: 'memos', group: 'Business', icon: FileText, label: 'Memos', path: '/admin/memos' },
 
     // Operations
     {
@@ -194,7 +198,9 @@ const Sidebar = ({
         { id: 'holidays', label: 'Holidays', icon: Calendar, path: '/admin/settings/holidays' },
       ],
     },
+    { id: 'my-settings', group: 'Business', icon: UserCog, label: 'My Settings', path: '/my-settings' },
   ];
+  const menuItems = [...baseItems, ...grantedPages(access, baseItems)];
 
   const groups = GROUP_ORDER.map((name) => ({
     name,
@@ -373,10 +379,10 @@ const Sidebar = ({
       >
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-600 text-sm font-bold text-white shadow-md shadow-blue-500/30">
-            D
+            {companyName().charAt(0).toUpperCase()}
           </span>
           {!isCollapsedView && (
-            <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>Digious CRM</span>
+            <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>{companyName()}</span>
           )}
         </div>
 
@@ -421,9 +427,6 @@ const Sidebar = ({
                 <p className={`truncate text-xs ${s.sub}`}>
                   {user?.designation || 'Administrator'}
                 </p>
-              </div>
-              <div className="flex h-8 w-8 items-center justify-center">
-                <NotificationBell />
               </div>
               <NotificationBell />
             </>
@@ -532,7 +535,7 @@ const Sidebar = ({
           {!isCollapsedView && <span>Logout</span>}
         </button>
         {!isCollapsedView && (
-          <p className={`pt-1 text-center text-[11px] ${s.copy}`}>© 2026 Digious CRM</p>
+          <p className={`pt-1 text-center text-[11px] ${s.copy}`}>© {new Date().getFullYear()} {companyName()}</p>
         )}
       </div>
     </div>
@@ -594,4 +597,12 @@ const Sidebar = ({
   );
 };
 
-export default Sidebar;
+// Pages shared through a module grant still show the signed-in person's own menu.
+const ByRole = (props) => {
+  const { ownRole: role } = useAuth();
+  if (role === 'hr') return <HrSidebar {...props} />;
+  if (role === 'employee') return <EmployeeSidebar {...props} />;
+  return <Sidebar {...props} />;
+};
+
+export default ByRole;

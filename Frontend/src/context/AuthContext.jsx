@@ -1,5 +1,6 @@
 // context/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { endpoints } from '../config/api';
 
 const AuthContext = createContext();
 
@@ -8,6 +9,8 @@ export const AuthProvider = ({ children }) => {
   const [role, setRole] = useState(null);
   const [token, setToken] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Modules granted by roles or directly; null until fetched.
+  const [access, setAccess] = useState(null);
 
   // Check if user is already logged in (from localStorage)
   useEffect(() => {
@@ -147,7 +150,34 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, [user]);
 
+  // Refetch on window focus so a new grant or an expiry shows without logging out.
+  useEffect(() => {
+    if (!token || !role) {
+      setAccess(null);
+      return undefined;
+    }
+    let cancelled = false;
+    const load = () => fetch(`${endpoints.roles.base}/me/access`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.json())
+      .then((body) => {
+        if (!body.success) throw new Error(body.message);
+        if (!cancelled) setAccess(body.data);
+      })
+      .catch((error) => {
+        console.warn('Module access unavailable:', error.message);
+        if (!cancelled) setAccess((prev) => prev || { permissions: [] });
+      });
+    load();
+    window.addEventListener('focus', load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', load);
+    };
+  }, [token, role]);
+
   const value = {
+    ownRole: role,
+    access,
     user,
     role,
     token,
@@ -160,6 +190,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
+/** Inside a page opened through a module grant, the page behaves as the role it was built for. */
+export const ActingAs = ({ role, children }) => {
+  const auth = useContext(AuthContext);
+  return <AuthContext.Provider value={{ ...auth, role }}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {

@@ -9,12 +9,12 @@ const ProtectedModule = ({
   title, 
   description 
 }) => {
-  const { isModuleUnlocked, requestAccess, lockModule } = usePasscode();
+  const { isModuleUnlocked, requestAccess, lockModule, lockEnabled } = usePasscode();
   const isUnlocked = isModuleUnlocked(moduleName);
   
-  // Debug log to check if provider is working
-  console.log('ProtectedModule - Module:', moduleName, 'Unlocked:', isUnlocked);
-  
+  if (lockEnabled === null) return null;
+  if (!lockEnabled) return children;
+
   if (!isUnlocked) {
     return (
       <div className="min-h-[400px] flex items-center justify-center">

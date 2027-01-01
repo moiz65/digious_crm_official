@@ -1,3 +1,5 @@
+import useBreakRules from '../hooks/useBreakRules';
+import BirthdayCard from './BirthdayCard';
 import React, { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import AttendanceCorrectionModal from "./AttendanceCorrectionModal";
@@ -88,13 +90,6 @@ const formatRemainingTime = (seconds) => {
 };
 
 const SHIFT_TARGET_MINUTES = 9 * 60;
-
-const BREAK_TYPES = [
-  { type: "Smoke", label: "Smoke", icon: Cigarette, maxPerDay: 9, duration: 5 },
-  { type: "Dinner", label: "Dinner", icon: Utensils, maxPerDay: 1, duration: 45 },
-  { type: "Washroom", label: "Washroom", icon: User, maxPerDay: null, duration: 10 },
-  { type: "Prayer", label: "Prayer", icon: Activity, maxPerDay: null, duration: 10 },
-];
 
 /* ------------------------------------------------------------------ */
 /* presentational pieces                                              */
@@ -223,6 +218,9 @@ const EmployeeAttendanceDashboard = () => {
   const [productivityError, setProductivityError] = useState("");
   const [isCheckedIn, setIsCheckedIn] = useState(false);
   const [activeBreaks, setActiveBreaks] = useState([]);
+  const breakRules = useBreakRules();
+  // A break whose rule was just removed can still be open; 10 min is the server's default for it.
+  const minutesFor = (type) => breakRules.find((r) => r.type === type)?.duration ?? 10;
   const [breakTimers, setBreakTimers] = useState({});
   const [loading, setLoading] = useState(true);
   const [chartView, setChartView] = useState("weekly");
@@ -590,12 +588,7 @@ const EmployeeAttendanceDashboard = () => {
       const totalDinner =
         breakRecord.break_type === "Dinner" ? priorDinner + duration : duration;
 
-      const maxDuration =
-        breakRecord.break_type === "Dinner"
-          ? 45
-          : breakRecord.break_type === "Smoke"
-            ? 5
-            : 10;
+      const maxDuration = minutesFor(breakRecord.break_type);
       const maxSeconds = maxDuration * 60;
 
       const effectiveSeconds =
@@ -1124,7 +1117,7 @@ const EmployeeAttendanceDashboard = () => {
                 </SectionTitle>
 
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                  {BREAK_TYPES.map((bt) => {
+                  {breakRules.map((bt) => {
                     const Icon = bt.icon;
                     const activeBreak = activeBreaks.find(
                       (b) => b.break_type === bt.type,
@@ -1151,10 +1144,10 @@ const EmployeeAttendanceDashboard = () => {
                       subNote = over
                         ? `+${formatElapsedTime(used - bt.duration * 60)} over`
                         : `${formatElapsedTime(used)} / ${bt.duration}m`;
-                    } else if (bt.type === "Smoke") {
+                    } else if (bt.type === "Smoke" && bt.maxPerDay) {
                       const cnt = attendanceData?.smoke_break_count || 0;
-                      isLimitReached = cnt >= 9;
-                      note = `${cnt}/9 used`;
+                      isLimitReached = cnt >= bt.maxPerDay;
+                      note = `${cnt}/${bt.maxPerDay} used`;
                       subNote = `${bt.duration} min each`;
                     } else if (bt.type === "Dinner") {
                       const usedMin = attendanceData?.dinner_break_duration_minutes || 0;
@@ -1172,11 +1165,9 @@ const EmployeeAttendanceDashboard = () => {
                         note = `${totalMin} min`;
                         subNote = "available";
                       }
-                    } else if (bt.type === "Washroom") {
-                      note = `${attendanceData?.washroom_break_count || 0}× today`;
-                      subNote = `${bt.duration} min each`;
-                    } else if (bt.type === "Prayer") {
-                      note = `${attendanceData?.prayer_break_count || 0}× today`;
+                    } else if (bt.type === "Washroom" || bt.type === "Prayer") {
+                      // Only the built-in types have their own daily counter
+                      note = `${attendanceData?.[`${bt.type.toLowerCase()}_break_count`] || 0}× today`;
                       subNote = `${bt.duration} min each`;
                     }
 
@@ -1192,7 +1183,7 @@ const EmployeeAttendanceDashboard = () => {
                         onClick={() => handleBreakStart(bt.type)}
                         disabled={disabled}
                         className={`relative flex min-h-[96px] flex-col items-start justify-between rounded-2xl p-3.5 text-left transition sm:min-h-[112px] sm:p-4 ${
-                          isDark ? CARD_COLORS[BREAK_TONES[bt.type]] : LIGHT_BREAK_COLOR
+                          isDark ? CARD_COLORS[BREAK_TONES[bt.type] || "blue"] : LIGHT_BREAK_COLOR
                         } text-white ${
                           !disabled
                             ? "hover:-translate-y-0.5 hover:shadow-md"
@@ -1236,12 +1227,7 @@ const EmployeeAttendanceDashboard = () => {
                   <div className="mt-5 space-y-3">
                     {activeBreaks.map((b) => {
                       const elapsed = breakTimers[b.id] || 0;
-                      const maxDuration =
-                        b.break_type === "Dinner"
-                          ? 45
-                          : b.break_type === "Smoke"
-                            ? 5
-                            : 10;
+                      const maxDuration = minutesFor(b.break_type);
                       const maxSeconds = maxDuration * 60;
 
                       const priorDinner = attendanceData?.dinner_break_duration_minutes || 0;
@@ -1805,6 +1791,7 @@ const EmployeeAttendanceDashboard = () => {
                 </div>
               </div>
             </div>
+            <BirthdayCard />
           </div>
         </main>
       </div>

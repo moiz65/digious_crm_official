@@ -1,5 +1,6 @@
 // InvoiceManagement.jsx — Professional revamp: theme tokens follow the app theme (isDark), bugs fixed.
 // Rendered inside the existing app layout — it does NOT render its own Sidebar.
+import { companyName } from '../utils/branding';
 import React, {
   useState, useEffect, useRef, useCallback, useMemo,
 } from "react";
@@ -215,7 +216,7 @@ const computeStats = (list) => {
    COMPANY DETAILS
    ═══════════════════════════════════════════════════════════════════════════ */
 const DEFAULT_COMPANY_DETAILS = {
-  name: "Digious Solutions",
+  get name() { return companyName(); },
   phone: "(+92) 33 127 38475",
   email: "digious.info@gmail.com",
   website: "www.digioussolutions.com",

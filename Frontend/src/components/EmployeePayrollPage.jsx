@@ -1,3 +1,4 @@
+import { companyName } from '../utils/branding';
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Calendar, TrendingDown, TrendingUp, FileText, Eye, X, AlertCircle,
@@ -186,7 +187,7 @@ const generatePayslipPDF = (payroll, companyLogo = null) => {
 
   const logoHTML = companyLogo
     ? `<img src="${companyLogo}" alt="Company Logo" style="height: 50px; width: auto; object-fit: contain; max-height: 55px;" />`
-    : `<svg viewBox="0 0 100 100" width="50" height="50" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" rx="12" fill="#2563eb"/><text x="50" y="68" text-anchor="middle" font-size="40" font-weight="700" fill="white" font-family="Arial">D</text></svg>`;
+    : `<svg viewBox="0 0 100 100" width="50" height="50" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" rx="12" fill="#2563eb"/><text x="50" y="68" text-anchor="middle" font-size="40" font-weight="700" fill="white" font-family="Arial">${companyName().charAt(0).toUpperCase().replace(/[<&]/, "")}</text></svg>`;
 
   const pdfContent = document.createElement("div");
   pdfContent.style.width = "794px";
@@ -332,7 +333,7 @@ const generatePayslipPDF = (payroll, companyLogo = null) => {
       </div>
       <div class="footer">
         <span>System-generated payslip · For discrepancies, contact HR</span>
-        <div class="right"><strong>Digious Solutions</strong> · ${currentDate} · Confidential</div>
+        <div class="right"><strong>${companyName().replace(/</g, "&lt;")}</strong> · ${currentDate} · Confidential</div>
       </div>
     </div>
   `;

@@ -1,3 +1,4 @@
+import { companyName } from '../../utils/branding';
 import React, { useState } from 'react';
 import { Menu, Zap } from 'lucide-react';
 import HrSidebar from '../../components/HrSidebar';
@@ -40,7 +41,7 @@ const HrMemos = () => {
               <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${T.endBtn}`}>
                 <Zap className="h-4 w-4" />
               </div>
-              <h1 className={`text-lg ${T.title}`}>Digious CRM</h1>
+              <h1 className={`text-lg ${T.title}`}>{companyName()}</h1>
             </div>
 
             <div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${T.endBtn}`}>

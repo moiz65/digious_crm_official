@@ -1,3 +1,6 @@
+import { companyName } from '../utils/branding';
+import EmployeeSidebar from './EmployeeSidebar';
+import { grantedPages } from '../utils/moduleAccess';
 import React, { useState, useEffect, useRef } from 'react';
 import { NotificationBell } from './Notifications';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -7,6 +10,7 @@ import { useTheme } from '../utils/theme';
 import {
   LayoutDashboard,
   Users,
+  UserCog,
   Calendar,
   FileText,
   LogOut,
@@ -23,11 +27,10 @@ import {
   X,
   DollarSign,
   Megaphone,
-  Bell,
 } from 'lucide-react';
 
 /**
- * Responsive layout (mirrors EmployeeSidebar / AdminSidebar)
+ * Responsive layout (mirrors EmployeeSidebar)
  *  - < 768px   : slide-in drawer (floating menu button, top-left)
  *  - 768-1023  : slim floating icon rail (always collapsed)
  *  - >= 1024   : floating sidebar card, collapsible via isCollapsed / setIsCollapsed
@@ -89,7 +92,7 @@ const HrSidebar = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logoutNoCheckout, user } = useAuth();
+  const { logoutNoCheckout, user, access } = useAuth();
   const { isDark, setTheme } = useTheme();
   const s = isDark ? S.dark : S.light;
 
@@ -104,7 +107,7 @@ const HrSidebar = ({
   const isDesktop = bp === 'desktop';
   const collapsed = bp === 'tablet' || (isDesktop && isCollapsed);
 
-  const menuItems = [
+  const baseItems = [
     {
       id: 'dashboard',
       group: 'Workspace',
@@ -147,7 +150,9 @@ const HrSidebar = ({
     { id: 'announcements', group: 'Workspace', icon: Megaphone, label: 'Announcements', path: '/announcements' },
     { id: 'profile', group: 'Account', icon: User, label: 'My Profile', path: '/employee/hr/profile' },
     { id: 'payroll', group: 'Account', icon: DollarSign, label: 'My Payroll', path: '/employee/hr/payroll' },
+    { id: 'my-settings', group: 'Account', icon: UserCog, label: 'My Settings', path: '/my-settings' },
   ];
+  const menuItems = [...baseItems, ...grantedPages(access, baseItems)];
 
   const groups = GROUP_ORDER.map((name) => ({
     name,
@@ -324,10 +329,10 @@ const HrSidebar = ({
       >
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-600 text-sm font-bold text-white shadow-md shadow-blue-500/30">
-            D
+            {companyName().charAt(0).toUpperCase()}
           </span>
           {!isCollapsedView && (
-            <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>Digious CRM</span>
+            <span className={`text-sm font-semibold tracking-tight ${s.brand}`}>{companyName()}</span>
           )}
         </div>
 
@@ -371,13 +376,7 @@ const HrSidebar = ({
                 <p className={`truncate text-sm font-semibold ${s.name}`}>{displayName}</p>
                 <p className={`truncate text-xs ${s.sub}`}>{user?.designation || 'HR Manager'}</p>
               </div>
-              <button
-                title="Notifications"
-                className={`relative flex h-8 w-8 items-center justify-center rounded-lg transition ${s.ghost}`}
-              >
-                <Bell className="h-4 w-4" />
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
-              </button>
+              <NotificationBell />
             </>
           )}
         </div>
@@ -484,7 +483,7 @@ const HrSidebar = ({
           {!isCollapsedView && <span>Logout</span>}
         </button>
         {!isCollapsedView && (
-          <p className={`pt-1 text-center text-[11px] ${s.copy}`}>© 2026 Digious CRM</p>
+          <p className={`pt-1 text-center text-[11px] ${s.copy}`}>© {new Date().getFullYear()} {companyName()}</p>
         )}
       </div>
     </div>
@@ -546,4 +545,11 @@ const HrSidebar = ({
   );
 };
 
-export default HrSidebar;
+// Pages shared through a module grant still show the signed-in person's own menu.
+const ByRole = (props) => {
+  const { ownRole: role } = useAuth();
+  if (role === 'employee') return <EmployeeSidebar {...props} />;
+  return <HrSidebar {...props} />;
+};
+
+export default ByRole;

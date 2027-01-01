@@ -1,3 +1,4 @@
+const { getCompanySettings } = require("../../utils/companySettings");
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
@@ -90,154 +91,6 @@ const getUserInfo = async (userId) => {
 
   console.log("❌ User not found");
   return null;
-};
-
-// Get passcode status
-exports.getPasscodeStatus = async (req, res) => {
-  try {
-    const employeeId = req.user.employeeId; // ✅ Use employeeId, not userId
-    const role = String(req.user?.role || "").toLowerCase();
-    const isAdmin =
-      role === "admin" ||
-      role === "super_admin" ||
-      role === "superadmin" ||
-      role.includes("super admin");
-
-    console.log("🔍 Employee ID from token:", employeeId);
-    console.log("Is Admin:", isAdmin);
-
-    if (isAdmin) {
-      const [rows] = await pool.query(
-        "SELECT id FROM user_passcodes WHERE admin_id = ?",
-        [req.user.userId],
-      );
-      return res.json({
-        success: true,
-        data: {
-          hasPasscode: rows.length > 0,
-          isActive: true,
-          isAdmin: true,
-          userType: "admin",
-        },
-      });
-    }
-
-    // Employee check - direct employee_id se
-    const [rows] = await pool.query(
-      "SELECT id FROM user_passcodes WHERE employee_id = ?",
-      [employeeId], // ✅ 44 use hoga
-    );
-
-    const hasPasscode = rows.length > 0;
-    console.log("Employee ID:", employeeId, "hasPasscode:", hasPasscode);
-
-    res.json({
-      success: true,
-      data: {
-        hasPasscode: hasPasscode,
-        isActive: true,
-        isAdmin: false,
-        userType: "employee",
-      },
-    });
-  } catch (error) {
-    console.error("Error getting passcode status:", error);
-    res.status(500).json({ success: false, message: "Server error" });
-  }
-};
-
-// Set initial passcode (Only for employees) - WITH SAFE AUDIT LOG
-exports.setPasscode = async (req, res) => {
-  const connection = await pool.getConnection();
-  try {
-    const employeeId = req.user.employeeId;
-    const { passcode } = req.body;
-
-    console.log("=========================================");
-    console.log("📝 SET PASSCODE REQUEST");
-    console.log("Employee ID from token:", employeeId);
-    console.log("=========================================");
-
-    // Validation
-    if (!passcode) {
-      return res.status(400).json({
-        success: false,
-        message: "Passcode is required",
-      });
-    }
-
-    if (passcode.length < 4 || passcode.length > 10) {
-      return res.status(400).json({
-        success: false,
-        message: "Passcode must be 4-10 characters",
-      });
-    }
-
-    await connection.beginTransaction();
-
-    // Check if passcode already exists
-    const [existing] = await connection.query(
-      "SELECT id FROM user_passcodes WHERE employee_id = ?",
-      [employeeId],
-    );
-
-    if (existing.length > 0) {
-      await connection.rollback();
-      return res.status(400).json({
-        success: false,
-        message: "Passcode already set. Use reset option.",
-      });
-    }
-
-    // Hash passcode
-    const salt = await bcrypt.genSalt(10);
-    const passcodeHash = await bcrypt.hash(passcode, salt);
-
-    // Insert using employee_id
-    await connection.query(
-      `INSERT INTO user_passcodes (employee_id, passcode_hash, favorite_movie, created_at) 
-       VALUES (?, ?, ?, NOW())`,
-      [employeeId, passcodeHash, ""],
-    );
-
-    console.log("✅ Passcode inserted for employee_id:", employeeId);
-
-    // ✅ Safe audit log - with try-catch
-    try {
-      if (typeof addEmployeeAuditLog === "function") {
-        await addEmployeeAuditLog(
-          employeeId,
-          "SET",
-          "SUCCESS",
-          req.ip || null,
-          req.headers["user-agent"] || null,
-        );
-      } else {
-        console.log(
-          "⚠️ addEmployeeAuditLog function not available, skipping audit log",
-        );
-      }
-    } catch (auditError) {
-      console.error("Audit log error (non-critical):", auditError.message);
-      // Don't fail the main operation
-    }
-
-    await connection.commit();
-
-    res.json({
-      success: true,
-      message: "Passcode set successfully",
-    });
-  } catch (error) {
-    await connection.rollback();
-    console.error("Error setting passcode:", error);
-    res.status(500).json({
-      success: false,
-      message: "Server error: " + error.message,
-    });
-  } finally {
-    connection.release();
-  }
 };
 
 // Verify passcode
@@ -492,9 +345,9 @@ exports.sendPasscodeResetOtp = async (req, res) => {
 
     try {
       await transporter.sendMail({
-        from: `"${process.env.SMTP_FROM_NAME || "Digious CRM"}" <${process.env.SMTP_EMAIL}>`,
+        from: `"${(await getCompanySettings()).company_name} CRM" <${process.env.SMTP_EMAIL}>`,
         to: identity.email,
-        subject: "Passcode Reset Verification Code - Digious CRM",
+        subject: `Passcode Reset Verification Code - ${(await getCompanySettings()).company_name}`,
         text: `Hello ${identity.name || "there"},\n\nYour passcode reset verification code is ${otp}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
       });
     } catch (error) {

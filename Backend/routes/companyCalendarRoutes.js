@@ -1,6 +1,7 @@
 const express = require("express");
 const pool = require("../config/database");
 const authMiddleware = require("../middleware/auth");
+const { hrDelegate } = require("../middleware/permissions");
 const {
   ensureCompanyCalendarTable,
   formatCalendarDate,
@@ -85,7 +86,7 @@ router.get("/", async (req, res) => {
   }
 });
 
-router.put("/:date", authMiddleware, requireHrOrAdmin, async (req, res) => {
+router.put("/:date", authMiddleware, hrDelegate, requireHrOrAdmin, async (req, res) => {
   try {
     const { date } = req.params;
     const { title, type = "holiday" } = req.body;
@@ -186,7 +187,7 @@ router.put("/:date", authMiddleware, requireHrOrAdmin, async (req, res) => {
   }
 });
 
-router.delete("/:date", authMiddleware, requireHrOrAdmin, async (req, res) => {
+router.delete("/:date", authMiddleware, hrDelegate, requireHrOrAdmin, async (req, res) => {
   try {
     const { date } = req.params;
     if (!isValidCalendarDate(date)) {

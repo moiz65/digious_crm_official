@@ -3,14 +3,13 @@ const express = require('express');
 const router = express.Router();
 const passcodeController = require('./controllers/passcodeController');
 const authMiddleware = require('../middleware/auth');
+const lock = require('./controllers/passcodeLockController');
 
-// Get passcode status (whether user has set passcode or not)
-// Supports both admin and employee users
-router.get('/status', authMiddleware, passcodeController.getPasscodeStatus);
-
-// Set initial passcode
-// Only for employee users (admin passcode is auto-set)
-router.post('/set', authMiddleware, passcodeController.setPasscode);
+// Status and the on/off setting (every account, own row only)
+router.get('/status', authMiddleware, lock.getStatus);
+router.post('/enable', authMiddleware, lock.enable);
+router.post('/disable', authMiddleware, lock.disable);
+router.post('/change', authMiddleware, lock.change);
 
 // Verify passcode for module access
 // Supports both admin and employee users

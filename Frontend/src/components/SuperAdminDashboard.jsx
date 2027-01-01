@@ -795,7 +795,6 @@ export function SuperAdminDashboard() {
                   </p>
                 </aside>
               </div>
-
               <BirthdayCard />
             </div>
           </PagePreloader>

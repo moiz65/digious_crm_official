@@ -90,7 +90,8 @@ export const PasscodeProvider = ({ children }) => {
 
   const [lockedModules, setLockedModules] = useState(buildLockedFromSession);
   const [showPasscodeModal, setShowPasscodeModal] = useState(false);
-  const [showSetupModal, setShowSetupModal] = useState(false);
+  // Each person's own setting; null until known.
+  const [lockEnabled, setLockEnabled] = useState(null);
   const [showResetModal, setShowResetModal] = useState(false);
   const [currentModule, setCurrentModule] = useState(null);
   const [tempUnlocked, setTempUnlocked] = useState({});
@@ -130,39 +131,37 @@ export const PasscodeProvider = ({ children }) => {
       );
       const data = await response.json();
 
-      if (data.success) {
-        if (data.data.isAdmin) {
-          setShowSetupModal(false);
-          setHasPasscode(true);
-        } else if (data.data.hasPasscode) {
-          setShowSetupModal(false);
-          setHasPasscode(true);
-        } else {
-          setShowSetupModal(true);
-          setHasPasscode(false);
-        }
-      }
+      if (!data.success) throw new Error(data.message);
+      setHasPasscode(data.data.hasPasscode);
+      setLockEnabled(data.data.enabled);
     } catch (error) {
       console.error("Error checking passcode status:", error);
+      setLockEnabled(true); // unknown: stay locked
     }
   }, []);
 
   useEffect(() => {
-    if (!token) {
-      setShowSetupModal(false);
-      setHasPasscode(false);
-      return;
-    }
-    checkPasscodeStatus();
+    setLockEnabled(null);
+    setHasPasscode(false);
+    if (token) checkPasscodeStatus();
   }, [checkPasscodeStatus, token]);
+
+  // After the setting changes, drop this session's unlocks so it takes effect at once.
+  const refreshPasscodeStatus = async () => {
+    clearSessionUnlock();
+    setTempUnlocked({});
+    setLockedModules({ ...DEFAULT_LOCKED });
+    await checkPasscodeStatus();
+  };
 
   const isModuleUnlocked = useCallback(
     (moduleName) => {
+      if (lockEnabled === false) return true;
       const saved = readSessionUnlock();
       if (saved.all || saved.modules[moduleName]) return true;
       return !lockedModules[moduleName] || !!tempUnlocked[moduleName];
     },
-    [lockedModules, tempUnlocked],
+    [lockEnabled, lockedModules, tempUnlocked],
   );
 
   const unlockModule = async (moduleName, passcode, permanent = false) => {
@@ -216,39 +215,6 @@ export const PasscodeProvider = ({ children }) => {
     } catch (error) {
       console.error("Error verifying passcode:", error);
       toast.error("❌ Failed to verify passcode");
-      return false;
-    }
-  };
-
-  const setPasscode = async (passcode) => {
-    try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(
-        `${process.env.REACT_APP_API_URL}/api/v1/passcode/set`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ passcode }),
-        },
-      );
-
-      const data = await response.json();
-
-      if (data.success) {
-        setHasPasscode(true);
-        setShowSetupModal(false);
-        toast.success("✅ Passcode set successfully!");
-        await checkPasscodeStatus();
-        return true;
-      }
-      toast.error(`❌ ${data.message}`);
-      return false;
-    } catch (error) {
-      console.error("Error setting passcode:", error);
-      toast.error("❌ Failed to set passcode");
       return false;
     }
   };
@@ -374,111 +340,6 @@ export const PasscodeProvider = ({ children }) => {
       window.removeEventListener("auth:loggedOut", resetUnlocks);
     };
   }, []);
-
-  // Passcode Setup Modal (First time)
-  const SetupPasscodeModal = () => {
-    const [passcode, setPasscodeLocal] = useState("");
-    const [confirmPasscode, setConfirmPasscode] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
-
-    if (!showSetupModal) return null;
-
-    const handleSubmit = async (e) => {
-      e.preventDefault();
-
-      if (passcode !== confirmPasscode) {
-        toast.error("Passcodes do not match!");
-        return;
-      }
-      if (passcode.length < 4) {
-        toast.error("Passcode must be at least 4 characters");
-        return;
-      }
-      if (passcode.length > 10) {
-        toast.error("Passcode must be at most 10 characters");
-        return;
-      }
-      setIsLoading(true);
-      try {
-        const ok = await setPasscode(passcode);
-        if (ok) {
-          setPasscodeLocal("");
-          setConfirmPasscode("");
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    return (
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
-        <div className={`rounded-2xl p-6 max-w-md w-full shadow-2xl ${t.card}`}>
-          <div className="flex items-center gap-3 mb-4">
-            <div
-              className={`p-2 rounded-xl ${
-                isDark
-                  ? "bg-sky-400/10 text-sky-400"
-                  : "bg-blue-100 text-blue-600"
-              }`}
-            >
-              <Key className="h-6 w-6" />
-            </div>
-            <h3 className={`text-xl font-bold ${t.title}`}>
-              Set Security Passcode
-            </h3>
-          </div>
-
-          <p className={`text-sm mb-4 ${t.muted}`}>
-            Please set a security passcode to protect confidential modules.
-            You'll need this passcode to access payroll, expenses, and other
-            sensitive information. If you forget it, you can reset it using a
-            verification code sent to your registered email.
-          </p>
-
-          <form onSubmit={handleSubmit}>
-            <div className="mb-4">
-              <label className={`block text-sm font-medium mb-2 ${t.text}`}>
-                Security Passcode (4-10 characters)
-              </label>
-              <input
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscodeLocal(e.target.value)}
-                placeholder="Enter passcode"
-                className={inputCls}
-                required
-                autoFocus
-                disabled={isLoading}
-              />
-            </div>
-
-            <div className="mb-4">
-              <label className={`block text-sm font-medium mb-2 ${t.text}`}>
-                Confirm Passcode
-              </label>
-              <input
-                type="password"
-                value={confirmPasscode}
-                onChange={(e) => setConfirmPasscode(e.target.value)}
-                placeholder="Confirm passcode"
-                className={inputCls}
-                required
-                disabled={isLoading}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className={`w-full px-4 py-2.5 rounded-xl font-medium transition-colors ${t.endBtn} disabled:opacity-50 disabled:cursor-not-allowed`}
-            >
-              {isLoading ? "Setting Passcode..." : "Set Passcode & Continue"}
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  };
 
   // Passcode Verify Modal
   const PasscodeModal = () => {
@@ -770,7 +631,7 @@ export const PasscodeProvider = ({ children }) => {
               type="button"
               onClick={() => {
                 setShowResetModal(false);
-                setShowPasscodeModal(true);
+                setShowPasscodeModal(!!currentModule);
                 setOtpRequested(false);
                 setMaskedEmail("");
                 setOtp("");
@@ -797,11 +658,12 @@ export const PasscodeProvider = ({ children }) => {
         lockModule,
         requestAccess,
         hasPasscode,
+        lockEnabled,
+        refreshPasscodeStatus,
         setShowResetModal,
       }}
     >
       {children}
-      <SetupPasscodeModal />
       <PasscodeModal />
       <ResetPasscodeModal />
     </PasscodeContext.Provider>

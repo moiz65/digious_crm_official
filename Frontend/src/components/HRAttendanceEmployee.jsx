@@ -1705,7 +1705,7 @@ const BreakDetailsModal = ({ isOpen, onClose, breaks, date, employeeName }) => {
                         <div className="space-y-4">
                             {breaks.map((breakItem, index) => {
                                 const breakType =
-                                    BREAK_TYPES[breakItem.type] || BREAK_TYPES.short;
+                                    BREAK_TYPES[breakItem.type] || { ...BREAK_TYPES.short, label: `${breakItem.type} Break` };
                                 const IconComponent = breakType.icon;
                                 const duration = calculateDuration(
                                     breakItem.breakStart,

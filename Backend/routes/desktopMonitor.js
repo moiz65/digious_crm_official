@@ -5,6 +5,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const pool = require('../config/database');
 const authMiddleware = require('../middleware/auth');
+const { hrDelegate } = require('../middleware/permissions');
 const { getPakistanMySQLDateTime } = require('../utils/timezone');
 
 const router = express.Router();
@@ -82,7 +83,7 @@ async function isEmployeeUnavailableForMonitoring(employeeId) {
     : { unavailable: true, reason: 'checked-out' };
 }
 
-router.use(authMiddleware);
+router.use(authMiddleware, hrDelegate);
 
 router.post('/sessions', async (req, res) => {
   const employeeId = getEmployeeId(req);

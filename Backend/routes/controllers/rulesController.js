@@ -1,5 +1,5 @@
 const pool = require('../../config/database');
-const { invalidateBreakRulesCache } = require('../../utils/breakRules');
+const { invalidateBreakRulesCache, getBreakRulesMap } = require('../../utils/breakRules');
 
 // Get all rules
 exports.getAllRules = async (req, res) => {
@@ -8,7 +8,7 @@ exports.getAllRules = async (req, res) => {
     
     try {
       const [rules] = await connection.query(
-        `SELECT * FROM Company_Rules WHERE is_active = TRUE ORDER BY priority ASC, created_at DESC`
+        `SELECT * FROM Company_Rules ${req.query.include_inactive ? '' : 'WHERE is_active = TRUE'} ORDER BY priority ASC, created_at DESC`
       );
 
       res.status(200).json({
@@ -39,54 +39,18 @@ exports.getAllRules = async (req, res) => {
   }
 };
 
-// Get break rules only
+// What employees may start right now; the same list the break endpoints validate against.
 exports.getBreakRules = async (req, res) => {
-  try {
-    const connection = await pool.getConnection();
-    
-    try {
-      const [breakRules] = await connection.query(
-        `SELECT id, rule_name, break_type, break_duration_minutes, description, priority 
-         FROM Company_Rules 
-         WHERE rule_type = 'BREAK_TIME' AND is_active = TRUE 
-         ORDER BY priority ASC, created_at DESC`
-      );
-
-      // Format the response to match frontend expectations
-      const formattedRules = breakRules.map(rule => ({
-        id: rule.id,
-        name: rule.break_type || rule.rule_name,
-        type: (rule.break_type || rule.rule_name).toLowerCase().replace(' break', '').replace('break', ''),
-        limit: rule.break_duration_minutes,
-        description: rule.description
-      }));
-
-      res.status(200).json({
-        success: true,
-        message: 'Break rules fetched successfully',
-        data: formattedRules,
-        count: formattedRules.length
-      });
-    } finally {
-      connection.release();
-    }
-  } catch (error) {
-    if (error.code === 'ER_NO_SUCH_TABLE') {
-      console.warn('⚠️ Company_Rules table not found — returning default break rules');
-      return res.status(200).json({
-        success: true,
-        message: 'Break rules fetched successfully (defaults)',
-        data: [],
-        count: 0
-      });
-    }
-    console.error('❌ Error fetching break rules:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch break rules',
-      error: error.message
-    });
-  }
+  const data = Object.values(await getBreakRulesMap()).map((rule) => ({
+    id: rule.id,
+    name: rule.label,
+    type: rule.canonical.toLowerCase(),
+    breakType: rule.canonical,
+    limit: rule.allowedMinutes,
+    maxPerDay: rule.maxPerDay,
+    description: rule.description,
+  }));
+  res.status(200).json({ success: true, message: 'Break rules fetched successfully', data, count: data.length });
 };
 
 // Get rule by ID

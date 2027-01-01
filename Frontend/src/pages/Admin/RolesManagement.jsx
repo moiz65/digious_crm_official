@@ -23,6 +23,8 @@ const pageExt = {
     off: 'bg-slate-100 text-slate-600',
     danger: 'text-rose-600 hover:bg-rose-50',
     check: 'accent-[#1670C9]',
+    picked: 'bg-[#E8F1FB] ring-1 ring-inset ring-[#1670C9]/40 text-[#0F4F91]',
+    pickedRow: 'bg-[#E8F1FB] shadow-[inset_4px_0_0_#1670C9]',
   },
   dark: {
     line: 'border-white/[0.08]',
@@ -35,6 +37,8 @@ const pageExt = {
     off: 'bg-white/10 text-slate-300',
     danger: 'text-rose-300 hover:bg-rose-500/10',
     check: 'accent-sky-400',
+    picked: 'bg-sky-400/15 ring-1 ring-inset ring-sky-400/50 text-sky-100',
+    pickedRow: 'bg-sky-400/10 shadow-[inset_4px_0_0_#38BDF8]',
   },
 };
 
@@ -75,6 +79,8 @@ const RoleDialog = ({ role, permissions, onClose, onSaved, t, ui }) => {
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState({});
   const [query, setQuery] = useState('');
+  // Modules the role already had when opened stay on top; not re-sorted while ticking, so rows don't jump.
+  const [pinned, setPinned] = useState([]);
 
   const roleId = role?.id;
 
@@ -87,6 +93,13 @@ const RoleDialog = ({ role, permissions, onClose, onSaved, t, ui }) => {
         if (cancelled) return;
         const assigned = data.data.filter((p) => p.is_assigned).map((p) => p.id);
         setForm((prev) => ({ ...prev, permissions: assigned }));
+        const held = [...new Set(data.data.filter((p) => p.is_assigned).map((p) => p.module || p.group_name || 'General'))];
+        setPinned(held);
+        // Partly selected modules open by themselves, so the ticks are visible straight away
+        setExpanded(Object.fromEntries(held.map((name) => [
+          name,
+          data.data.some((p) => (p.module || p.group_name || 'General') === name && !p.is_assigned),
+        ])));
         setStatus('ready');
       })
       .catch((error) => {
@@ -149,7 +162,17 @@ const RoleDialog = ({ role, permissions, onClose, onSaved, t, ui }) => {
       module,
       !q || module.toLowerCase().includes(q) ? list : list.filter((p) => actionLabel(p).toLowerCase().includes(q)),
     ])
-    .filter(([, list]) => list.length > 0);
+    .filter(([, list]) => list.length > 0)
+    .sort(([a], [b]) => pinned.includes(b) - pinned.includes(a));
+
+  // One chip per fully selected module, otherwise one per permission
+  const chips = Object.entries(permissions).flatMap(([module, list]) => {
+    const chosen = list.filter((p) => form.permissions.includes(p.id));
+    if (chosen.length && chosen.length === list.length) {
+      return [{ key: module, label: `${module}: all`, ids: list.map((p) => p.id) }];
+    }
+    return chosen.map((p) => ({ key: p.id, label: `${module}: ${actionLabel(p)}`, ids: [p.id] }));
+  });
 
   const inputClass = `h-11 w-full rounded-xl border px-3 text-sm outline-none focus:ring-2 ${ui.input}`;
   const labelClass = `mb-1.5 block text-sm font-semibold ${t.text}`;
@@ -226,6 +249,24 @@ const RoleDialog = ({ role, permissions, onClose, onSaved, t, ui }) => {
 
             {status === 'ready' && Object.keys(permissions).length > 0 && (
               <>
+                {chips.length > 0 && (
+                  <ul aria-label="Selected permissions" className="mb-3 flex max-h-28 flex-wrap gap-2 overflow-y-auto">
+                    {chips.map((chip) => (
+                      <li key={chip.key}>
+                        <button
+                          type="button"
+                          onClick={() => setPermissionIds(chip.ids, false)}
+                          aria-label={`Remove ${chip.label}`}
+                          className={`flex items-center gap-1.5 rounded-full py-1 pl-3 pr-2 text-xs font-semibold capitalize ${ui.picked}`}
+                        >
+                          {chip.label}
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
                 <div className="relative mb-3">
                   <Search className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${t.muted}`} />
                   <input
@@ -247,7 +288,7 @@ const RoleDialog = ({ role, permissions, onClose, onSaved, t, ui }) => {
                     const open = q ? true : Boolean(expanded[module]);
                     return (
                       <div key={module} className={`${index > 0 ? 'border-t' : ''} ${ui.line}`}>
-                        <div className={`flex items-center gap-3 px-4 ${ui.soft}`}>
+                        <div className={`flex items-center gap-3 px-4 ${count ? ui.pickedRow : ui.soft}`}>
                           <input
                             type="checkbox"
                             className={`h-4 w-4 shrink-0 ${ui.check}`}
@@ -266,7 +307,9 @@ const RoleDialog = ({ role, permissions, onClose, onSaved, t, ui }) => {
                           >
                             <span className={`truncate text-sm font-semibold capitalize ${t.text}`}>{module}</span>
                             <span className={`flex shrink-0 items-center gap-2 text-xs ${t.muted}`}>
-                              {count}/{ids.length}
+                              <span className={count ? `rounded-full px-2 py-0.5 font-bold ${ui.picked}` : ''}>
+                                {count === ids.length ? `All ${ids.length}` : `${count}/${ids.length}`}
+                              </span>
                               {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                             </span>
                           </button>
@@ -274,7 +317,7 @@ const RoleDialog = ({ role, permissions, onClose, onSaved, t, ui }) => {
                         {open && (
                           <div className="grid grid-cols-1 gap-1 p-3 min-[420px]:grid-cols-2 sm:grid-cols-3">
                             {list.map((perm) => (
-                              <label key={perm.id} className={`flex cursor-pointer items-center gap-2 rounded-lg p-2 text-sm ${ui.hover} ${t.text}`}>
+                              <label key={perm.id} className={`flex cursor-pointer items-center gap-2 rounded-lg p-2 text-sm ${form.permissions.includes(perm.id) ? `font-semibold ${ui.picked}` : `${ui.hover} ${t.text}`}`}>
                                 <input
                                   type="checkbox"
                                   className={`h-4 w-4 shrink-0 ${ui.check}`}

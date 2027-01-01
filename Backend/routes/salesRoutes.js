@@ -21,18 +21,11 @@ const express = require('express');
 const router = express.Router();
 const ctrl = require('./controllers/salesController');
 const authMiddleware = require('../middleware/auth');
+const { requireModule } = require('../middleware/permissions');
 
 // Middleware to restrict sales access to Sales dept and Admin only
-const salesDeptGuard = (req, res, next) => {
-  const userRole = req.user?.role?.toLowerCase();
-  if (userRole === 'admin' || userRole === 'administration' || userRole === 'sales') {
-    return next();
-  }
-  return res.status(403).json({
-    success: false,
-    message: 'Access denied. Sales module is restricted to Sales department only.'
-  });
-};
+const salesDeptGuard = requireModule('sales', (user) =>
+  ['admin', 'administration', 'sales'].includes(String(user?.role || '').toLowerCase()));
 
 // ── Categories (must be before /:id to avoid param conflicts) ──
 router.get   ('/categories',      authMiddleware, salesDeptGuard, ctrl.getCategories);

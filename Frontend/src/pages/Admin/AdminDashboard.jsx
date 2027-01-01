@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import AdminSidebar from '../../components/AdminSidebar';
+import Sidebar from '../../components/Sidebar';
 import { DashboardHeader, RoleBasedNav } from '../../components/DashboardComponents';
 import { useAuth } from '../../context/AuthContext';
 import { BarChart3, Users, TrendingUp, Activity } from 'lucide-react';
@@ -19,7 +19,7 @@ const AdminDashboard = () => {
   return (
     <div className="flex h-screen bg-gray-50">
       {/* Sidebar */}
-      <AdminSidebar 
+      <Sidebar 
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
         activeItem={activeItem}

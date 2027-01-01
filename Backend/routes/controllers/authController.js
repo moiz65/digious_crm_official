@@ -400,6 +400,11 @@ exports.updatePassword = async (req, res) => {
       });
     }
 
+    // Only for the forced change after first login. Everyone else uses /me/password with the current one.
+    if (['admin', 'super_admin'].includes(String(req.user.role).toLowerCase())) {
+      return res.status(403).json({ success: false, message: 'Change your password from My Settings' });
+    }
+
     const connection = await pool.getConnection();
 
     try {
@@ -408,14 +413,18 @@ exports.updatePassword = async (req, res) => {
       // Update password in user_as_employees only
       // Note: We don't update employee_onboarding to avoid trigger conflicts
       // The password_temp in onboarding remains as the original temp password
-      await connection.query(
+      const [result] = await connection.query(
         `UPDATE user_as_employees 
          SET password = ?,
              request_password_change = FALSE,
              updated_at = NOW()
-         WHERE id = ?`,
+         WHERE id = ? AND request_password_change = 1`,
         [hashedPassword, userId]
       );
+
+      if (!result.affectedRows) {
+        return res.status(403).json({ success: false, message: 'Change your password from My Settings' });
+      }
 
       console.log(`✅ Password updated for user ${userId}`);
 

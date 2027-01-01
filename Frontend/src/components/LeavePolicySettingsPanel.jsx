@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Save, RefreshCw, Palmtree, CalendarDays, Users } from "lucide-react";
+import { Save, RefreshCw, RotateCcw, Palmtree, CalendarDays, Users } from "lucide-react";
 import { endpoints } from "../config/api";
 import { useTheme, tokens } from "../utils/theme";
+import { confirmDialog } from "../utils/confirm";
 
 const emptyPolicy = {
   casual_total: 8,
@@ -82,6 +83,42 @@ export default function LeavePolicySettingsPanel() {
   useEffect(() => {
     loadAll();
   }, []);
+
+  // No row means everyone.
+  const resetUsed = async (row) => {
+    const who = row ? row.name || "this employee" : "ALL employees";
+    const ok = await confirmDialog(
+      `Set used leave back to 0 for ${who}? Totals and past applications stay as they are.`,
+      { title: "Reset used leave", confirmText: "Reset" },
+    );
+    if (!ok) return;
+    setSavingId(row ? row.employee_id : "all");
+    try {
+      const res = await fetch(endpoints.leaves.resetYear, {
+        method: "PUT",
+        headers: authHeaders(true),
+        body: JSON.stringify(row ? { employeeId: row.employee_id } : { all: true }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to reset used leave");
+      }
+      // Only the counters change here, so unsaved totals in the inputs stay.
+      setRows((prev) =>
+        prev.map((item) =>
+          !row || item.employee_id === row.employee_id
+            ? { ...item, casual_leaves_used: 0, sick_leaves_used: 0, annual_leaves_used: 0 }
+            : item,
+        ),
+      );
+      toast.success(`Used leave reset for ${who}`);
+    } catch (error) {
+      console.error(error);
+      toast.error(error.message || "Failed to reset used leave");
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   const updatePolicy = (key, value) => {
     setPolicy((prev) => ({ ...prev, [key]: value }));
@@ -238,8 +275,17 @@ export default function LeavePolicySettingsPanel() {
 
       {/* Employee allotments */}
       <div className={`overflow-hidden rounded-2xl ${t.card}`}>
-        <div className="p-5 sm:px-6">
-          <SectionTitle t={t} icon={Users} title="Employee Allotments" description="Totals cannot be lower than days already used" />
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:px-6">
+          <SectionTitle t={t} icon={Users} title="Employee Allotments" description="Used leave restarts at 0 every new year. Totals cannot be lower than days already used" />
+          <button
+            type="button"
+            onClick={() => resetUsed()}
+            disabled={savingId !== null || rows.length === 0}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-60 ${t.iconBtn}`}
+          >
+            <RotateCcw className="h-4 w-4" />
+            Reset all used
+          </button>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -290,7 +336,17 @@ export default function LeavePolicySettingsPanel() {
                         </div>
                       </td>
                     ))}
-                    <td className="px-5 py-3 text-right sm:px-6">
+                    <td className="whitespace-nowrap px-5 py-3 text-right sm:px-6">
+                      <button
+                        type="button"
+                        onClick={() => resetUsed(row)}
+                        disabled={savingId !== null}
+                        aria-label={`Reset used leave for ${row.name || "employee"}`}
+                        className={`mr-2 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 ${t.iconBtn}`}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Reset used
+                      </button>
                       <button
                         type="button"
                         onClick={() => saveRow(row)}
