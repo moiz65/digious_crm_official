@@ -986,13 +986,11 @@ const HRMyAttendance = () => {
 
         {/* MAIN CONTENT */}
         <main className={`flex-1 overflow-y-auto p-4 md:p-6 ${t.page}`}>
-          <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="mx-auto max-w-[1600px] space-y-6">
 
-            {/* LEFT COLUMN */}
-            <div className="flex flex-col gap-6 lg:col-span-4 xl:col-span-3">
-
-              {/* HERO: Month Navigator */}
-              <div className={`p-5 rounded-2xl border ${t.card}`}>
+            {/* SUMMARY: month, rate, totals */}
+            <section className={`grid items-center gap-6 rounded-2xl border p-5 md:grid-cols-2 xl:grid-cols-[280px_auto_1fr] xl:gap-8 ${t.card}`}>
+              <div>
                 <p className={`text-[11px] uppercase tracking-widest font-bold ${t.faint}`}>Attendance Records</p>
                 <h2 className={`text-2xl font-bold mt-1 ${t.title}`}>{monthLabel} <span className="text-blue-500">{selectedYear}</span></h2>
                 <div className={`flex items-center gap-1 p-1 rounded-xl mt-4 ${t.seg}`}>
@@ -1031,7 +1029,7 @@ const HRMyAttendance = () => {
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
 
@@ -1059,18 +1057,15 @@ const HRMyAttendance = () => {
                 </section>
               </aside>
 
-            {/* RIGHT COLUMN */}
-            <div className="flex flex-col gap-6 lg:col-span-8 xl:col-span-9">
-
-              {/* FILTERS */}
-              <div className={`p-3 rounded-2xl border flex flex-wrap items-center gap-2 ${t.card}`}>
-                <span className={`text-[11px] uppercase tracking-widest font-bold mr-2 ${t.faint}`}>Filter</span>
+              {/* RECORDS */}
+              <div className="flex min-w-0 flex-col gap-4 lg:col-span-8 xl:col-span-9">
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by status">
                 {filterOptions.map((f) => (
                   <button key={f.key} onClick={() => setStatusFilter(f.key)} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 ${statusFilter === f.key ? pick("bg-[#1670C9] text-white", "bg-sky-400 text-slate-950") : pick("bg-slate-100 text-slate-600 hover:bg-slate-200", "bg-slate-800 text-slate-300 hover:bg-slate-700")}`}>
                     {f.label} <span className="opacity-60">{f.count}</span>
                   </button>
                 ))}
-              </div>
+                </div>
 
               {/* TABLE */}
               <section className={`rounded-2xl border overflow-hidden flex flex-col flex-1 min-h-[500px] ${t.card}`}>
